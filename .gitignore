@@ -10,6 +10,8 @@ keystore.pass
 data/
 
 # 构建产物与本地缓存
+__pycache__/
+*.pyc
 build/
 .gradle/
 .idea/
