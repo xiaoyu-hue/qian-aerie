@@ -60,7 +60,7 @@ class HealthTest(unittest.TestCase):
 
                             body = json.load(resp)
                             self.assertTrue(body["ok"])
-                            self.assertEqual(body["schema_migrations"], 1)
+                            self.assertGreaterEqual(body["schema_migrations"], 2)
                         break
                     except (urllib.error.URLError, ConnectionError):
                         threading.Event().wait(0.1)

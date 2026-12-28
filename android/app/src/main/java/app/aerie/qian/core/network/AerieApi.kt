@@ -1,0 +1,43 @@
+package app.aerie.qian.core.network
+
+import okhttp3.RequestBody
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Query
+
+interface AerieApi {
+    @POST("v1/auth/register")
+    suspend fun register(@Body body: RequestBody): Response<String>
+
+    @POST("v1/auth/login")
+    suspend fun login(@Body body: RequestBody): Response<String>
+
+    @POST("v1/auth/refresh")
+    suspend fun refresh(@Body body: RequestBody): Response<String>
+
+    @POST("v1/auth/logout")
+    suspend fun logout(): Response<String>
+
+    @POST("v1/pair/code")
+    suspend fun createCode(@Body body: RequestBody): Response<String>
+
+    @POST("v1/pair/join")
+    suspend fun joinCode(@Body body: RequestBody): Response<String>
+
+    @GET("v1/pair/peer-key")
+    suspend fun peerKey(): Response<String>
+
+    @POST("v1/pair/confirm")
+    suspend fun confirm(@Body body: RequestBody): Response<String>
+
+    @GET("v1/pair/state")
+    suspend fun pairState(): Response<String>
+
+    @POST("v1/envelopes")
+    suspend fun submitEnvelope(@Body body: RequestBody): Response<String>
+
+    @GET("v1/envelopes")
+    suspend fun pullEnvelopes(@Query("since") since: Long): Response<String>
+}

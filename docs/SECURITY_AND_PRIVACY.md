@@ -79,7 +79,7 @@ Android KeyStore 对 X25519 的原生支持受 API 级别与厂商实现影响�
 - AAD 固定包含 `schema_version | pair_id | sender_id | kind | client_msg_id`，任何字段不匹配即解密失败并丢弃，不尝试降级解密；
 - 图片先压缩再加密，压缩在明文侧完成后立即释放原始 Bitmap 引用；
 - 解密失败不重试无限次，记录脱敏错误码（不写密文、不写明文、不写密钥）；
-- 日志组件 `RedactedLogger` 禁止输出 `ciphertext`、`nonce`、`public_key`、坐标、消息正文与助记词。
+- 日志组件 `RedactedLogger` 禁止输出 `ciphertext`、`public_key`、坐标、消息正文与助记词。
 
 ## 5. 配对协议（防公钥替换）
 
@@ -147,7 +147,7 @@ A、B: 各自在界面勾选「看到的 5 个表情与对方一致」
 1. 抓包验证：所有业务请求为 HTTPS，请求体与响应体中检索不到任何中文消息、照片原图与坐标；
 2. 直接打开服务器 SQLite 与 `/data/blob/`，确认业务内容均为密文字节；
 3. 配对阶段故意篡改服务端返回的对方公钥，确认 5 表情不一致且配对被拒绝；
-4. 篡改已保存信封的 `ciphertext`、`nonce` 或 `aad` 任一字节，确认客户端解密失败且不崩溃；
+4. 篡改已保存信封的 `ciphertext` 或 `aad` 任一字节，确认客户端解密失败且不崩溃；
 5. 重放一条旧信封，确认 AAD 与幂等键拦截重复；
 6. 检查 `AndroidManifest.xml` 无 `usesCleartextTraffic`、无 `REQUEST_INSTALL_PACKAGES`、无 `PACKAGE_USAGE_STATS`；
 7. 检查管理后台只绑定回环地址，且响应中无消息或照片字段；

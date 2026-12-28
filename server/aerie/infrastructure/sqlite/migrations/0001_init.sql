@@ -50,8 +50,7 @@ CREATE TABLE IF NOT EXISTS envelopes (
   sender_id      TEXT NOT NULL REFERENCES accounts(id),
   kind           TEXT NOT NULL,
   schema_version INTEGER NOT NULL DEFAULT 1,
-  ciphertext     BLOB NOT NULL,
-  nonce          BLOB NOT NULL,
+  ciphertext     BLOB NOT NULL,   -- Tink HPKE 输出：含封装密钥、随机数与 AEAD 密文
   aad            TEXT NOT NULL,
   size_bytes     INTEGER NOT NULL,
   created_at     INTEGER NOT NULL,

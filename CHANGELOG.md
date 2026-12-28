@@ -1,5 +1,21 @@
 # 更新记录
 
+## [0.2.0-stage1] - 2026-12-28
+
+阶段 1：配对与加密内核。除 README 的来源说明外，项目文档与代码统一使用「栖安 · Aerie」，不再出现旧名。
+
+- 后端：账号注册/登录/刷新/退出（PBKDF2-SHA256，210000 次迭代）、配对码与公钥槽、5 表情双方确认、密文信封提交与 `since` 增量拉取、SSE 单进程事件总线；写用例返回前显式提交事务；
+- Android：Tink HPKE（`DHKEM_X25519_HKDF_SHA256 + HKDF_SHA256 + AES_256_GCM`）、KeyStore AES-GCM 封装身份私钥、5 表情带外确认、BIP39 24 词恢复密钥与私钥封装、Retrofit/OkHttp 仅 HTTPS 客户端、密文信封本地存储、注册/登录/配对/文字聊天最小界面；
+- 依赖新增：Tink 1.24.0、Retrofit 3.0.0、OkHttp 5.5.1、Kotlinx Coroutines 1.11.0、JUnit 4.13.2；内置 BIP39 2048 词标准表；
+- 架构决策：新增 ADR-009/011/012，阶段 1 用手动 `AppContainer` 与密文文件存储，暂不引入 Room/Hilt/KSP（KSP 2.3.16 与 Kotlin 2.5.0 不匹配）。
+
+验证结果：
+- 后端 `unittest` 5 项通过（启动校验、健康检查、账号流程、配对与信封幂等、取消配对）；
+- Android `testDebugUnitTest` 4 项通过（密钥生成、HPKE 往返与 AAD 篡改拒绝、5 表情对称性与公钥替换检测、24 词恢复密钥与私钥封装）；
+- `./gradlew assembleDebug` 成功，APK 15 MB；`scripts/check_guardrails.py` 通过。
+
+阶段 1 尚未完成：恢复密钥的服务端备份与换机恢复接口、双机真机联调、SSE 客户端订阅（当前为 5 秒轮询）。
+
 ## [0.1.0-stage0] - 2026-12-28
 
 阶段 0：地基与规范。

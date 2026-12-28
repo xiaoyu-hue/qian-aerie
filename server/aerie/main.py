@@ -8,8 +8,19 @@ from fastapi import FastAPI
 
 from aerie import __version__
 from aerie.config import load_settings
+from aerie.infrastructure.event_bus import EventBus
 from aerie.infrastructure.sqlite.connection import Database
+from aerie.interfaces import auth_routes, envelope_routes, event_routes, pair_routes
+from aerie.interfaces.errors import register_error_handlers
 from aerie.interfaces.health_routes import router as health_router
+
+ROUTERS = (
+    health_router,
+    auth_routes.router,
+    pair_routes.router,
+    envelope_routes.router,
+    event_routes.router,
+)
 
 
 @asynccontextmanager
@@ -21,12 +32,15 @@ async def lifespan(app: FastAPI):
     db.initialize()
     app.state.settings = settings
     app.state.db = db
+    app.state.bus = EventBus()
     yield
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="栖安 · Aerie", version=__version__, lifespan=lifespan)
-    app.include_router(health_router)
+    register_error_handlers(app)
+    for router in ROUTERS:
+        app.include_router(router)
     return app
 
 

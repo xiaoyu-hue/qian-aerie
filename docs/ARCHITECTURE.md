@@ -247,10 +247,9 @@ CREATE TABLE envelopes (
   client_msg_id  TEXT NOT NULL,
   pair_id        TEXT NOT NULL REFERENCES pairs(id),
   sender_id      TEXT NOT NULL REFERENCES accounts(id),
-  kind           TEXT NOT NULL,            -- text | media | presence | touch | recall
+  kind           TEXT NOT NULL,            -- text | media | presence | touch | recall | read
   schema_version INTEGER NOT NULL DEFAULT 1,
-  ciphertext     BLOB NOT NULL,            -- 端上加密后的字节
-  nonce          BLOB NOT NULL,
+  ciphertext     BLOB NOT NULL,            -- Tink HPKE 输出：含封装密钥、随机数与 AEAD 密文
   aad            TEXT NOT NULL,            -- 关联数据（pair_id/sender_id/kind）
   size_bytes     INTEGER NOT NULL,
   created_at     INTEGER NOT NULL,
@@ -326,18 +325,16 @@ CREATE TABLE audit_log (
 envelope {
   schema_version: 1
   client_msg_id:  UUID (幂等键)
-  pair_id:        string
+  pair_id:        string        -- 由服务端根据会话归属填充
   sender_id:      string
-  kind:           "text"|"media"|"presence"|"touch"|"recall"
-  created_at:     unix_ms (客户端生成，服务端仅作参考)
-  encapped_key:   HPKE 封装密钥
-  nonce:          12 bytes
-  ciphertext:     AEAD 密文
+  kind:           "text"|"media"|"presence"|"touch"|"recall"|"read"
+  created_at:     unix_s        -- 服务端写入时间
+  ciphertext:     Tink HPKE 输出（含封装密钥、随机数与 AEAD 密文，JSON 中为 Base64）
   aad:            "v1|{pair_id}|{sender_id}|{kind}|{client_msg_id}"
 }
 ```
 
-客户端加密明文 JSON 后生成信封；服务端只校验 `schema_version`、`pair_id` 归属、发送者身份与大小配额，不解析 `ciphertext`。
+封装密钥与随机数由 Tink HPKE 内部生成并写入输出，客户端不自行拼装，避免随机数复用与格式分叉。服务端只校验 `schema_version`、`pair_id` 归属、发送者身份、AAD 长度与大小配额，不解析 `ciphertext`。
 
 ## 7. 接口契约
 
@@ -356,7 +353,7 @@ envelope {
 | GET | `/v1/pair/state` | 查询配对状态 | `unpaired` / `pending` / `active` |
 | PUT | `/v1/keys/backup` | 上传恢复密钥封装副本 | `wrapped_private_key`, `kdf_params` |
 | GET | `/v1/keys/backup` | 拉取恢复密钥封装副本 | 同结构 |
-| POST | `/v1/envelopes` | 提交一条密文信封 | 见 6.3；返回 `envelope_id` |
+| POST | `/v1/envelopes` | 提交一条密文信封 | 见 6.3；`ciphertext` 为 Base64 字符串，返回 `{"id","client_msg_id"}` |
 | GET | `/v1/envelopes?since=N&limit=100` | 增量拉取 | 按 `id` 升序，返回信封数组与 `next_cursor` |
 | POST | `/v1/media` | 上传密文文件 | 二进制流 + `pair_id`；返回 `media_id` |
 | GET | `/v1/media/{id}` | 下载密文文件 | 仅配对成员可读，返回不透明字节 |
@@ -415,8 +412,10 @@ SSE 新信封 ID / 轮询 since → 拉取密文信封 → 写入 Room → 解�
 | ADR-006 | SSE + since 游标，不引消息中间件 | 单进程两人规模，内存事件总线足够；游标补齐全覆盖断线场景 | 后端重启瞬间依赖客户端重连补齐，不丢数据 |
 | ADR-007 | 取消运行时改包重签，改标准 Gradle 出包 | 原 `apkgen.py` 直接改写 APK 字节并重签，签名完整性与兼容性风险高 | 换服务器地址需重新编译安装，给出包流程自动化补偿 |
 | ADR-008 | 不做 CRDT，采用单主时间线 + 幂等 UUID | 两人、一台服务器，不存在多主并发写入冲突；CRDT 会显著抬高存储与恢复复杂度 | 完全离线双端各自写入后，联网按服务端信封顺序收敛 |
-| ADR-009 | 本地 Room 存储明文还是密文：阶段 1 决策 | 若 KeyStore 支持直接管理数据加密密钥，可给 Room 加整库加密；否则依赖 Android 文件系统沙箱 + 应用锁，并在文档中如实说明 | 待真机实测后写入 ADR 补充，不预先承诺「本地全加密」 |
+| ADR-009 | 私钥由 KeyStore AES 封装，本地只存密文信封 | API 26–30 不支持 JCA X25519，统一用 Tink X25519 生成密钥对、KeyStore AES-GCM 封装私钥落盘（见 `KeyStoreVault`）；明文仅存在于内存 | 本地未使用 Room 明文表；换机恢复依赖恢复密钥封装副本 |
 | ADR-010 | 不做服务端全文搜索与网页版 | 服务端没有密钥，物理上无法提供；强行实现只能削弱加密 | 搜索能力限本地已解密消息与照片元数据 |
+| ADR-011 | 阶段 1 用手动 `AppContainer`，暂不引入 Room/Hilt/KSP | KSP 最新稳定版 2.3.16 与 Kotlin 2.5.0 不匹配， Room 注解处理器与 Hilt 均依赖 KSP；为避免未经实测的版本组合，阶段 1 用纯 Kotlin 密文文件存储与手动依赖容器 | 阶段 2 在 KSP 兼容后评估是否迁移 Room/Hilt；当前代码分层的单向依赖保持不变 |
+| ADR-012 | 后端写用例在返回前显式 `conn.commit()` | FastAPI 生成器依赖退出发生在响应发送之后，客户端紧随其后的请求可能读到未提交数据；提交必须在响应构造前完成，SSE 事件也必须在提交后发布 | 每个写用例多一行显式提交，但根除了读写竞态 |
 
 ## 11. 与旧项目的对照
 

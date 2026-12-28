@@ -1,0 +1,134 @@
+"""配对码申请、公钥交换与双方确认用例。"""
+
+from __future__ import annotations
+
+import base64
+import sqlite3
+import time
+
+from aerie.domain.rules import PAIR_CODE_MAX_ATTEMPTS, PAIR_CODE_TTL_SECONDS
+from aerie.infrastructure.security import new_pair_code, sha256_hex
+from aerie.infrastructure.sqlite import pairs
+
+
+class PairError(Exception):
+    def __init__(self, code: str, message: str, status: int = 400) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+
+
+def _ensure_unpaired(conn: sqlite3.Connection, account_id: str) -> None:
+    if pairs.get_active_pair(conn, account_id) is not None:
+        raise PairError("already_paired", "当前已处于配对状态", 409)
+
+
+def _valid_public_key(value: str) -> bool:
+    try:
+        return len(base64.b64decode(value, validate=True)) == 32
+    except (ValueError, TypeError):
+        return False
+
+
+def create_code(
+    conn: sqlite3.Connection, account_id: str, device_id: str, public_key: str
+) -> dict:
+    _ensure_unpaired(conn, account_id)
+    if not _valid_public_key(public_key):
+        raise PairError("invalid_public_key", "公钥格式不正确")
+    code = new_pair_code()
+    expires_at = int(time.time()) + PAIR_CODE_TTL_SECONDS
+    pairs.create_pair_code(conn, account_id, sha256_hex(code), expires_at)
+    _save_device_key(conn, account_id, device_id, public_key)
+    conn.commit()
+    return {"code": code, "expires_at": expires_at}
+
+
+def join_code(
+    conn: sqlite3.Connection,
+    account_id: str,
+    code: str,
+    device_id: str,
+    public_key: str,
+) -> dict:
+    _ensure_unpaired(conn, account_id)
+    if not _valid_public_key(public_key):
+        raise PairError("invalid_public_key", "公钥格式不正确")
+    code_hash = sha256_hex(code.strip())
+    row = pairs.find_pair_code(conn, code_hash)
+    if row is None or row["expires_at"] < int(time.time()):
+        raise PairError("invalid_code", "配对码无效或已过期")
+    if row["attempts"] >= PAIR_CODE_MAX_ATTEMPTS:
+        raise PairError("code_locked", "配对码尝试次数过多，请重新生成")
+    if row["creator_id"] == account_id:
+        raise PairError("self_pair", "不能与自己配对")
+    if row["applicant_id"] is not None and row["applicant_id"] != account_id:
+        raise PairError("code_used", "该配对码已被使用")
+    pairs.bump_attempts(conn, code_hash)
+    pairs.bind_applicant(conn, code_hash, account_id, public_key)
+    _save_device_key(conn, account_id, device_id, public_key)
+    conn.commit()
+    return {"status": "awaiting_confirmation"}
+
+
+def _save_device_key(conn: sqlite3.Connection, account_id: str, device_id: str, public_key: str) -> None:
+    conn.execute(
+        "INSERT INTO device_keys(account_id, device_id, public_key, created_at) "
+        "VALUES(?,?,?,?) ON CONFLICT(account_id, device_id) "
+        "DO UPDATE SET public_key=excluded.public_key",
+        (account_id, device_id, public_key, int(time.time())),
+    )
+
+
+def pending_code(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row | None:
+    return pairs.get_pending_code(conn, account_id)
+
+
+def peer_public_key(conn: sqlite3.Connection, account_id: str) -> dict:
+    row = pairs.get_pending_code(conn, account_id)
+    if row is None:
+        raise PairError("no_pending_pair", "没有待确认的配对")
+    if row["creator_id"] == account_id:
+        key = row["applicant_public_key"]
+    else:
+        key = None
+        if row["creator_id"]:
+            found = conn.execute(
+                "SELECT public_key FROM device_keys WHERE account_id=? ORDER BY created_at DESC LIMIT 1",
+                (row["creator_id"],),
+            ).fetchone()
+            key = found["public_key"] if found else None
+    if not key:
+        raise PairError("peer_key_missing", "对方公钥尚未就绪")
+    return {"public_key": key, "expires_at": row["expires_at"]}
+
+
+def confirm(conn: sqlite3.Connection, account_id: str, confirmed: bool) -> dict:
+    row = pairs.get_pending_code(conn, account_id)
+    if row is None:
+        raise PairError("no_pending_pair", "没有待确认的配对")
+    if not confirmed:
+        pairs.delete_pair_code(conn, row["code_hash"])
+        conn.commit()
+        return {"status": "cancelled", "paired": False}
+    side = "creator" if row["creator_id"] == account_id else "applicant"
+    pairs.set_confirmation(conn, row["code_hash"], side)
+    updated = pairs.find_pair_code(conn, row["code_hash"])
+    if not (updated["confirmed_creator"] and updated["confirmed_applicant"]):
+        conn.commit()
+        return {"status": "waiting_peer", "paired": False}
+    pair_id = pairs.create_pair(conn, row["creator_id"], row["applicant_id"])
+    pairs.delete_pair_code(conn, row["code_hash"])
+    conn.commit()
+    return {"status": "active", "paired": True, "pair_id": pair_id}
+
+
+def state(conn: sqlite3.Connection, account_id: str) -> dict:
+    pair = pairs.get_active_pair(conn, account_id)
+    if pair is not None:
+        return {"status": "active", "pair_id": pair["id"]}
+    pending = pairs.get_pending_code(conn, account_id)
+    if pending is not None:
+        return {"status": "pending", "expires_at": pending["expires_at"]}
+    return {"status": "unpaired"}
