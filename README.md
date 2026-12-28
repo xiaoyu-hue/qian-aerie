@@ -5,7 +5,7 @@
 
 两个人的私密空间：消息、共享相册、位置、纪念日、桌面小组件。消息与照片在手机上加密之后再上传，服务器只保存密文，不持有解密密钥。
 
-**当前状态：设计文档阶段。** `docs/` 下是已定稿的产品、架构、设计系统与实施计划；代码尚未开始编写。实施顺序见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)。
+**当前状态：阶段 0（地基与规范）已完成。** 已产出可安装的 Android 空白包、后端健康检查服务与 CI 护栏；配对、加密与业务功能从阶段 1 开始实现。实施顺序见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)，阶段记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
