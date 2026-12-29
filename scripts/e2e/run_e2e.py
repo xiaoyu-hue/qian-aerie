@@ -296,3 +296,7 @@ def main() -> int:
         (report_dir / "e2e_report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
