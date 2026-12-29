@@ -22,9 +22,23 @@ for i in $(seq 1 40); do
 done
 
 echo "=== E2E: 安装中文输入法 ==="
-adb install "$RUNNER_TEMP/ADBKeyboard.apk"
-adb shell ime enable com.android.adbkeyboard/.AdbIME
-adb shell ime set com.android.adbkeyboard/.AdbIME
+adb install -r "$RUNNER_TEMP/ADBKeyboard.apk"
+IME="com.android.adbkeyboard/.AdbIME"
+for i in $(seq 1 30); do
+  if adb shell ime list -a -s | grep -q "adbkeyboard"; then
+    break
+  fi
+  sleep 1
+done
+echo "可用输入法：$(adb shell ime list -a -s | tr '\n' ' ')"
+adb shell ime enable "$IME"
+adb shell ime set "$IME"
+DEFAULT_IME="$(adb shell settings get secure default_input_method)"
+echo "默认输入法：$DEFAULT_IME"
+case "$DEFAULT_IME" in
+  *adbkeyboard*) ;;
+  *) echo "中文输入法未生效" >&2; exit 1 ;;
+esac
 
 echo "=== E2E: 启动 Appium ==="
 appium --base-path / > "$RUNNER_TEMP/e2e-data/appium.log" 2>&1 &
@@ -41,4 +55,4 @@ APK_B="$RUNNER_TEMP/app-b.apk" \
 DB_PATH="$AERIE_DB" \
 BLOB_DIR="$AERIE_BLOB_DIR" \
 REPORT_DIR="$GITHUB_WORKSPACE/artifacts/e2e" \
-python scripts/e2e/run_e2e.py
+timeout 600 python scripts/e2e/run_e2e.py
