@@ -3,17 +3,21 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// 单手机双实例真机验收：-PaerieTestInstance=b 构建第二个可共存包名，不影响正式包
+val testInstance = providers.gradleProperty("aerieTestInstance").orNull
+
 android {
     namespace = "app.aerie.qian"
     compileSdk = 37
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "app.aerie.qian"
+        applicationId = if (testInstance == "b") "app.aerie.qian.b" else "app.aerie.qian"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["appLabel"] = if (testInstance == "b") "栖安 B" else "栖安"
     }
 
     buildTypes {

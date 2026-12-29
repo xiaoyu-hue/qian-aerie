@@ -9,6 +9,7 @@ keystore.pass
 # 运行期数据（只忽略根目录与后端数据目录，不误伤 Android 源码中的 data/ 分包）
 /data/
 /server/data/
+/artifacts/
 
 # 构建产物与本地缓存
 __pycache__/
