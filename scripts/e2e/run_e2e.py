@@ -122,6 +122,7 @@ def activate(driver, package: str) -> None:
 
 
 def register(driver, server_url: str, email: str, password: str) -> None:
+    tap_text(driver, "第一次使用？注册账号")
     fill(driver, [server_url, email, password])
     tap_text(driver, "注册并进入")
     wait_text(driver, "只需要配对一次", 30)

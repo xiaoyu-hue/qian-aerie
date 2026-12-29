@@ -36,10 +36,12 @@ class RecoveryUseCase(
             ?: throw IllegalStateException(Json.errorMessage(response.errorBody()?.string().orEmpty()))
         val obj = Json.objectOf(body)
         val expectedPublic = obj.getString("public_key")
-        val private = RecoveryCipher.unwrapPrivateKey(obj.getString("wrapped_private_key"), phrase)
+        val private = runCatching {
+            RecoveryCipher.unwrapPrivateKey(obj.getString("wrapped_private_key"), phrase)
+        }.getOrElse { throw IllegalStateException("恢复密钥与云端身份不匹配，请核对 24 个词") }
         val pair = vault.importPrivateKey(private)
         require(IdentityKey.toBase64(pair.publicKey) == expectedPublic) {
-            "恢复密钥与云端身份不匹配"
+            "恢复密钥与云端身份不匹配，请核对 24 个词"
         }
         prefs.publicKeyB64 = expectedPublic
         prefs.recoveryBackedUp = true
