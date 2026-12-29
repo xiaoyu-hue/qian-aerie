@@ -1,5 +1,16 @@
 # 更新记录
 
+## [0.2.2-e2e-pipeline] - 2026-12-29
+
+接入无需物理手机的 GitHub Actions 模拟器全自动验收流水线（`.github/workflows/e2e.yml`）。
+
+- 本地 HTTPS 闭环：`scripts/e2e/generate_certs.py` 运行时临时生成 CA 与服务器证书（SAN 含 `127.0.0.1`、`10.0.2.2`），私钥不入库；`src/debug/` 新增仅 Debug 生效的 `network_security_config.xml` 与占位公开证书，Release 不含该配置与资源；
+- 自动化验收：`scripts/e2e/run_e2e.py` 用单 Appium 会话 + `activate_app` 切换双包名实例，配合 ADBKeyBoard 中文输入，自动完成注册、配对、5 表情、24 词备份、双向密文、服务端明文零命中、卸载重装恢复与 KeyStore 路径检查，输出 `e2e_report.json`；
+- 文档与校验：新增 `docs/AUTOMATED_E2E.md` 并同步 README；
+- 本地验证结果：证书链与 SAN 校验通过；临时证书下 HTTPS 后端健康检查 200、未信任 CA 被拒绝；Debug/Release APK 均构建成功，Release 不含 `networkSecurityConfig` 与 `debug_cas`；两份脚本 `py_compile`、工作流 YAML 解析与护栏检查均通过。
+
+模拟器实跑须在推送后由 GitHub Actions 执行；当前沙箱无 KVM 与系统镜像，未在本地运行模拟器部分。
+
 ## [0.2.1-stage1-complete] - 2026-12-29
 
 补齐阶段 1 验收表剩余的代码缺口：恢复密钥备份与换机恢复、SSE 客户端订阅、断网待发队列与明文检索核验。

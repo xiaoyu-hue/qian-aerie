@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅 Debug 构建生效：信任自动化验收临时 CA；Release 构建不含此文件 -->
+<network-security-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/debug_cas" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>
