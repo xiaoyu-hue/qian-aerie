@@ -5,6 +5,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Query
 
 interface AerieApi {
@@ -40,4 +41,10 @@ interface AerieApi {
 
     @GET("v1/envelopes")
     suspend fun pullEnvelopes(@Query("since") since: Long): Response<String>
+
+    @PUT("v1/keys/backup")
+    suspend fun saveRecoveryBackup(@Body body: RequestBody): Response<String>
+
+    @GET("v1/keys/backup")
+    suspend fun loadRecoveryBackup(): Response<String>
 }

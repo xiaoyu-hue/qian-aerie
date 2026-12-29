@@ -35,6 +35,10 @@ class Preferences(context: Context) {
         get() = prefs.getString("peer_public_key", "").orEmpty()
         set(value) = prefs.edit().putString("peer_public_key", value).apply()
 
+    var recoveryBackedUp: Boolean
+        get() = prefs.getBoolean("recovery_backed_up", false)
+        set(value) = prefs.edit().putBoolean("recovery_backed_up", value).apply()
+
     fun clearSession() {
         prefs.edit().remove("token").remove("pair_id").apply()
     }

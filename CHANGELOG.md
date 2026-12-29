@@ -1,5 +1,16 @@
 # 更新记录
 
+## [0.2.1-stage1-complete] - 2026-12-29
+
+补齐阶段 1 验收表剩余的代码缺口：恢复密钥备份与换机恢复、SSE 客户端订阅、断网待发队列与明文检索核验。
+
+- 后端：迁移 `0003_recovery_backup.sql`（`recovery_backups` 表与 `envelopes.self_ciphertext`）、`PUT/GET /v1/keys/backup`（只存助记词加密后的私钥副本，身份公钥不一致时返回 409）、`/v1/pair/state` 在已配对时附 `peer_public_key`；SSE 改为流开始前短连接鉴权，不再占用 SQLite 句柄；SQLite 连接允许依赖生成器跨线程交接；
+- Android：恢复密钥云端备份（复述校验后自动上传）与「24 词恢复身份与历史」入口、`EventStream` SSE 订阅与 1s→30s 指数退避重连（保留 30 秒兜底轮询）、`Outbox` 纯密文待发队列与 `OutboxWorker` 网络约束重试、发送乐观更新与「发送中」状态；自留密文使换机后能还原自己发过的消息；新增 WorkManager 2.12.0；
+- 文档与 CI：同步 `ARCHITECTURE.md`（表结构、6.3 信封格式、接口契约、ADR-013/014）与 `SECURITY_AND_PRIVACY.md`（换机恢复流程）；CI 增加 Android 单元测试；
+- 验证：后端 `unittest` 10 项通过（含双设备端到端配对、5 表情、SSE 事件、密文与明文检索、自留密文、恢复备份冲突、重传幂等、SSE 连接释放）；Android 单元测试与 Debug APK 构建通过；护栏检查通过。
+
+仍需在真机完成：两台 Android 设备配对与互发消息、Android KeyStore 路径实测结论、弱网与锁屏送达体验。
+
 ## [0.2.0-stage1] - 2026-12-28
 
 阶段 1：配对与加密内核。除 README 的来源说明外，项目文档与代码统一使用「栖安 · Aerie」，不再出现旧名。
@@ -14,7 +25,7 @@
 - Android `testDebugUnitTest` 4 项通过（密钥生成、HPKE 往返与 AAD 篡改拒绝、5 表情对称性与公钥替换检测、24 词恢复密钥与私钥封装）；
 - `./gradlew assembleDebug` 成功，APK 15 MB；`scripts/check_guardrails.py` 通过。
 
-阶段 1 尚未完成：恢复密钥的服务端备份与换机恢复接口、双机真机联调、SSE 客户端订阅（当前为 5 秒轮询）。
+阶段 1 本版遗留项已在 `0.2.1-stage1-complete` 补齐（双机真机联调除外）。
 
 ## [0.1.0-stage0] - 2026-12-28
 

@@ -14,6 +14,8 @@ class KeyStoreVault(context: Context) {
     private val alias = "aerie_identity_v1"
     private val file = File(context.filesDir, "identity.sealed")
 
+    fun hasIdentity(): Boolean = file.exists()
+
     fun loadOrCreate(): IdentityKeyPair {
         val key = ensureKey()
         if (file.exists()) {
@@ -23,6 +25,13 @@ class KeyStoreVault(context: Context) {
         val pair = IdentityKey.generate()
         file.writeBytes(seal(pair.privateKey, key))
         return pair
+    }
+
+    fun importPrivateKey(privateKey: ByteArray): IdentityKeyPair {
+        require(privateKey.size == 32) { "私钥格式不正确" }
+        val public = IdentityKey.publicFromPrivate(privateKey)
+        file.writeBytes(seal(privateKey, ensureKey()))
+        return IdentityKeyPair(public, privateKey)
     }
 
     private fun ensureKey(): SecretKey = ensureAesKey(alias)

@@ -5,7 +5,7 @@
 
 两个人的私密空间：消息、共享相册、位置、纪念日、桌面小组件。消息与照片在手机上加密之后再上传，服务器只保存密文，不持有解密密钥。
 
-**当前状态：阶段 1（配对与加密内核）已完成。** 已实现账号、6 位配对码、5 表情带外确认、Tink HPKE 密文信封收发与 24 词恢复密钥生成；后端契约测试与 Android 加密单元测试通过，APK 可安装。恢复密钥的服务端备份与跨机恢复在阶段 2 完成，真机双机联调需在执行环境实测。实施顺序见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)，阶段记录见 [CHANGELOG.md](CHANGELOG.md)。
+**当前状态：阶段 1（配对与加密内核）已完成代码与自动化验证，待两台真机联调。** 已实现账号、6 位配对码、5 表情带外确认、Tink HPKE 密文信封收发、24 词恢复密钥备份与换机恢复、SSE 实时订阅、断网待发队列与指数退避重传；后端 10 项测试与 Android 加密单元测试通过，APK 可安装。真机配对、KeyStore 兼容性与实际送达体验需在执行环境实测。实施顺序见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)，阶段记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 

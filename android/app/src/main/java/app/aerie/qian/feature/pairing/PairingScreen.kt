@@ -13,6 +13,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +28,7 @@ import app.aerie.qian.AppContainer
 import app.aerie.qian.core.crypto.PairingVerifier
 import kotlinx.coroutines.launch
 
-private enum class Step { CHOOSE, CREATE, JOIN, EMOJI, RECOVERY }
+private enum class Step { CHOOSE, CREATE, JOIN, EMOJI, RECOVERY, RESTORE }
 
 @Composable
 fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
@@ -66,6 +67,10 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
                 Button(onClick = { step = Step.JOIN }, modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(999.dp)) {
                     Text("输入对方的配对码")
+                }
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = { step = Step.RESTORE }) {
+                    Text("已有 24 词恢复密钥？恢复身份与历史")
                 }
             }
             Step.CREATE -> {
@@ -127,10 +132,35 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = {
                     val expected = listOf(words[2], words[8], words[16]).joinToString(" ")
-                    if (checkWords.trim() == expected) onPaired()
-                    else error = "三个词不匹配，请对照上面再核对一次"
+                    if (checkWords.trim() == expected) {
+                        run {
+                            container.recovery.backup(phrase)
+                            container.pair.restorePairedState()
+                            onPaired()
+                        }
+                    } else error = "三个词不匹配，请对照上面再核对一次"
                 }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
-                    Text("我已保存，进入应用")
+                    Text("我已保存并备份，进入应用")
+                }
+            }
+            Step.RESTORE -> {
+                Text("用恢复密钥找回身份", style = MaterialTheme.typography.titleMedium)
+                Text("输入离线保存的 24 个词，用空格隔开。恢复会替换本设备当前的未配对身份，随后自动拉取历史密文。",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(value = checkWords, onValueChange = { checkWords = it },
+                    label = { Text("24 词恢复密钥") }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {
+                    run {
+                        container.recovery.restore(checkWords.trim())
+                        require(container.pair.restorePairedState()) { "云端没有可恢复的配对关系" }
+                        onPaired()
+                    }
+                }, enabled = checkWords.trim().split(Regex("\\s+")).size == 24,
+                    modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
+                    Text("恢复并进入")
                 }
             }
         }

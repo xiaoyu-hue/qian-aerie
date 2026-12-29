@@ -28,60 +28,86 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
+import app.aerie.qian.core.network.EventStream
+import app.aerie.qian.data.OutboxWorker
 import app.aerie.qian.domain.usecase.ChatMessage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
 fun ChatScreen(container: AppContainer) {
+    val context = LocalContext.current
     val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(container.message.cached()) } }
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val signal = remember { Channel<Unit>(Channel.CONFLATED) }
+
+    fun refresh() {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                container.message.flushOutbox()
+                container.message.pull()
+            }.onSuccess { list ->
+                messages.clear()
+                messages.addAll(list)
+                error = ""
+            }.onFailure { error = it.message.orEmpty() }
+        }
+    }
 
     LaunchedEffect(Unit) {
-        while (true) {
-            runCatching { container.message.pull() }
-                .onSuccess { list ->
+        val stream = EventStream(container.client) { signal.trySend(Unit) }
+        stream.start(this)
+        signal.send(Unit)
+        launch {
+            while (isActive) {
+                signal.receive()
+                runCatching {
+                    container.message.flushOutbox()
+                    container.message.pull()
+                }.onSuccess { list ->
                     messages.clear()
                     messages.addAll(list)
                     error = ""
-                }
-                .onFailure { error = it.message.orEmpty() }
-            delay(5000)
+                }.onFailure { error = it.message.orEmpty() }
+            }
+        }
+        launch {
+            while (isActive) {
+                delay(30_000)
+                signal.trySend(Unit)
+            }
+        }
+        try {
+            awaitCancellation()
+        } finally {
+            stream.stop()
         }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("消息", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Text(
-                "🔒 端到端加密",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Text("🔒 端到端加密", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = {
-                scope.launch {
-                    runCatching { container.message.pull() }
-                        .onSuccess { list -> messages.clear(); messages.addAll(list); error = "" }
-                        .onFailure { error = it.message.orEmpty() }
-                }
-            }) { Text("刷新") }
+            TextButton(onClick = { refresh() }) { Text("刷新") }
         }
 
         if (messages.isEmpty()) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
+                modifier = Modifier.fillMaxSize().weight(1f),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -92,10 +118,7 @@ fun ChatScreen(container: AppContainer) {
             }
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(messages, key = { it.key }) { msg -> MessageBubble(msg) }
@@ -108,9 +131,7 @@ fun ChatScreen(container: AppContainer) {
                 modifier = Modifier.padding(horizontal = 16.dp))
         }
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
@@ -127,14 +148,19 @@ fun ChatScreen(container: AppContainer) {
                     val text = input.trim()
                     if (text.isEmpty()) return@Button
                     input = ""
-                    scope.launch {
-                        runCatching { container.message.send(text) }
-                            .onSuccess {
-                                messages.clear()
-                                messages.addAll(container.message.cached())
-                                error = ""
-                            }
-                            .onFailure { error = it.message.orEmpty(); input = text }
+                    scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            messages.clear()
+                            messages.addAll(container.message.send(text))
+                            val delivered = container.message.flushOutbox()
+                            if (!delivered) OutboxWorker.schedule(context)
+                            messages.clear()
+                            messages.addAll(container.message.cached())
+                            error = ""
+                        }.onFailure {
+                            error = it.message.orEmpty()
+                            input = text
+                        }
                     }
                 },
                 modifier = Modifier.height(48.dp),
@@ -149,7 +175,7 @@ private fun MessageBubble(msg: ChatMessage) {
     val align = if (msg.outgoing) Alignment.End else Alignment.Start
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = align) {
         Text(
-            msg.text,
+            if (msg.status == "sending") "${msg.text}  ·  发送中" else msg.text,
             color = if (msg.outgoing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier

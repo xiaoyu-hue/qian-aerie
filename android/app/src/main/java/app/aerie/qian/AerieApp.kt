@@ -1,6 +1,7 @@
 package app.aerie.qian
 
 import android.app.Application
+import app.aerie.qian.data.OutboxWorker
 
 class AerieApp : Application() {
     lateinit var container: AppContainer
@@ -9,5 +10,8 @@ class AerieApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        if (container.prefs.token.isNotEmpty() && container.outbox.all().isNotEmpty()) {
+            OutboxWorker.schedule(this)
+        }
     }
 }

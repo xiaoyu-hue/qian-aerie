@@ -39,6 +39,6 @@ jobs:
         with:
           distribution: zulu
           java-version: "21"
-      - name: 构建 Debug APK
+      - name: 构建 Debug APK 并运行单元测试
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug testDebugUnitTest --no-daemon

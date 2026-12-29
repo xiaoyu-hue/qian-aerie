@@ -10,7 +10,13 @@ from aerie import __version__
 from aerie.config import load_settings
 from aerie.infrastructure.event_bus import EventBus
 from aerie.infrastructure.sqlite.connection import Database
-from aerie.interfaces import auth_routes, envelope_routes, event_routes, pair_routes
+from aerie.interfaces import (
+    auth_routes,
+    envelope_routes,
+    event_routes,
+    pair_routes,
+    recovery_routes,
+)
 from aerie.interfaces.errors import register_error_handlers
 from aerie.interfaces.health_routes import router as health_router
 
@@ -18,6 +24,7 @@ ROUTERS = (
     health_router,
     auth_routes.router,
     pair_routes.router,
+    recovery_routes.router,
     envelope_routes.router,
     event_routes.router,
 )

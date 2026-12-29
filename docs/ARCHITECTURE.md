@@ -249,13 +249,23 @@ CREATE TABLE envelopes (
   sender_id      TEXT NOT NULL REFERENCES accounts(id),
   kind           TEXT NOT NULL,            -- text | media | presence | touch | recall | read
   schema_version INTEGER NOT NULL DEFAULT 1,
-  ciphertext     BLOB NOT NULL,            -- Tink HPKE 输出：含封装密钥、随机数与 AEAD 密文
+  ciphertext     BLOB NOT NULL,            -- Tink HPKE 输出：用对方公钥加密，含封装密钥、随机数与 AEAD 密文
+  self_ciphertext BLOB,                    -- 用发送方自己公钥加密的同文副本，仅回传给发送方，供换机还原己方消息
   aad            TEXT NOT NULL,            -- 关联数据（pair_id/sender_id/kind）
   size_bytes     INTEGER NOT NULL,
   created_at     INTEGER NOT NULL,
   UNIQUE (sender_id, client_msg_id)
 );
 CREATE INDEX idx_envelopes_pair_id ON envelopes(pair_id, id);
+
+CREATE TABLE recovery_backups (
+  account_id          TEXT PRIMARY KEY REFERENCES accounts(id),
+  public_key          TEXT NOT NULL,
+  wrapped_private_key TEXT NOT NULL,       -- 由 24 词助记词派生的密钥封装，服务端不可解开
+  kdf_params          TEXT NOT NULL,
+  schema_version      INTEGER NOT NULL DEFAULT 1,
+  updated_at          INTEGER NOT NULL
+);
 
 CREATE TABLE media_blobs (
   id          TEXT PRIMARY KEY,
@@ -329,12 +339,13 @@ envelope {
   sender_id:      string
   kind:           "text"|"media"|"presence"|"touch"|"recall"|"read"
   created_at:     unix_s        -- 服务端写入时间
-  ciphertext:     Tink HPKE 输出（含封装密钥、随机数与 AEAD 密文，JSON 中为 Base64）
+  ciphertext:     Tink HPKE 输出（用对方公钥加密，含封装密钥、随机数与 AEAD 密文，JSON 中为 Base64）
+  self_ciphertext: 可选；用发送方自己公钥加密的同文副本，仅回传给 sender_id 本人
   aad:            "v1|{pair_id}|{sender_id}|{kind}|{client_msg_id}"
 }
 ```
 
-封装密钥与随机数由 Tink HPKE 内部生成并写入输出，客户端不自行拼装，避免随机数复用与格式分叉。服务端只校验 `schema_version`、`pair_id` 归属、发送者身份、AAD 长度与大小配额，不解析 `ciphertext`。
+封装密钥与随机数由 Tink HPKE 内部生成并写入输出，客户端不自行拼装，避免随机数复用与格式分叉。服务端只校验 `schema_version`、`pair_id` 归属、发送者身份、AAD 长度与大小配额，不解析 `ciphertext` 与 `self_ciphertext`。自留密文解决 HPKE 发送方无法解开自己发出密文的问题，使换机恢复能重建完整双边时间线；拉取时按 `viewer_id` 过滤，对方拿不到该副本。
 
 ## 7. 接口契约
 
@@ -350,9 +361,10 @@ envelope {
 | POST | `/v1/pair/join` | 用配对码申请加入 | `code`, `device_id`, `public_key` |
 | GET | `/v1/pair/peer-key` | 取对方公钥包 | 返回 `public_key`, `paired_at` |
 | POST | `/v1/pair/confirm` | 双方确认 5 表情一致 | `confirmed: true`；两端都确认后才写 `pairs` |
-| GET | `/v1/pair/state` | 查询配对状态 | `unpaired` / `pending` / `active` |
-| PUT | `/v1/keys/backup` | 上传恢复密钥封装副本 | `wrapped_private_key`, `kdf_params` |
-| GET | `/v1/keys/backup` | 拉取恢复密钥封装副本 | 同结构 |
+| GET | `/v1/pair/state` | 查询配对状态 | `unpaired` / `pending` / `active`（active 时附 `pair_id` 与 `peer_public_key`，供换机恢复） |
+| PUT | `/v1/keys/backup` | 上传恢复密钥封装副本 | `public_key`, `wrapped_private_key`, `kdf_params`, `schema_version`；公钥不一致时返回 409 |
+| GET | `/v1/keys/backup` | 拉取恢复密钥封装副本 | 同结构；无备份时返回 404 `no_backup` |
+| GET | `/v1/events` | SSE 新信封提醒 | 只推 `{"type":"new_envelope","id":N}`，20 秒心跳；鉴权用短连接，长连接不持有数据库句柄 |
 | POST | `/v1/envelopes` | 提交一条密文信封 | 见 6.3；`ciphertext` 为 Base64 字符串，返回 `{"id","client_msg_id"}` |
 | GET | `/v1/envelopes?since=N&limit=100` | 增量拉取 | 按 `id` 升序，返回信封数组与 `next_cursor` |
 | POST | `/v1/media` | 上传密文文件 | 二进制流 + `pair_id`；返回 `media_id` |
@@ -416,6 +428,8 @@ SSE 新信封 ID / 轮询 since → 拉取密文信封 → 写入 Room → 解�
 | ADR-010 | 不做服务端全文搜索与网页版 | 服务端没有密钥，物理上无法提供；强行实现只能削弱加密 | 搜索能力限本地已解密消息与照片元数据 |
 | ADR-011 | 阶段 1 用手动 `AppContainer`，暂不引入 Room/Hilt/KSP | KSP 最新稳定版 2.3.16 与 Kotlin 2.5.0 不匹配， Room 注解处理器与 Hilt 均依赖 KSP；为避免未经实测的版本组合，阶段 1 用纯 Kotlin 密文文件存储与手动依赖容器 | 阶段 2 在 KSP 兼容后评估是否迁移 Room/Hilt；当前代码分层的单向依赖保持不变 |
 | ADR-012 | 后端写用例在返回前显式 `conn.commit()` | FastAPI 生成器依赖退出发生在响应发送之后，客户端紧随其后的请求可能读到未提交数据；提交必须在响应构造前完成，SSE 事件也必须在提交后发布 | 每个写用例多一行显式提交，但根除了读写竞态 |
+| ADR-013 | 信封附 `self_ciphertext` 自留密文 | HPKE 用对方公钥加密，发送方自身无法解开已发密文；若不同时保存一份自己可解的同文副本，卸载换机后己方历史无法还原 | 单条信封密文体积约翻倍，两人体量可忽略；服务端仍不可读 |
+| ADR-014 | SSE 端点在流开始前短连接鉴权 | 若沿用 `get_db` 生成器依赖，长连接会一直占用 SQLite 句柄；并发订阅会耗尽连接并引发跨线程使用错误 | 鉴权逻辑与常规依赖重复数行，统一封装为 `_authenticate` |
 
 ## 11. 与旧项目的对照
 

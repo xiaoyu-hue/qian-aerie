@@ -13,6 +13,7 @@ data class StoredEnvelope(
     val ciphertextB64: String,
     val aad: String,
     val createdAt: Long,
+    val selfCiphertextB64: String = "",
 )
 
 class EnvelopeStore(context: Context) {
@@ -44,6 +45,7 @@ class EnvelopeStore(context: Context) {
         ciphertextB64 = o.getString("ciphertext"),
         aad = o.getString("aad"),
         createdAt = o.getLong("created_at"),
+        selfCiphertextB64 = o.optString("self_ciphertext", ""),
     )
 
     private fun serialize(e: StoredEnvelope) = JSONObject().apply {
@@ -54,5 +56,6 @@ class EnvelopeStore(context: Context) {
         put("ciphertext", e.ciphertextB64)
         put("aad", e.aad)
         put("created_at", e.createdAt)
+        put("self_ciphertext", e.selfCiphertextB64)
     }
 }

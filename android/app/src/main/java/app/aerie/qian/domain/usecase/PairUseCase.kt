@@ -58,6 +58,16 @@ class PairUseCase(
         return prefs.pairId
     }
 
+    suspend fun restorePairedState(): Boolean {
+        val response = client.api().pairState()
+        val obj = parseBody(response.body(), response.errorBody()?.string().orEmpty())
+        if (obj.optString("status") != "active") return false
+        prefs.pairId = obj.getString("pair_id")
+        val peer = obj.optString("peer_public_key")
+        if (peer.isNotEmpty()) prefs.peerPublicKeyB64 = peer
+        return prefs.peerPublicKeyB64.isNotEmpty()
+    }
+
     private fun parseBody(body: String?, error: String) =
         Json.objectOf(body ?: throw IllegalStateException(Json.errorMessage(error)))
 }

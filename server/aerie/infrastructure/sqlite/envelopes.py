@@ -14,11 +14,12 @@ def insert_envelope(
 ) -> int:
     now = int(time.time())
     ciphertext = payload["ciphertext"]
+    self_ciphertext = payload.get("self_ciphertext")
     cursor = conn.execute(
         "INSERT OR IGNORE INTO envelopes("
         "client_msg_id, pair_id, sender_id, kind, schema_version, "
-        "ciphertext, aad, size_bytes, created_at) "
-        "VALUES(?,?,?,?,?,?,?,?,?)",
+        "ciphertext, self_ciphertext, aad, size_bytes, created_at) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?)",
         (
             payload["client_msg_id"],
             pair_id,
@@ -26,6 +27,7 @@ def insert_envelope(
             payload["kind"],
             payload["schema_version"],
             ciphertext,
+            self_ciphertext,
             payload["aad"],
             len(ciphertext),
             now,
@@ -41,13 +43,14 @@ def insert_envelope(
 
 
 def list_envelopes(
-    conn: sqlite3.Connection, pair_id: str, since: int, limit: int
+    conn: sqlite3.Connection, pair_id: str, since: int, limit: int, viewer_id: str
 ) -> list[dict]:
     rows = conn.execute(
         "SELECT id, client_msg_id, sender_id, kind, schema_version, ciphertext, "
+        "CASE WHEN sender_id=? THEN self_ciphertext ELSE NULL END AS self_ciphertext, "
         "aad, size_bytes, created_at FROM envelopes "
         "WHERE pair_id=? AND id>? ORDER BY id ASC LIMIT ?",
-        (pair_id, since, limit),
+        (viewer_id, pair_id, since, limit),
     ).fetchall()
     return [dict(row) for row in rows]
 

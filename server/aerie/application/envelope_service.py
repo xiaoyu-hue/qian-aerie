@@ -43,6 +43,12 @@ def submit(
     ciphertext = payload.get("ciphertext")
     if not isinstance(ciphertext, (bytes, bytearray)) or not (1 <= len(ciphertext) <= MAX_ENVELOPE_BYTES):
         raise EnvelopeError("invalid_ciphertext", "密文为空或超过大小上限")
+    self_ciphertext = payload.get("self_ciphertext")
+    if self_ciphertext is not None and not (
+        isinstance(self_ciphertext, (bytes, bytearray))
+        and 1 <= len(self_ciphertext) <= MAX_ENVELOPE_BYTES
+    ):
+        raise EnvelopeError("invalid_self_ciphertext", "自留密文为空或超过大小上限")
 
     envelope_id = envelopes.insert_envelope(conn, sender_id, pair_id, payload)
     conn.commit()
@@ -62,7 +68,7 @@ def pull(
     if pair_id is None:
         raise EnvelopeError("not_paired", "尚未配对", 409)
     clamped = max(1, min(limit, 200))
-    rows = envelopes.list_envelopes(conn, pair_id, max(0, since), clamped)
+    rows = envelopes.list_envelopes(conn, pair_id, max(0, since), clamped, account_id)
     return {
         "envelopes": rows,
         "next_cursor": rows[-1]["id"] if rows else max(0, since),

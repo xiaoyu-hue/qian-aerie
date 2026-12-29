@@ -20,6 +20,7 @@ class EnvelopeIn(BaseModel):
     kind: str = Field(min_length=1, max_length=16)
     schema_version: int = 1
     ciphertext: str = Field(min_length=4)
+    self_ciphertext: str | None = Field(default=None, max_length=16 * 1024)
     aad: str = Field(min_length=1, max_length=512)
 
 
@@ -32,6 +33,11 @@ def submit(
 ) -> dict:
     try:
         raw = base64.b64decode(body.ciphertext, validate=True)
+        self_raw = (
+            base64.b64decode(body.self_ciphertext, validate=True)
+            if body.self_ciphertext is not None
+            else None
+        )
     except (binascii.Error, ValueError) as exc:
         raise envelope_service.EnvelopeError("invalid_ciphertext", "密文不是合法 Base64") from exc
     return envelope_service.submit(
@@ -43,6 +49,7 @@ def submit(
             "kind": body.kind,
             "schema_version": body.schema_version,
             "ciphertext": raw,
+            "self_ciphertext": self_raw,
             "aad": body.aad,
         },
     )
@@ -59,4 +66,6 @@ def pull(
     items = result["envelopes"]
     for item in items:
         item["ciphertext"] = base64.b64encode(item["ciphertext"]).decode("ascii")
+        own = item.get("self_ciphertext")
+        item["self_ciphertext"] = base64.b64encode(own).decode("ascii") if own else ""
     return result

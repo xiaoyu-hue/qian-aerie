@@ -127,7 +127,15 @@ def confirm(conn: sqlite3.Connection, account_id: str, confirmed: bool) -> dict:
 def state(conn: sqlite3.Connection, account_id: str) -> dict:
     pair = pairs.get_active_pair(conn, account_id)
     if pair is not None:
-        return {"status": "active", "pair_id": pair["id"]}
+        peer_id = pair["member_b_id"] if pair["member_a_id"] == account_id else pair["member_a_id"]
+        key = conn.execute(
+            "SELECT public_key FROM device_keys WHERE account_id=? ORDER BY created_at DESC LIMIT 1",
+            (peer_id,),
+        ).fetchone()
+        result = {"status": "active", "pair_id": pair["id"]}
+        if key is not None:
+            result["peer_public_key"] = key["public_key"]
+        return result
     pending = pairs.get_pending_code(conn, account_id)
     if pending is not None:
         return {"status": "pending", "expires_at": pending["expires_at"]}
