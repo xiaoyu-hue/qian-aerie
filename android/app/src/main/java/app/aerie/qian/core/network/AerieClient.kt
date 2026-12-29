@@ -5,6 +5,7 @@ import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.Retrofit
+import retrofit2.converter.scalars.ScalarsConverterFactory
 import java.util.concurrent.TimeUnit
 
 class AerieClient(private val prefs: Preferences) {
@@ -28,6 +29,7 @@ class AerieClient(private val prefs: Preferences) {
         return Retrofit.Builder()
             .baseUrl("$httpsBase/")
             .client(client)
+            .addConverterFactory(ScalarsConverterFactory.create())
             .build()
             .create(AerieApi::class.java)
     }
