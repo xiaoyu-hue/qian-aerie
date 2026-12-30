@@ -5,7 +5,7 @@
 
 两个人的私密空间：消息、共享相册、位置、纪念日、桌面小组件。消息与照片在手机上加密之后再上传，服务器只保存密文，不持有解密密钥。
 
-**当前状态：阶段 1（配对与加密内核）已完成代码与自动化验证，模拟器自动验收流水线已接入。** 已实现账号、6 位配对码、5 表情带外确认、Tink HPKE 密文信封收发、24 词恢复密钥备份与换机恢复、SSE 实时订阅、断网待发队列与指数退避重传；后端 10 项测试与 Android 6 项加密单元测试通过。GitHub Actions 可在无需物理手机的条件下自动跑完配对、密文、明文检索与换机恢复验收，见 [docs/AUTOMATED_E2E.md](docs/AUTOMATED_E2E.md)。实施顺序见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)，阶段记录见 [CHANGELOG.md](CHANGELOG.md)。
+**当前状态：阶段 1（配对与加密内核）已完成代码、自动化测试与模拟器端到端验收。** 已实现账号、6 位配对码、5 表情带外确认、Tink HPKE 密文信封收发、24 词恢复密钥备份与换机恢复、SSE 实时订阅、断网待发队列与指数退避重传；后端 10 项测试、Android 6 项加密单元测试与 GitHub Actions 模拟器 7 项端到端验收全部通过，见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md) 与 [docs/AUTOMATED_E2E.md](docs/AUTOMATED_E2E.md)。厂商真机差异与后台保活留到阶段 3 验证。实施顺序见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)，阶段记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -59,6 +59,7 @@
 | [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) | 单元、协议、API、真机、无障碍与性能验收清单 |
 | [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) | 仅有一台手机时的阶段 1 双实例真机验收步骤与记录表 |
 | [docs/AUTOMATED_E2E.md](docs/AUTOMATED_E2E.md) | GitHub Actions 模拟器全自动验收流水线、临时 HTTPS 与安全边界说明 |
+| [docs/E2E_REPORT.md](docs/E2E_REPORT.md) | 阶段 1 模拟器自动验收通过报告与修复清单 |
 
 ## 部署前提
 

@@ -1,5 +1,20 @@
 # 更新记录
 
+## [0.3.0-stage1-e2e-passed] - 2026-12-30
+
+阶段 1 的 GitHub Actions 模拟器端到端验收全部通过（run `52862792285`，Android 15 模拟器，8 分 31 秒，7 项断言 `ok: true`），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+
+模拟器实跑暴露并修复的真实应用问题：
+
+- `AerieClient` 补齐 `converter-scalars:3.0.0` 与 `ScalarsConverterFactory`，修复 Retrofit 3 无法解析 `Response<String>`；
+- `KeyStoreVault.seal` 改用 AndroidKeyStore 系统生成的 IV，修复 `Caller-provided IV not permitted`；
+- `PairUseCase.confirm` 对 `waiting_peer` 不再抛异常，新增 `awaitPair` 轮询 `/v1/pair/state`，避免先点确认的一方卡死；
+- `RecoveryUseCase.restore` 对错误助记词统一给出可读提示；
+
+流水线与脚本修复：补齐 `run_e2e.py` 主入口（消除 CI 假通过）、等待输入法服务注册、修正 A/B 配对发起方切换顺序、对 UI XML 表情做 HTML 实体解码、给 `confirm_both` 增加页面诊断。
+
+验证：后端 10 项、Android 6 项、模拟器 7 项端到端验收全部通过；护栏与命名约束检查通过。厂商真机差异与后台保活仍留待阶段 3 验证。
+
 ## [0.2.2-e2e-pipeline] - 2026-12-29
 
 接入无需物理手机的 GitHub Actions 模拟器全自动验收流水线（`.github/workflows/e2e.yml`）。
