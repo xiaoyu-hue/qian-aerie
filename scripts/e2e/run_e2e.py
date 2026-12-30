@@ -220,6 +220,7 @@ def main() -> int:
         register(driver, server_url, "e2e-b@example.com", "password-1234")
         report["steps"].append("两个实例注册成功")
 
+        activate(driver, APK_A)
         tap_text(driver, "创建配对码")
         code = code_of(driver)
         activate(driver, APK_B)
