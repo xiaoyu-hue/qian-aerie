@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from aerie.application.auth_service import AuthError
 from aerie.application.envelope_service import EnvelopeError
+from aerie.application.media_service import MediaError
 from aerie.application.pair_service import PairError
 from aerie.application.recovery_service import RecoveryError
 
@@ -27,7 +28,7 @@ def register_error_handlers(app: FastAPI) -> None:
             content={"code": exc.code, "message": exc.message},
         )
 
-    for error_type in (AuthError, PairError, EnvelopeError, RecoveryError):
+    for error_type in (AuthError, PairError, EnvelopeError, RecoveryError, MediaError):
         app.add_exception_handler(
             error_type,
             lambda _request, exc: JSONResponse(

@@ -18,6 +18,9 @@ data class ChatMessage(
     val outgoing: Boolean,
     val time: Long,
     val status: String = "sent",
+    val kind: String = "text",
+    val mediaId: String = "",
+    val recalled: Boolean = false,
 )
 
 class MessageUseCase(
@@ -30,48 +33,88 @@ class MessageUseCase(
     fun cached(): List<ChatMessage> {
         val identity = vault.loadOrCreate()
         val result = mutableListOf<ChatMessage>()
-        store.load()
-            .filter { it.kind == "text" }
-            .forEach { item ->
-                val encrypted = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
-                val plain = decryptOrNull(encrypted, identity, item.aad) ?: return@forEach
-                result.add(
+        val recalled = mutableSetOf<String>()
+        store.load().forEach { item ->
+            val encrypted = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
+            val plain = decryptOrNull(encrypted, identity, item.aad) ?: return@forEach
+            when (item.kind) {
+                "text" -> result.add(
                     ChatMessage(
-                        item.clientMsgId,
-                        plain,
-                        item.senderId == prefs.accountId,
+                        item.clientMsgId, plain, item.senderId == prefs.accountId,
                         item.createdAt * 1000,
                     )
                 )
+                "media" -> {
+                    val mediaId = runCatching { org.json.JSONObject(plain).getString("media_id") }.getOrNull()
+                        ?: return@forEach
+                    result.add(
+                        ChatMessage(
+                            item.clientMsgId, "", item.senderId == prefs.accountId,
+                            item.createdAt * 1000, kind = "media", mediaId = mediaId,
+                        )
+                    )
+                }
+                "recall" -> {
+                    val target = runCatching { org.json.JSONObject(plain).getString("target_msg_id") }.getOrNull()
+                    if (target != null) recalled.add(target)
+                }
+                else -> Unit
             }
+        }
         outbox.all().forEach { item ->
             val plain = decryptOrNull(item.selfCiphertextB64, identity, item.aad) ?: return@forEach
             if (result.any { it.key == item.clientMsgId }) return@forEach
-            result.add(ChatMessage(item.clientMsgId, plain, true, System.currentTimeMillis(), "sending"))
+            val text = if (item.kind == "media") "" else plain
+            val mediaId = if (item.kind == "media") {
+                runCatching { org.json.JSONObject(plain).getString("media_id") }.getOrDefault("")
+            } else ""
+            result.add(
+                ChatMessage(
+                    item.clientMsgId, text, true, System.currentTimeMillis(),
+                    "sending", item.kind, mediaId,
+                )
+            )
         }
-        return result.sortedBy { it.time }
+        return result.map { msg ->
+            if (msg.key in recalled) msg.copy(text = "", recalled = true) else msg
+        }.sortedBy { it.time }
     }
 
     suspend fun send(text: String): List<ChatMessage> {
+        enqueue("text", text.toByteArray(Charsets.UTF_8))
+        return cached()
+    }
+
+    suspend fun sendRecall(targetMsgId: String): List<ChatMessage> {
+        val payload = org.json.JSONObject().put("target_msg_id", targetMsgId).toString()
+        enqueue("recall", payload.toByteArray(Charsets.UTF_8))
+        return cached()
+    }
+
+    suspend fun sendRead(upToMsgId: String) {
+        if (upToMsgId.isEmpty()) return
+        val payload = org.json.JSONObject().put("up_to_id", upToMsgId).toString()
+        enqueue("read", payload.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun enqueue(kind: String, plain: ByteArray): String {
         require(prefs.pairId.isNotEmpty()) { "尚未配对" }
         val msgId = UUID.randomUUID().toString()
-        val aad = HpkeCipher.aad(prefs.pairId, prefs.accountId, "text", msgId)
+        val aad = HpkeCipher.aad(prefs.pairId, prefs.accountId, kind, msgId)
         val identity = vault.loadOrCreate()
         val peer = IdentityKey.fromBase64(prefs.peerPublicKeyB64)
-        val plain = text.toByteArray(Charsets.UTF_8)
-        val forPeer = HpkeCipher.encrypt(plain, peer, aad)
-        val forSelf = HpkeCipher.encrypt(plain, identity.publicKey, aad)
         outbox.add(
             OutboxItem(
                 clientMsgId = msgId,
                 aad = aad,
-                ciphertextB64 = IdentityKey.toBase64(forPeer),
-                selfCiphertextB64 = IdentityKey.toBase64(forSelf),
+                ciphertextB64 = IdentityKey.toBase64(HpkeCipher.encrypt(plain, peer, aad)),
+                selfCiphertextB64 = IdentityKey.toBase64(HpkeCipher.encrypt(plain, identity.publicKey, aad)),
                 attempts = 0,
                 nextRetryAt = 0L,
+                kind = kind,
             )
         )
-        return cached()
+        return msgId
     }
 
     suspend fun flushOutbox(): Boolean {
@@ -87,7 +130,7 @@ class MessageUseCase(
                 client.api().submitEnvelope(
                     Json.body(
                         "client_msg_id" to item.clientMsgId,
-                        "kind" to "text",
+                        "kind" to item.kind,
                         "schema_version" to 1,
                         "ciphertext" to item.ciphertextB64,
                         "self_ciphertext" to item.selfCiphertextB64,
@@ -103,7 +146,7 @@ class MessageUseCase(
                             id = id,
                             clientMsgId = item.clientMsgId,
                             senderId = prefs.accountId,
-                            kind = "text",
+                            kind = item.kind,
                             ciphertextB64 = item.ciphertextB64,
                             aad = item.aad,
                             createdAt = System.currentTimeMillis() / 1000,

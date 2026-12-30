@@ -59,13 +59,16 @@ CREATE TABLE IF NOT EXISTS envelopes (
 CREATE INDEX IF NOT EXISTS idx_envelopes_pair_id ON envelopes(pair_id, id);
 
 CREATE TABLE IF NOT EXISTS media_blobs (
-  id         TEXT PRIMARY KEY,
-  pair_id    TEXT NOT NULL REFERENCES pairs(id),
-  owner_id   TEXT NOT NULL REFERENCES accounts(id),
-  file_path  TEXT NOT NULL,
-  size_bytes INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  id             TEXT PRIMARY KEY,
+  pair_id        TEXT NOT NULL REFERENCES pairs(id),
+  owner_id       TEXT NOT NULL REFERENCES accounts(id),
+  client_msg_id  TEXT NOT NULL,
+  file_path      TEXT NOT NULL,
+  size_bytes     INTEGER NOT NULL,
+  created_at     INTEGER NOT NULL,
+  UNIQUE (owner_id, client_msg_id)
 );
+CREATE INDEX IF NOT EXISTS idx_media_blobs_pair ON media_blobs(pair_id, id);
 
 CREATE TABLE IF NOT EXISTS sync_cursors (
   account_id       TEXT PRIMARY KEY REFERENCES accounts(id),

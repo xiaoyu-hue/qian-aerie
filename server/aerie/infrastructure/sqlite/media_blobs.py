@@ -1,0 +1,47 @@
+"""密文文件元数据访问层。服务端不解析文件内容，也不保存文件名或 MIME。"""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+
+
+def insert(
+    conn: sqlite3.Connection,
+    media_id: str,
+    pair_id: str,
+    owner_id: str,
+    client_msg_id: str,
+    file_path: str,
+    size_bytes: int,
+) -> None:
+    conn.execute(
+        "INSERT INTO media_blobs(id, pair_id, owner_id, client_msg_id, file_path, size_bytes, created_at) "
+        "VALUES(?,?,?,?,?,?,?)",
+        (media_id, pair_id, owner_id, client_msg_id, file_path, size_bytes, int(time.time())),
+    )
+
+
+def find_by_client(
+    conn: sqlite3.Connection, owner_id: str, client_msg_id: str
+) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT id, pair_id, owner_id, file_path, size_bytes FROM media_blobs "
+        "WHERE owner_id=? AND client_msg_id=?",
+        (owner_id, client_msg_id),
+    ).fetchone()
+
+
+def find_by_id(conn: sqlite3.Connection, media_id: str) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT id, pair_id, owner_id, file_path, size_bytes FROM media_blobs WHERE id=?",
+        (media_id,),
+    ).fetchone()
+
+
+def sum_pair_bytes(conn: sqlite3.Connection, pair_id: str) -> int:
+    row = conn.execute(
+        "SELECT COALESCE(SUM(size_bytes), 0) FROM media_blobs WHERE pair_id=?",
+        (pair_id,),
+    ).fetchone()
+    return int(row[0])

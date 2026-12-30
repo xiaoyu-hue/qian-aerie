@@ -14,6 +14,7 @@ from aerie.interfaces import (
     auth_routes,
     envelope_routes,
     event_routes,
+    media_routes,
     pair_routes,
     recovery_routes,
 )
@@ -26,6 +27,7 @@ ROUTERS = (
     pair_routes.router,
     recovery_routes.router,
     envelope_routes.router,
+    media_routes.router,
     event_routes.router,
 )
 

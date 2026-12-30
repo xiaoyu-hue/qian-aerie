@@ -12,6 +12,8 @@ data class OutboxItem(
     val selfCiphertextB64: String,
     val attempts: Int,
     val nextRetryAt: Long,
+    val kind: String = "text",
+    val mediaId: String = "",
 )
 
 /** 断网待发队列：只存密文与幂等键，不含明文。 */
@@ -60,6 +62,8 @@ class Outbox(context: Context) {
         selfCiphertextB64 = o.getString("self_ciphertext"),
         attempts = o.optInt("attempts", 0),
         nextRetryAt = o.optLong("next_retry_at", 0L),
+        kind = o.optString("kind", "text"),
+        mediaId = o.optString("media_id", ""),
     )
 
     private fun serialize(item: OutboxItem) = JSONObject().apply {
@@ -69,5 +73,7 @@ class Outbox(context: Context) {
         put("self_ciphertext", item.selfCiphertextB64)
         put("attempts", item.attempts)
         put("next_retry_at", item.nextRetryAt)
+        put("kind", item.kind)
+        put("media_id", item.mediaId)
     }
 }

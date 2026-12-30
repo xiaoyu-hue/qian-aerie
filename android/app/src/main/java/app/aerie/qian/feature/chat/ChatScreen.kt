@@ -1,6 +1,7 @@
 package app.aerie.qian.feature.chat
 
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,17 +49,43 @@ fun ChatScreen(container: AppContainer) {
     val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(container.message.cached()) } }
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var mediaVersion by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val signal = remember { Channel<Unit>(Channel.CONFLATED) }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                container.media.sendImage(uri)
+                container.message.flushOutbox()
+                container.message.cached()
+            }.onSuccess { list ->
+                messages.clear()
+                messages.addAll(list)
+                mediaVersion++
+                error = ""
+            }.onFailure { error = it.message.orEmpty() }
+        }
+    }
 
-    fun refresh() {
+    fun sync() {
         scope.launch(Dispatchers.IO) {
             runCatching {
                 container.message.flushOutbox()
                 container.message.pull()
+                container.message.cached()
             }.onSuccess { list ->
                 messages.clear()
                 messages.addAll(list)
+                list.filter { it.kind == "media" && it.mediaId.isNotEmpty() && !container.mediaStore.has(it.mediaId) }
+                    .forEach { item ->
+                        try {
+                            container.media.ensureMedia(item.mediaId)
+                        } catch (_: Exception) {
+                            Unit
+                        }
+                    }
+                mediaVersion++
                 error = ""
             }.onFailure { error = it.message.orEmpty() }
         }
@@ -73,9 +101,19 @@ fun ChatScreen(container: AppContainer) {
                 runCatching {
                     container.message.flushOutbox()
                     container.message.pull()
+                    container.message.cached()
                 }.onSuccess { list ->
                     messages.clear()
                     messages.addAll(list)
+                    list.filter { it.kind == "media" && it.mediaId.isNotEmpty() && !container.mediaStore.has(it.mediaId) }
+                        .forEach { item ->
+                        try {
+                            container.media.ensureMedia(item.mediaId)
+                        } catch (_: Exception) {
+                            Unit
+                        }
+                    }
+                    mediaVersion++
                     error = ""
                 }.onFailure { error = it.message.orEmpty() }
             }
@@ -102,7 +140,7 @@ fun ChatScreen(container: AppContainer) {
             Text("🔒 端到端加密", style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { refresh() }) { Text("刷新") }
+            TextButton(onClick = { sync() }) { Text("刷新") }
         }
 
         if (messages.isEmpty()) {
@@ -121,7 +159,12 @@ fun ChatScreen(container: AppContainer) {
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(messages, key = { it.key }) { msg -> MessageBubble(msg) }
+                items(messages, key = { it.key }) { msg ->
+                    val mediaFile = remember(msg.mediaId, mediaVersion) {
+                        if (msg.mediaId.isEmpty()) null else container.media.cachedFile(msg.mediaId)
+                    }
+                    MessageBubble(msg, mediaFile)
+                }
             }
         }
 
@@ -134,6 +177,8 @@ fun ChatScreen(container: AppContainer) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            TextButton(onClick = { pickImage.launch("image/*") }) { Text("图片") }
+            Spacer(Modifier.width(4.dp))
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
@@ -167,23 +212,5 @@ fun ChatScreen(container: AppContainer) {
                 shape = RoundedCornerShape(999.dp),
             ) { Text("发送") }
         }
-    }
-}
-
-@Composable
-private fun MessageBubble(msg: ChatMessage) {
-    val align = if (msg.outgoing) Alignment.End else Alignment.Start
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = align) {
-        Text(
-            if (msg.status == "sending") "${msg.text}  ·  发送中" else msg.text,
-            color = if (msg.outgoing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier
-                .background(
-                    if (msg.outgoing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(16.dp, 16.dp, if (msg.outgoing) 4.dp else 16.dp, if (msg.outgoing) 16.dp else 4.dp),
-                )
-                .padding(horizontal = 13.dp, vertical = 10.dp),
-        )
     }
 }
