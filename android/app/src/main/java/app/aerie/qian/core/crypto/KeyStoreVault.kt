@@ -52,11 +52,11 @@ class KeyStoreVault(context: Context) {
     }
 
     private fun seal(plain: ByteArray, key: SecretKey): ByteArray {
-        val iv = ByteArray(12).also { SecureRandomHolder.nextBytes(it) }
+        // AndroidKeyStore 的 GCM 密钥禁止调用方提供 IV，必须由系统生成并读出随密文保存
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+            init(Cipher.ENCRYPT_MODE, key)
         }
-        return iv + cipher.doFinal(plain)
+        return cipher.iv + cipher.doFinal(plain)
     }
 
     private fun open(sealed: ByteArray, key: SecretKey): ByteArray {
@@ -66,6 +66,4 @@ class KeyStoreVault(context: Context) {
         }
         return cipher.doFinal(sealed, 12, sealed.size - 12)
     }
-
-    private object SecureRandomHolder : java.security.SecureRandom()
 }
