@@ -44,18 +44,25 @@ class PairUseCase(
         return PairingVerifier.derive(identity().privateKey, peer)
     }
 
-    suspend fun confirm(match: Boolean): String {
+    suspend fun confirm(match: Boolean): Boolean {
         if (!match) {
             client.api().confirm(Json.body("confirmed" to false))
             throw IllegalStateException("表情不一致，配对已取消")
         }
         val response = client.api().confirm(Json.body("confirmed" to true))
         val obj = parseBody(response.body(), response.errorBody()?.string().orEmpty())
-        if (!obj.optBoolean("paired", false)) {
-            throw IllegalStateException("等待对方确认表情")
-        }
+        if (!obj.optBoolean("paired", false)) return false
         prefs.pairId = obj.getString("pair_id")
-        return prefs.pairId
+        return true
+    }
+
+    suspend fun awaitPair(timeoutMs: Long = 60_000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (restorePairedState()) return true
+            kotlinx.coroutines.delay(1000)
+        }
+        return false
     }
 
     suspend fun restorePairedState(): Boolean {

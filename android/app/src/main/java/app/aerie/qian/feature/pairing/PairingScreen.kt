@@ -107,7 +107,9 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = {
                     run {
-                        container.pair.confirm(agree)
+                        if (!container.pair.confirm(agree)) {
+                            require(container.pair.awaitPair()) { "等待对方确认超时，请重试" }
+                        }
                         phrase = container.auth.createRecoveryPhrase()
                         step = Step.RECOVERY
                     }

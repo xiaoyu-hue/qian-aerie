@@ -136,12 +136,15 @@ def login(driver, server_url: str, email: str, password: str) -> None:
 
 
 def confirm_both(driver) -> None:
-    for _ in range(4):
+    snapshots: list[str] = []
+    for _ in range(6):
         for package in (APK_A, APK_B):
             activate(driver, package)
-            if "保存你的恢复密钥" in texts(driver):
+            page = texts(driver)
+            snapshots.append(f"{package}: {page}")
+            if "保存你的恢复密钥" in page:
                 continue
-            if "核对这 5 个表情" in texts(driver):
+            if "核对这 5 个表情" in page:
                 box = WebDriverWait(driver, 10).until(
                     lambda d: d.find_element(By.CLASS_NAME, "android.widget.CheckBox")
                 )
@@ -154,7 +157,8 @@ def confirm_both(driver) -> None:
             activate(driver, APK_B)
             if "保存你的恢复密钥" in texts(driver):
                 return
-    raise AssertionError("双方未能完成表情确认")
+        time.sleep(1.0)
+    raise AssertionError("双方未能完成表情确认；最近页面：\n" + "\n".join(snapshots[-4:]))
 
 
 def backup_phrase(driver, wordlist: set[str]) -> str:
