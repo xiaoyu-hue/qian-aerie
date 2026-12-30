@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import html
 import json
 import os
 import re
@@ -33,7 +34,7 @@ def adb(args: list[str], timeout: int = 120) -> str:
 
 
 def texts(driver) -> list[str]:
-    return re.findall(r'text="([^"]*)"', driver.page_source)
+    return [html.unescape(item) for item in re.findall(r'text="([^"]*)"', driver.page_source)]
 
 
 def wait_text(driver, text: str, timeout: int = 25) -> None:
