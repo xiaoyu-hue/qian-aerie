@@ -4,7 +4,6 @@
 > A quiet nest for two.
 
 [![CI](https://github.com/xiaoyu-hue/qian-aerie/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoyu-hue/qian-aerie/actions/workflows/ci.yml)
-[![E2E Emulator](https://github.com/xiaoyu-hue/qian-aerie/actions/workflows/e2e.yml/badge.svg)](https://github.com/xiaoyu-hue/qian-aerie/actions/workflows/e2e.yml)
 [![Release](https://img.shields.io/github/v/release/xiaoyu-hue/qian-aerie?display_name=tag&sort=semver)](https://github.com/xiaoyu-hue/qian-aerie/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Docs: CC BY 4.0](https://img.shields.io/badge/Docs-CC%20BY%204.0-lightgrey.svg)](docs/LICENSE)
@@ -59,12 +58,12 @@
 | 端到端加密 | Google Tink HPKE（`DHKEM_X25519_HKDF_SHA256_HKDF_SHA256_AES_256_GCM`）；AAD 绑定 `pair_id / sender_id / kind / schema_version / client_msg_id`；设备私钥由 Android KeyStore 的 AES-256-GCM 密钥封装为 `identity.sealed`，私钥明文不落普通文件 |
 | 换机恢复 | BIP-39 **24 词恢复密钥**；私钥封装副本可备份到服务端（仅本人可取）；重装后输入助记词恢复身份、拉取历史密文并解密；错误助记词明确提示不匹配 |
 | 聊天 | 加密文字与图片、时间分隔、已送达 / 已读回执（可在设置关闭）、2 分钟内撤回、长按复制与撤回、失败重试；草稿保存、离线横幅 |
-| 离线与弱网 | 文字与图片先本地加密入发件箱并乐观上屏（模拟器实测断网上屏 59 ms），网络恢复后严格按序补传；图片密文按 `client_msg_id` 幂等上传，不产生重复文件 |
+| 离线与弱网 | 文字与图片先本地加密入发件箱并乐观上屏，网络恢复后严格按序补传；图片密文按 `client_msg_id` 幂等上传，不产生重复文件 |
 | 图片 | 长边 ≤ 1600 px、JPEG 质量 82、EXIF 方向校正；每张图片使用一次性 AES-256-GCM 文件密钥，文件密钥由 HPKE 信封保护；本地缓存仅存应用沙箱，可导出到系统相册 |
 | 共享相册 | 按月分组网格、分页加载（每页 60 张，可连续增长）、图片详情与共享元素转场、收藏与收藏筛选、隐藏、导出到系统相册；长按图片消息可「收藏到时刻」；**拍照入口**（系统相机 + FileProvider） |
 | 首页与设置 | 「在一起的第 N 天」、快捷入口、配对与恢复密钥备份状态、已读回执开关、跟随系统 / 浅色 / 深色主题、「加密边界」说明、退出登录 |
 | 设计系统 | Material 3 风格的三层设计令牌（色彩、字体、间距、圆角、动效）、深色模式、200% 字号布局、共享组件库（深色与 200% 字号截图已归档，人工复核列为 1.2 项）；详见 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
-| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、后端 18 项单元测试、Android 13 项单元测试、GitHub Actions 模拟器端到端验收 24 项断言（详见[测试与质量](#测试与质量)） |
+| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、后端 18 项单元测试、Android 13 项单元测试，GitHub Actions 持续集成（详见[测试与质量](#测试与质量)） |
 
 > 首页的「纪念日」区域当前为占位空态；相册「有定位」筛选依赖尚未交付的位置数据源。这两项与下表路线图一致。
 
@@ -147,7 +146,7 @@ flowchart LR
 | 网络 | Retrofit 3.0.0 + OkHttp 5.5.1 + 手写 SSE 读取 |
 | 后端 | Python 3.12、FastAPI 0.169.1、Uvicorn 0.58.0、SQLite（WAL 模式） |
 | 部署 | Docker Compose（API 容器 + 管理后台容器）、Caddy 反向代理示例；可选 Tailscale / Headscale 组网 |
-| 构建与质量 | Gradle 9.8.2、AGP 9.5.3、Kotlin Compose 插件、Python 标准库 `unittest`、GitHub Actions（Ubuntu + Android 15 x86_64 模拟器 + Appium UiAutomator2） |
+| 构建与质量 | Gradle 9.8.2、AGP 9.5.3、Kotlin Compose 插件、Python 标准库 `unittest`、GitHub Actions（Ubuntu 上运行护栏、后端测试与 Android 构建单测） |
 
 依赖版本集中锁定在 `android/gradle/libs.versions.toml` 与 `server/requirements.lock`，不在源码中散落版本号。
 
@@ -161,7 +160,6 @@ flowchart LR
 | 运行后端（本地） | Python 3.12（3.11 也可运行测试，依赖版本按 `requirements.lock` 安装） |
 | 部署后端 | Docker 与 Docker Compose；一台常在线主机（低配 VPS / NAS / 闲置电脑）；一个可达的 HTTPS 域名或 Caddy 自动签发 |
 | 运行设备 | 两台 Android 8.0+ 手机（若要双实例模拟验收，也可用一台手机安装第二个实例） |
-| 本地跑端到端验收（可选） | Node.js 22、Appium 与 UiAutomator2 驱动、Android Emulator；日常交付由 GitHub Actions 自动执行 |
 
 > 栖安不提供公共服务器。使用前需要自备后端并完成 HTTPS 配置，否则客户端没有可连接的地址。
 
@@ -213,7 +211,7 @@ curl http://127.0.0.1:8000/v1/health
 客户端只接受 `https://` 地址。本地联调有两种方式：
 
 - 用 Caddy 或任意反代在本地提供 HTTPS（证书由系统信任的 CA 签发），真机连局域网地址、模拟器连宿主机地址；
-- 或参照 [docs/AUTOMATED_E2E.md](docs/AUTOMATED_E2E.md) 的本地 HTTPS 闭环：`scripts/e2e/generate_certs.py` 临时生成 CA 与带 `127.0.0.1` / `10.0.2.2` SAN 的服务器证书，把 CA 写入 `android/app/src/debug/res/raw/debug_cas.pem` 后重新构建 Debug 包；模拟器内访问 `https://10.0.2.2:<端口>`。
+- 或运行 `python3 scripts/generate_debug_cert.py --out-dir /你的证书目录 --ca-cert android/app/src/debug/res/raw/debug_cas.pem` 临时生成本地调试 CA 与带 `localhost` / `127.0.0.1` / `10.0.2.2` SAN 的服务器证书，重新构建 Debug 包后即可用 `https://10.0.2.2:<端口>` 联调（该脚本只用于本地调试，不用于正式发布）。
 
 Debug 包只额外信任 `debug_cas.pem` 中的测试 CA（仓库内为占位证书，不对应任何可用私钥）；**Release 包不信任测试 CA，只信任系统 CA 且只允许 HTTPS**。
 
@@ -262,14 +260,14 @@ cd android
 ## 正式签名与发布
 
 - 维护者的正式签名 keystore（别名 `qian.app`，RSA 4096，证书 SHA-256 `90:03:A3:29:2B:16:90:AC:00:A7:65:37:50:25:94:FB:A4:50:F7:08:37:72:9A:7D:B7:C9:5E:22:55:E2:B2:F8`）与口令**离线保管，不在仓库中**；
-- `v1.0.0` 的 `app-release.apk` 由该证书签名（APK Signature Scheme v2），附在 [Releases](https://github.com/xiaoyu-hue/qian-aerie/releases) 页面并提供 SHA-256 校验值；
-- 在本地 `~/.gradle/gradle.properties` 或环境变量配置 keystore 路径与口令后执行 `./gradlew assembleRelease` 即可产出签名包；未配置时产出 `app-release-unsigned.apk` 并在日志中提示；配置不完整会直接报错；
+- `v1.0.0` 的 `qian.app.apk` 由该证书签名（APK Signature Scheme v2），附在 [Releases](https://github.com/xiaoyu-hue/qian-aerie/releases) 页面并提供 SHA-256 校验值；
+- 在本地 `~/.gradle/gradle.properties` 或环境变量配置 keystore 路径与口令后执行 `./gradlew assembleRelease`，产物为 `android/app/build/outputs/apk/release/qian.app.apk`；未配置时产出 `app-release-unsigned.apk` 并在日志中提示；配置不完整会直接报错；
 - fork 自建者不能使用维护者的证书，需要生成自己的 keystore。完整步骤、验证命令与注意事项见 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)。
 
 校验下载到的 APK：
 
 ```bash
-"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app-release.apk
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs qian.app.apk
 sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 ```
 
@@ -280,26 +278,14 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 | 护栏 | 文件体量、函数长度、权限、明文流量、硬编码凭证扫描 | `python3 scripts/check_guardrails.py` |
 | 后端单元测试 | 18 项（配对规则、加密隔离、越权访问、幂等、SSE、上传下载） | `PYTHONPATH=server python3 -m unittest discover -s server/tests` |
 | Android 单元测试 | 13 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页） | `cd android && ./gradlew testDebugUnitTest` |
-| 模拟器端到端验收 | 24 项断言（注册配对、5 表情、备份额外复述、双向密文、撤回、已读、离线收发、相册分页与返回原位、拍照、抓包无明文、换机恢复等） | GitHub Actions `E2E Emulator`，说明见 [docs/AUTOMATED_E2E.md](docs/AUTOMATED_E2E.md) |
 
-最近一次通过的端到端验收（2026-12-31，提交 `cc5832b`，Android 15 x86_64 模拟器，约 14 分 30 秒）：
-
-| 指标 | 实测值 |
-|---|---|
-| 断言结果 | 24 / 24，`ok: true` |
-| 断网下文字上屏 | 59 ms |
-| 2000 张相册分页 | 60 → 300 张，滚动 1232 帧，Janky 115 帧（9.3%），帧耗时 P50 25 ms / P95 34 ms |
-| 返回相册原位 | 返回前后首屏序号一致（334） |
-| 拍照入口 | 系统相机拍照后相册 2 → 3 |
-| 应用层抓包 | A 端 52 条 / B 端 34 条，全部 `https://`，无测试文本与 JPEG 特征 |
-
-报告全文与历次运行记录见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。以上数字来自模拟器，不代表真机或厂商 ROM 表现；真机无障碍走查、保活与内存峰值尚未采集，已列入 1.2 计划。每次向 `main` 推送或提交 Pull Request 都会重新运行 CI 与端到端验收。
+端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 18 项与 Android 13 项单元测试，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
 
 ## 版本与路线图
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。本版本 **1.0.0** 的交付范围是阶段 1–2 已验收能力；原 PRD 与实施计划中列为 v1.0 的计划（位置、小组件、通知、应用锁、数据导出）顺延到 1.1 与 1.2，文档中已加注说明，不对已交付内容作夸大。
 
-- **1.0.0（2027-01-01）**：首个正式开源版本。配对、端到端加密、换机恢复、聊天、离线收发、共享相册、正式签名与全自动验收。
+- **1.0.0（2027-01-01）**：首个正式开源版本。配对、端到端加密、换机恢复、聊天、离线收发、共享相册与正式签名。
 - **1.1（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒、3 个桌面小组件、纪念日。
 - **1.2（计划中）**：应用锁与最近任务遮罩、数据导出与彻底清除、解除配对、版本更新提示、真机无障碍与厂商 ROM 实测、崩溃日志脱敏。
 
@@ -331,9 +317,9 @@ qian-aerie/
 │   └── requirements.lock
 ├── scripts/
 │   ├── check_guardrails.py               代码护栏检查
-│   └── e2e/                              模拟器端到端验收脚本与证书生成
+│   └── generate_debug_cert.py            本地调试用临时证书生成
 ├── docs/                                 产品、架构、安全、设计、测试与发布文档
-├── .github/workflows/                    CI 与 E2E Emulator 流水线
+├── .github/workflows/                    CI 流水线
 ├── LICENSE                               代码许可（Apache-2.0）
 ├── NOTICE                                第三方组件与致谢声明
 ├── SECURITY.md / CONTRIBUTING.md / CODE_OF_CONDUCT.md
@@ -350,8 +336,6 @@ qian-aerie/
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 三层设计令牌、色彩、字体、间距、圆角、动效、组件与无障碍规范 |
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | 分阶段任务、交付物、验收步骤、工时估算与回退策略 |
 | [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) | 单元、协议、接口、端到端、无障碍与性能验收清单 |
-| [docs/AUTOMATED_E2E.md](docs/AUTOMATED_E2E.md) | GitHub Actions 模拟器全自动验收流水线、本地 HTTPS 闭环及安全边界 |
-| [docs/E2E_REPORT.md](docs/E2E_REPORT.md) | 模拟器自动验收通过报告、指标与缺陷修复记录 |
 | [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) | 只有一台手机时的双实例真机验收指引 |
 | [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) | 正式签名证书信息、keystore 生成、离线备份与打包验证 |
 | [SECURITY.md](SECURITY.md) | 漏洞报告渠道、范围与披露原则 |
@@ -438,9 +422,7 @@ Copyright 2027 xiaoyu-hue.
 | 工具 | 用途 | 许可证 |
 |---|---|---|
 | Android Gradle Plugin 9.5.3 / Gradle 9.8.2 | 构建 | Apache-2.0 |
-| Appium / UiAutomator2 驱动 | 模拟器端到端验收 | Apache-2.0 |
-| ADBKeyboard（仅 CI 模拟器临时安装） | 测试文本输入 | GPL-2.0 |
-| Android Emulator / Android SDK | 模拟器 | Android SDK 许可条款 |
+| Android SDK / build-tools | 编译打包 | Android SDK 许可条款 |
 | Docker / Caddy / GitHub Actions | 部署与流水线 | 各自许可条款 |
 
 ## 参与贡献

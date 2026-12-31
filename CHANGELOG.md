@@ -9,6 +9,8 @@
 ### 变更
 
 - 按维护者决定移除 README「界面预览」章节与 4 张示例截图（`docs/screenshots/`），待界面完善后再补充展示。
+- 移除模拟器端到端验收：删除 `.github/workflows/e2e.yml`、`scripts/e2e/`、`docs/AUTOMATED_E2E.md`、`docs/E2E_REPORT.md`，并同步清理 README、文档与 NOTICE 中的相关描述；本地调试用证书脚本保留为 `scripts/generate_debug_cert.py`。
+- 正式签名 release 产物改名为 `qian.app.apk`（`androidComponents` 设置输出文件名），GitHub Release `v1.0.0` 附件更名为 `qian.app.apk` 并同步更新 `SHA256SUMS.txt`。
 
 ### 修复
 

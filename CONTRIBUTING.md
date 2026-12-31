@@ -21,7 +21,7 @@
 - 功能分支命名为 `feature/模块名`，修复分支命名为 `fix/问题简述`；历史阶段分支为 `stage-0`、`stage-1` …；
 - 提交格式 `type(scope): 简述`，type 取 `feat`、`fix`、`docs`、`test`、`chore`、`refactor`；
 - 版本号遵循语义化版本（SemVer），已发布 `v1.0.0`，之后每个版本打 tag 作为回退点；
-- 合并到 `main` 的提交会触发 CI 与模拟器端到端验收。
+- 合并到 `main` 的提交会触发 CI（护栏检查、后端单元测试、Android 构建与单元测试）。
 
 ## 本地检查
 

@@ -2,12 +2,14 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.2 |
+| 文档版本 | 1.3 |
 | 日期 | 2027-01-01 |
 | 用途 | 阶段放行与版本发布前逐项核对 |
 | 记号 | `[ ]` 未验 / `[x]` 通过；每项须在真实设备或目标主机上执行 |
 
 本清单不写「体验良好」这类主观结论。每条都给执行方式与可判定的通过条件，不通过则不进入下一阶段。
+
+> 说明：文中标注为模拟器自动验收（E2E）的记录是 v1.0.0 发布前的历史结果；模拟器端到端验收已按维护者决定停止维护并从仓库移除，后续版本请以真机手工验收为准。
 
 ---
 
@@ -21,7 +23,7 @@
 - [x] 管理后台端口只绑定 `127.0.0.1:8001`，同局域网另一台设备访问超时（`docker port` 与 `ss -ltn` 均为 `127.0.0.1:8001`；沙箱内没有第二台局域网设备，未做跨机实测）
 - [x] `.gitignore` 覆盖 `.env`、`*.jks`、`keystore.pass`、`data/`、`build/`、`.gradle/`
 - [x] CI 体量检查可拦下 310 行的测试文件（`scripts/check_guardrails.py` 已覆盖 `server/tests` 与 Android 测试，用 310 行探针文件验证被拒）
-- [ ] 正式签名 keystore 已生成并离线备份两份，口令不在仓库中（仓库的 release 签名配置已就绪并从本机 `~/.gradle/gradle.properties` 或环境变量读取，已用临时 keystore 验证签名产出 `app-release.apk` 与缺文件报错；keystore 本体需你按 [RELEASE_SIGNING.md](RELEASE_SIGNING.md) 在本机生成并离线备份两份，尚未生成）
+- [ ] 正式签名 keystore 已生成并离线备份两份，口令不在仓库中（仓库的 release 签名配置已就绪并从本机 `~/.gradle/gradle.properties` 或环境变量读取，已用临时 keystore 验证签名产出 `qian.app.apk` 与缺文件报错；keystore 本体需你按 [RELEASE_SIGNING.md](RELEASE_SIGNING.md) 在本机生成并离线备份两份，尚未生成）
 
 ## 2. 加密与协议单元测试（阶段 1）
 

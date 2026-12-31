@@ -13,7 +13,7 @@
 | 有效期 | 2027-01-01 至 2054-05-19 |
 | 证书 SHA-256 指纹 | `90:03:A3:29:2B:16:90:AC:00:A7:65:37:50:25:94:FB:A4:50:F7:08:37:72:9A:7D:B7:C9:5E:22:55:E2:B2:F8` |
 
-`v1.0.0` 的 `app-release.apk` 由此证书签名（APK Signature Scheme v2），`apksigner verify --print-certs` 校验通过，证书指纹与上表一致。校验方法：
+`v1.0.0` 的 `qian.app.apk` 由此证书签名（APK Signature Scheme v2），`apksigner verify --print-certs` 校验通过，证书指纹与上表一致。校验方法：
 
 ```bash
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs 下载的 app-release.apk
@@ -66,13 +66,13 @@ cd android
 ./gradlew assembleRelease
 ```
 
-产物：`android/app/build/outputs/apk/release/app-release.apk`。
+产物：`android/app/build/outputs/apk/release/qian.app.apk`。
 
 验证签名确实是你的证书、别名正确：
 
 ```bash
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
-  android/app/build/outputs/apk/release/app-release.apk
+  android/app/build/outputs/apk/release/qian.app.apk
 ```
 
 看输出的证书 DN 是否为你生成时填写的名称，且 `Verifies` 出现。
@@ -83,6 +83,6 @@ cd android
 |---|---|
 | 未设置任何签名配置 | 产出 `app-release-unsigned.apk`，构建日志提示未签名，**不可用于发布** |
 | 设置了路径但文件不存在或缺口令 | `assembleRelease` 直接报错并指出缺少的配置 |
-| 配置完整 | 产出 `app-release.apk`，使用你的 keystore 签名 |
+| 配置完整 | 产出 `qian.app.apk`，使用你的 keystore 签名 |
 
 Release 包不包含 Debug 的测试图片、测试入口、抓包拦截器和只在 Debug 生效的网络安全配置。

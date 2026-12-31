@@ -93,8 +93,6 @@ opentelemetry-api                  1.46.2      Apache-2.0
 四、构建、测试与验收工具（不随产品分发）
 ======================================================================
 
-Appium 与 UiAutomator2 驱动            Apache-2.0（Appium）
-ADBKeyboard（模拟器测试输入法）         GPL-2.0（仅在 CI 模拟器中临时安装）
 Android Emulator / Android SDK        按 Android SDK 许可条款
 Docker 与 Docker Official Images      按各自许可条款
 Caddy                                  Apache-2.0

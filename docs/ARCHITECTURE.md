@@ -407,7 +407,7 @@ SSE 新信封 ID / 轮询 since → 拉取密文信封 → 写入 Room → 解�
 ## 9. 构建、签名与发布
 
 - **依赖版本**：全部集中在 `gradle/libs.versions.toml` 与 `requirements.lock`，禁止在源码中散落版本号；
-- **CI**：GitHub Actions 执行护栏检查、Android 编译与单元测试、后端单元测试，以及模拟器端到端验收；签名 Release APK 由维护者在本地用正式 keystore 构建并附到 GitHub Release；
+- **CI**：GitHub Actions 执行护栏检查、Android 编译与单元测试、后端单元测试；签名 Release APK 由维护者在本地用正式 keystore 构建（产物 `qian.app.apk`）并附到 GitHub Release；
 - **签名**：正式 keystore 路径与口令只保存在本机 `~/.gradle/gradle.properties` 或环境变量中，不进仓库、不进日志；Android 版本号定义在 `android/app/build.gradle.kts`，服务端 `/v1/health` 返回的版本号定义在 `server/aerie/__init__.py`；
 - **更新**：客户端读取服务端维护的版本信息提示更新，下载安装由用户确认，不使用运行时改包重签；
 - **管理后台**：仅监听 `127.0.0.1:8001`，远程访问走 SSH 隧道；只展示账号、审计日志与数据导出，不提供查看消息或照片的入口。

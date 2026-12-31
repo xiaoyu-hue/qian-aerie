@@ -1,7 +1,7 @@
 # Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
-"""生成仅用于自动化验收的临时 CA 与服务器证书；私钥不写入仓库。"""
+"""生成本地调试用的临时 CA 与服务器证书；私钥不写入仓库。"""
 
 from __future__ import annotations
 
@@ -38,12 +38,12 @@ def generate(out_dir: Path, ca_cert: Path) -> None:
         )
         run([
             "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-            "-days", "2", "-subj", "/CN=Aerie E2E Test CA",
+            "-days", "2", "-subj", "/CN=Aerie Local Debug CA",
             "-keyout", str(ca_key), "-out", str(ca_crt),
         ])
         run([
             "openssl", "req", "-newkey", "rsa:2048", "-nodes",
-            "-subj", "/CN=Aerie E2E Local Server",
+            "-subj", "/CN=Aerie Local Debug Server",
             "-keyout", str(srv_key), "-out", str(srv_csr),
         ])
         run([

@@ -21,6 +21,7 @@ val releaseKeystorePath = signingValue("aerieSigningStoreFile", "AERIE_KEYSTORE_
 val releaseStorePassword = signingValue("aerieSigningStorePassword", "AERIE_KEYSTORE_PASSWORD")
 val releaseKeyAlias = signingValue("aerieSigningKeyAlias", "AERIE_KEY_ALIAS") ?: "qian.app"
 val releaseKeyPassword = signingValue("aerieSigningKeyPassword", "AERIE_KEY_PASSWORD") ?: releaseStorePassword
+val releaseSigningReady = releaseKeystorePath != null && File(releaseKeystorePath).isFile && releaseStorePassword != null
 
 android {
     namespace = "app.aerie.qian"
@@ -67,6 +68,15 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+// 正式签名包的输出文件名固定为 qian.app.apk（应用 ID 仍为 app.aerie.qian）；未签名包保持默认名
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        if (releaseSigningReady) {
+            variant.outputs.forEach { output -> output.outputFileName.set("qian.app.apk") }
+        }
     }
 }
 
