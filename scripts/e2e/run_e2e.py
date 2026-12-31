@@ -929,7 +929,20 @@ def main() -> int:
         assert anchor > 0, f"相册没有滚动起来：first_visible={anchor}"
         photo_elements = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
         assert photo_elements, "滚动后没有可见照片"
-        photo_elements[0].click()
+        size = driver.get_window_size()
+        # 滚动后第一张可能只露出一半、中心落在标题栏下：取屏幕中部完整可见的一张
+        target = next(
+            (
+                element
+                for element in photo_elements
+                if int(size["height"] * 0.2)
+                < element.rect["y"] + element.rect["height"] // 2
+                < int(size["height"] * 0.8)
+            ),
+            None,
+        )
+        assert target is not None, "屏幕中部没有完整可见的照片"
+        target.click()
         wait_text(driver, "时刻详情", 20)
         tap_text(driver, "返回", 15)
         wait_desc(driver, "共同照片", 20)
