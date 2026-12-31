@@ -32,6 +32,7 @@ fun launchOptimisticSend(
         enqueued.onSuccess { list ->
             messages.clear()
             messages.addAll(list)
+            android.util.Log.i("AerieList", "optimistic size=${list.size}")
             android.util.Log.i(
                 "AeriePerf",
                 "optimistic_insert=${System.currentTimeMillis() - clickAt}ms",

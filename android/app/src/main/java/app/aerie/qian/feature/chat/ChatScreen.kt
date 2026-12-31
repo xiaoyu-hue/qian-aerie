@@ -58,7 +58,7 @@ fun ChatScreen(container: AppContainer) {
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     val scope = rememberCoroutineScope()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    rememberChatBottomStick(listState, messages.size + mediaVersion)
+    rememberChatBottomStick(listState)
     val signal = remember { Channel<Unit>(Channel.CONFLATED) }
     fun handleImageUri(uri: android.net.Uri) {
         scope.launch {
@@ -131,6 +131,7 @@ fun ChatScreen(container: AppContainer) {
             mediaVersion++
             offline = false
             error = ""
+            android.util.Log.i("AerieList", "refresh size=${list.size}")
         }.onFailure {
             offline = true
             error = it.message.orEmpty()

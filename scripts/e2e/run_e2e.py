@@ -652,6 +652,10 @@ def main() -> int:
         report["ok"] = False
         report["error"] = str(exc)
         print(json.dumps(report, ensure_ascii=False, indent=2), file=sys.stderr)
+        try:
+            driver.get_screenshot_as_file(str(report_dir / "failure.png"))
+        except Exception:
+            pass
         return 1
     finally:
         if driver is not None:
