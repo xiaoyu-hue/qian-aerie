@@ -768,6 +768,7 @@ def main() -> int:
         activate(driver, APK_B)
         tap_text(driver, "消息")
         tap_text(driver, "时刻")
+        wait_desc(driver, "共同照片", 30)
         photos = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
         assert len(photos) >= 2, f"相册应有 2 张照片，实际 {len(photos)}"
         photos[0].click()
@@ -791,6 +792,7 @@ def main() -> int:
         # 导出到系统相册（A 端未隐藏）
         activate(driver, APK_A)
         tap_text(driver, "时刻")
+        wait_desc(driver, "共同照片", 30)
         driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
         wait_text(driver, "时刻详情", 15)
         tap_text(driver, "导出到相册")
