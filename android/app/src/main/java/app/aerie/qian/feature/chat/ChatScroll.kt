@@ -19,13 +19,14 @@ fun rememberChatBottomStick(listState: LazyListState) {
             val info = listState.layoutInfo
             info.totalItemsCount to (info.visibleItemsInfo.lastOrNull()?.index ?: -1)
         }.collect { (count, last) ->
-            if (count != prevCount) {
-                if (prevBottom && count > 0) {
-                    listState.animateScrollToItem(count - 1)
-                }
-                android.util.Log.i("AerieList", "count=$count last=$last prevBottom=$prevBottom")
+            val countChanged = count != prevCount
+            if (countChanged && prevBottom && count > 0) {
+                listState.animateScrollToItem(count - 1)
             }
-            prevBottom = last >= count - 1
+            // 滚动后布局稳定时会再发一次同 count 的事件，重新按真实位置判定底部
+            if (!countChanged || !prevBottom) {
+                prevBottom = last >= count - 1
+            }
             prevCount = count
         }
     }

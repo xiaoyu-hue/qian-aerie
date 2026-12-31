@@ -179,12 +179,13 @@ def tap_nav(driver, label: str, timeout: int = 15) -> None:
 
 
 def swipe_up(driver) -> None:
+    """只在消息列表区域内滑动（0.5h→0.18h）；0.7h 以下是输入区，滑不动列表。"""
     size = driver.get_window_size()
     driver.swipe(
         size["width"] // 2,
-        int(size["height"] * 0.7),
+        int(size["height"] * 0.5),
         size["width"] // 2,
-        int(size["height"] * 0.3),
+        int(size["height"] * 0.18),
         350,
     )
 
@@ -193,9 +194,9 @@ def swipe_down(driver) -> None:
     size = driver.get_window_size()
     driver.swipe(
         size["width"] // 2,
-        int(size["height"] * 0.3),
+        int(size["height"] * 0.2),
         size["width"] // 2,
-        int(size["height"] * 0.7),
+        int(size["height"] * 0.55),
         350,
     )
 
