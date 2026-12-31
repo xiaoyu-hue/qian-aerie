@@ -201,20 +201,26 @@ def swipe_down(driver) -> None:
     )
 
 
-def wait_text_scrolling(driver, text: str, timeout: int = 40) -> None:
-    """列表视口外的元素不会出现在控件树里：双向滑动搜索直到出现。"""
-    deadline = time.time() + timeout
-    toggle = 0
-    while time.time() < deadline:
-        if text in texts(driver):
+def scan_collect(driver) -> set[str]:
+    return set(texts(driver)) | set(descs(driver))
+
+
+def wait_all_scrolling(driver, expected: list[str], timeout: int = 120) -> None:
+    """先在列表顶部就位，再单向向下扫描直到期望文本/描述全部出现；交替滑动会原地振荡。"""
+    remaining = set(expected) - scan_collect(driver)
+    for _ in range(8):
+        if not remaining:
             return
-        if toggle % 2 == 0:
-            swipe_up(driver)
-        else:
-            swipe_down(driver)
-        toggle += 1
-        time.sleep(0.5)
-    raise AssertionError(f"滚动查找「{text}」超时；当前页面：{texts(driver)}")
+        swipe_down(driver)
+        time.sleep(0.3)
+        remaining -= scan_collect(driver)
+    deadline = time.time() + timeout
+    while remaining and time.time() < deadline:
+        swipe_up(driver)
+        time.sleep(0.35)
+        remaining -= scan_collect(driver)
+    if remaining:
+        raise AssertionError(f"滚动查找未找到 {sorted(remaining)}；当前页面：{texts(driver)}")
 
 
 def long_press_text(driver, text: str, timeout: int = 25) -> None:
@@ -527,9 +533,7 @@ def main() -> int:
         activate(driver, APK_B)
         tap_nav(driver, "消息")
         tap_text(driver, "刷新", 20)
-        for text in OFFLINE_TEXTS:
-            wait_text_scrolling(driver, text, 40)
-        wait_desc(driver, "共享照片", 30)
+        wait_all_scrolling(driver, OFFLINE_TEXTS + ["共享照片"], 120)
         assert db_count(
             db_path, "SELECT COUNT(*) - COUNT(DISTINCT client_msg_id) FROM envelopes"
         ) == 0, "服务端出现重复信封"
