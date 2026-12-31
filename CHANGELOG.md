@@ -1,5 +1,18 @@
 # 更新记录
 
+## [0.6.0-stage2-review-gaps] - 2026-12-31
+
+验收清单剩余缺口补齐（签名配置、共享元素返回原位、2000 张分页与滚动、拍照入口、应用层抓包），模拟器自动验收通过（run `52994943825`，提交 `cc5832b`，Android 15 模拟器，14 分 30 秒，24 项断言 `ok: true`，乐观上屏 59 ms），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+
+- 正式签名：`android/app/build.gradle.kts` 的 release 改为从 `~/.gradle/gradle.properties` 或环境变量读取 keystore（`AERIE_KEYSTORE_PATH`/`AERIE_KEYSTORE_PASSWORD`/`AERIE_KEY_ALIAS`，别名默认 `qian.app`）；未配置产出未签名包并提示，配置错误直接报错；应用 ID 仍为 `app.aerie.qian`；新增 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)（keystore 本体尚未生成，需本机生成并离线备份两份）；
+- 修复相册分页在 120 张后停止：`AlbumGrid` 的 `LaunchedEffect` 闭包捕获旧 `shownCount`，改用 `rememberUpdatedState`，分页可连续增长（本轮 60 → 300）；
+- 修复从详情返回后相册回到顶部：`gridState` 与分页计数提升到 `AerieShell`，E2E 以 `album_first_visible` 断言返回前后一致（334）；
+- 2000 张首次进入相册不再阻塞主线程：条目解密改到 IO 线程（`produceState`），加载中显示「加载中…」；条目结果按信封数/最后 id/收藏/隐藏/媒体文件数缓存；
+- 新增 Debug 专用入口「生成 2000 张测试照片」（仅 Debug 渲染，负 id 信封不抬高增量游标，重复注入前清理）与相册位置打点；
+- 新增 Debug 应用层抓包：OkHttp 拦截器把实际收发报文写入 `network_capture.jsonl`，E2E 校验全部 `https://`、无测试文本与 JPEG 特征（本轮 A 52 条、B 34 条）；
+- E2E 新增：拍照入口走通（系统相机，相册 2 → 3）、2000 张分页/滚动帧率/返回原位；总断言 21 → 24 项；
+- 文档：验收清单回填至可验证状态（仅剩签名 keystore 本体待你本地生成、内存峰值未采、真机项留阶段 3）；E2E 报告、自动化说明、README 同步。
+
 ## [0.5.2-acceptance-gaps] - 2026-12-31
 
 阶段 1–2 验收清单缺口补齐，模拟器自动验收通过（run `52970043406`，提交 `72b59f1`，Android 15 模拟器，10 分 42 秒，21 项断言 `ok: true`，乐观上屏 30 ms），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
