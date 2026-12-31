@@ -1,0 +1,69 @@
+# 正式签名与发布构建
+
+应用 ID 仍为 `app.aerie.qian`，`qian.app` 只用作签名 keystore 文件名与别名。keystore 与口令只保存在你自己的电脑上，不进仓库、不进对话、不写进任何源码。
+
+## 1. 生成 keystore（只做一次）
+
+在装了 JDK 的终端里执行（Android Studio 自带 JDK，或系统 `keytool` 均可）：
+
+```bash
+keytool -genkeypair -v \
+  -keystore qian.app.jks \
+  -alias qian.app \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -storetype PKCS12
+```
+
+执行时会提示设置口令、输入姓名/组织等信息。口令自己记住，后两问可随意填写。
+
+生成后目录里会多一个 `qian.app.jks`。**请立刻做两件事：**
+
+1. 把 `qian.app.jks` 和口令分别离线备份两份（例如加密 U 盘 + 密码管理器）。
+2. 确认它没有被放进任何 Git 仓库（仓库 `.gitignore` 已忽略 `*.jks`、`*.keystore`、`keystore.pass`）。
+
+口令与 keystore 一旦丢失，已安装的用户将无法覆盖升级，只能换应用 ID 重新发布。
+
+## 2. 告诉 Gradle 签名材料在哪里
+
+编辑用户目录下的 `~/.gradle/gradle.properties`（没有就新建；Windows 是 `C:\Users\你的用户名\.gradle\gradle.properties`），追加：
+
+```properties
+aerieSigningStoreFile=/你/的/绝对路径/qian.app.jks
+aerieSigningStorePassword=你设的口令
+aerieSigningKeyAlias=qian.app
+aerieSigningKeyPassword=你设的口令
+```
+
+`aerieSigningKeyAlias` 不写时默认就是 `qian.app`；PKCS12 keystore 的密钥口令与存储口令必须一致，`aerieSigningKeyPassword` 可省略（默认复用 `aerieSigningStorePassword`）。
+
+也可以用环境变量代替属性名：`AERIE_KEYSTORE_PATH`、`AERIE_KEYSTORE_PASSWORD`、`AERIE_KEY_ALIAS`、`AERIE_KEY_PASSWORD`。但环境变量每次开新终端都要重设，更推荐上面的 `gradle.properties`。
+
+## 3. 打包并验证
+
+在仓库里执行：
+
+```bash
+cd android
+./gradlew assembleRelease
+```
+
+产物：`android/app/build/outputs/apk/release/app-release.apk`。
+
+验证签名确实是你的证书、别名正确：
+
+```bash
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+  android/app/build/outputs/apk/release/app-release.apk
+```
+
+看输出的证书 DN 是否为你生成时填写的名称，且 `Verifies` 出现。
+
+## 4. 构建行为说明
+
+| 情况 | 结果 |
+|---|---|
+| 未设置任何签名配置 | 产出 `app-release-unsigned.apk`，构建日志提示未签名，**不可用于发布** |
+| 设置了路径但文件不存在或缺口令 | `assembleRelease` 直接报错并指出缺少的配置 |
+| 配置完整 | 产出 `app-release.apk`，使用你的 keystore 签名 |
+
+Release 包不包含 Debug 的测试图片、测试入口、抓包拦截器和只在 Debug 生效的网络安全配置。

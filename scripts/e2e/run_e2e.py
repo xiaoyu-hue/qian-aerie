@@ -515,6 +515,21 @@ def try_take_photo(driver) -> dict:
     return {"status": "passed", "before": before_album, "after": after_album}
 
 
+
+def assert_capture_no_plaintext(package: str) -> dict:
+    """应用层抓包：Debug 构建由 OkHttp 拦截器记录的实际收发报文。"""
+    raw = adb(["shell", "run-as", package, "cat", "files/network_capture.jsonl"], timeout=120)
+    lines = [line for line in raw.splitlines() if line.strip()]
+    assert len(lines) >= 15, f"{package} 抓包记录过少：{len(lines)} 条"
+    for line in lines:
+        entry = json.loads(line)
+        assert entry["url"].startswith("https://"), f"抓包发现非 HTTPS 请求：{entry['url']}"
+    for sentinel in SENTINELS:
+        assert sentinel not in raw, f"{package} 抓包报文中出现明文：{sentinel}"
+    assert "\\xff\\xd8\\xff" not in raw and "/9j/" not in raw, f"{package} 抓包报文中出现未加密 JPEG"
+    return {"requests": len(lines), "bytes": len(raw)}
+
+
 def main() -> int:
     appium_url = os.environ.get("APPIUM_URL", "http://127.0.0.1:4723")
     server_url = os.environ.get("SERVER_URL", "https://10.0.2.2:8443")
@@ -798,6 +813,11 @@ def main() -> int:
         report["steps"].append("服务端明文零命中")
         assert_log_no_plaintext()
         report["steps"].append("服务端日志零明文")
+        report["capture"] = {
+            "a": assert_capture_no_plaintext(APK_A),
+            "b": assert_capture_no_plaintext(APK_B),
+        }
+        report["steps"].append("应用层抓包：全部请求为 HTTPS，请求与响应无明文")
 
         driver.quit()
         driver = None

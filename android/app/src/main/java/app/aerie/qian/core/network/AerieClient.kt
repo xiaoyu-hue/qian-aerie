@@ -6,15 +6,18 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
+import java.io.File
 import java.util.concurrent.TimeUnit
 
-class AerieClient(private val prefs: Preferences) {
+class AerieClient(private val prefs: Preferences, private val captureFile: File? = null) {
     private val httpsBase: String
         get() = prefs.serverUrl.also {
             require(it.startsWith("https://")) { "服务器地址必须以 https:// 开头" }
         }
 
-    private fun authInterceptor() = OkHttpClient.Builder().addInterceptor { chain ->
+    private fun authInterceptor() = OkHttpClient.Builder()
+        .apply { if (captureFile != null) addInterceptor(NetworkCapture(captureFile)) }
+        .addInterceptor { chain ->
         val builder = chain.request().newBuilder()
         val token = prefs.token
         if (token.isNotEmpty()) builder.header("Authorization", "Bearer $token")

@@ -60,6 +60,7 @@
 | [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) | 仅有一台手机时的阶段 1 双实例真机验收步骤与记录表 |
 | [docs/AUTOMATED_E2E.md](docs/AUTOMATED_E2E.md) | GitHub Actions 模拟器全自动验收流水线、临时 HTTPS 与安全边界说明 |
 | [docs/E2E_REPORT.md](docs/E2E_REPORT.md) | 阶段 1–2 模拟器自动验收通过报告与修复清单 |
+| [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) | 正式签名 keystore 的生成、离线备份与打包验证步骤 |
 
 ## 部署前提
 

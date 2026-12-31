@@ -23,7 +23,11 @@ class AppContainer(context: Context) {
     val outbox = Outbox(context)
     val albumStore = AlbumStore(context)
     val mediaStore = MediaStore(context)
-    val client = AerieClient(prefs)
+    // Debug 构建记录应用层 HTTP 报文供自动验收检索明文；Release 不创建
+    val client = AerieClient(
+        prefs,
+        if (BuildConfig.DEBUG) java.io.File(context.filesDir, "network_capture.jsonl") else null,
+    )
     val auth = AuthUseCase(prefs, client, vault)
     val pair = PairUseCase(prefs, client, vault)
     val recovery = RecoveryUseCase(prefs, client, vault)
