@@ -690,8 +690,9 @@ def main() -> int:
         wait_any(driver, lambda s: "不匹配" in s or "不正确" in s, "错误助记词提示", 15)
         fill(driver, [phrase_a])
         tap_text(driver, "恢复并进入")
-        wait_text(driver, PHRASE, 30)
-        wait_text(driver, REPLY, 30)
+        # 恢复后默认停在最新一条；先确认最新消息已解密呈现，再滚动回顶部核对最早的收发两条
+        wait_text(driver, TOGGLE_TEXT, 30)
+        wait_all_scrolling(driver, [PHRASE, REPLY], 60)
         tap_text(driver, "时刻")
         wait_desc(driver, "共同照片", 25)
         report["steps"].append("卸载重装后用 24 词恢复文字与图片历史")
