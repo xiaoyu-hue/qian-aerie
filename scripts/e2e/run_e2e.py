@@ -942,7 +942,9 @@ def main() -> int:
             None,
         )
         assert target is not None, "屏幕中部没有完整可见的照片"
-        target.click()
+        rect = target.rect
+        # 用坐标点击：滚动后重查元素引用可能命中偏移后的位置
+        adb(["shell", "input", "tap", str(rect["x"] + rect["width"] // 2), str(rect["y"] + rect["height"] // 2)])
         wait_text(driver, "时刻详情", 20)
         tap_text(driver, "返回", 15)
         wait_desc(driver, "共同照片", 20)
