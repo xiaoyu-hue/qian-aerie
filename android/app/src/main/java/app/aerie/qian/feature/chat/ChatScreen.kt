@@ -82,6 +82,21 @@ fun ChatScreen(container: AppContainer) {
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) handleImageUri(uri)
     }
+    var captureUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) captureUri?.let { handleImageUri(it) }
+    }
+    fun launchCamera() {
+        val dir = java.io.File(context.filesDir, "captures").apply { mkdirs() }
+        val file = java.io.File(dir, "capture_${System.currentTimeMillis()}.jpg")
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            context.packageName + ".files",
+            file,
+        )
+        captureUri = uri
+        takePicture.launch(uri)
+    }
 
     suspend fun refreshMessages() {
         val result = runCatching {
@@ -209,17 +224,8 @@ fun ChatScreen(container: AppContainer) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = { pickImage.launch("image/*") }) { Text("图片") }
-            if (app.aerie.qian.BuildConfig.DEBUG) {
-                TextButton(onClick = {
-                    val file = java.io.File(context.filesDir, "e2e_test.jpg")
-                    if (!file.exists()) {
-                        context.assets.open("e2e_test.jpg").use { input ->
-                            file.outputStream().use { input.copyTo(it) }
-                        }
-                    }
-                    handleImageUri(android.net.Uri.fromFile(file))
-                }) { Text("测试图片") }
-            }
+            TextButton(onClick = { launchCamera() }) { Text("拍照") }
+            DebugTestImageButton(context) { handleImageUri(it) }
             Spacer(Modifier.width(4.dp))
             OutlinedTextField(
                 value = input,
@@ -239,26 +245,18 @@ fun ChatScreen(container: AppContainer) {
                     if (text.isEmpty()) return@Button
                     input = ""
                     container.prefs.chatDraft = ""
-                    scope.launch {
-                        val result = runCatching {
-                            withContext(Dispatchers.IO) {
-                                messages.clear()
-                                messages.addAll(container.message.send(text))
-                                val delivered = container.message.flushOutbox()
-                                if (!delivered) OutboxWorker.schedule(context)
-                                container.message.cached()
-                            }
-                        }
-                        result.onSuccess { list ->
-                            messages.clear()
-                            messages.addAll(list)
-                            error = ""
-                        }.onFailure {
-                            error = it.message.orEmpty()
-                            input = text
-                            container.prefs.chatDraft = text
-                        }
-                    }
+                    launchOptimisticSend(
+                        scope,
+                        context,
+                        container,
+                        text,
+                        messages = messages,
+                        onError = { error = it },
+                        onInputRestore = { restored ->
+                            input = restored
+                            container.prefs.chatDraft = restored
+                        },
+                    )
                 },
                 modifier = Modifier.height(48.dp),
                 shape = RoundedCornerShape(999.dp),
@@ -275,6 +273,12 @@ fun ChatScreen(container: AppContainer) {
             target?.let { clipboard.setText(AnnotatedString(it.text)) }
             selected = null
         },
+        onFavorite = if (target?.kind == "media" && target.mediaId.isNotEmpty()) {
+            {
+                container.album.toggleFavorite(target.mediaId)
+                selected = null
+            }
+        } else null,
         onRecall = {
             selected = null
             if (target != null) scope.launch {

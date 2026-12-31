@@ -14,9 +14,17 @@ data class OutboxItem(
     val nextRetryAt: Long,
     val kind: String = "text",
     val mediaId: String = "",
+    /** 仅 media_upload 使用：待上传图片的宽高与一次性文件密钥（base64）。 */
+    val width: Int = 0,
+    val height: Int = 0,
+    val fileKeyB64: String = "",
+    val fileIvB64: String = "",
 )
 
-/** 断网待发队列：只存密文与幂等键，不含明文。 */
+/**
+ * 断网待发队列：文字只存密文与幂等键；待上传图片另存一次性文件密钥与宽高，
+ * 密文字节本身放在 MediaStore 的暂存位，恢复密钥与消息正文不出现在此文件。
+ */
 class Outbox(context: Context) {
     private val file = File(context.filesDir, "outbox.json")
     private val lock = Any()
@@ -70,6 +78,10 @@ class Outbox(context: Context) {
         nextRetryAt = o.optLong("next_retry_at", 0L),
         kind = o.optString("kind", "text"),
         mediaId = o.optString("media_id", ""),
+        width = o.optInt("width", 0),
+        height = o.optInt("height", 0),
+        fileKeyB64 = o.optString("file_key", ""),
+        fileIvB64 = o.optString("file_iv", ""),
     )
 
     private fun serialize(item: OutboxItem) = JSONObject().apply {
@@ -81,5 +93,9 @@ class Outbox(context: Context) {
         put("next_retry_at", item.nextRetryAt)
         put("kind", item.kind)
         put("media_id", item.mediaId)
+        put("width", item.width)
+        put("height", item.height)
+        put("file_key", item.fileKeyB64)
+        put("file_iv", item.fileIvB64)
     }
 }

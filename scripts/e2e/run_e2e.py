@@ -23,6 +23,11 @@ from selenium.webdriver.support.ui import WebDriverWait
 PHRASE = "今晚吃面"
 REPLY = "我也吃面"
 RECALL_PHRASE = "这条稍后撤回"
+OFFLINE_TEXTS = ["离线一", "离线二", "离线三", "离线四", "离线五",
+                 "离线六", "离线七", "离线八", "离线九", "离线十"]
+FAIL_TEXT = "这条先失败一次"
+TOGGLE_TEXT = "回执开关后的消息"
+SENTINELS = [PHRASE, REPLY, RECALL_PHRASE, OFFLINE_TEXTS[0], FAIL_TEXT, TOGGLE_TEXT]
 EMOJI_SET = set("🌿🏡☕🌙🕊🍃🫖✨🌾🪴")
 APK_A = "app.aerie.qian"
 APK_B = "app.aerie.qian.b"
@@ -70,9 +75,84 @@ def wait_any(driver, predicate, label: str, timeout: int = 25) -> str:
     raise AssertionError(f"未找到{label}；当前页面：{texts(driver)}")
 
 
+def wait_until_absent(driver, predicate, label: str, timeout: int = 30) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if not any(predicate(item) for item in texts(driver)):
+            return
+        time.sleep(0.5)
+    raise AssertionError(f"{label}仍未消失；当前页面：{texts(driver)}")
+
+
+def net(offline: bool) -> None:
+    if offline:
+        adb(["shell", "svc", "wifi", "disable"])
+        adb(["shell", "svc", "data", "disable"])
+    else:
+        adb(["shell", "svc", "wifi", "enable"])
+        adb(["shell", "svc", "data", "enable"])
+    time.sleep(4 if offline else 6)
+
+
+def stop_server() -> None:
+    subprocess.run(["pkill", "-f", "aerie.main:app"], check=False)
+    time.sleep(1.5)
+
+
+def start_server() -> None:
+    certs = Path(os.environ["RUNNER_TEMP"]) / "e2e-certs"
+    log = Path(os.environ["RUNNER_TEMP"]) / "e2e-data" / "server.log"
+    env = {**os.environ, "PYTHONPATH": "server"}
+    subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "aerie.main:app",
+         "--host", "0.0.0.0", "--port", "8443",
+         "--ssl-certfile", str(certs / "server.crt"),
+         "--ssl-keyfile", str(certs / "server.key")],
+        env=env, stdout=open(log, "ab"), stderr=subprocess.STDOUT,
+    )
+    for _ in range(40):
+        probe = subprocess.run(
+            ["curl", "-fsS", "--max-time", "3", "--cacert", str(certs / "ca.crt"),
+             "https://127.0.0.1:8443/v1/health"],
+            capture_output=True,
+        )
+        if probe.returncode == 0:
+            return
+        time.sleep(1)
+    raise AssertionError("服务器重启失败")
+
+
+def db_count(db_path: Path, sql: str) -> int:
+    conn = sqlite3.connect(db_path)
+    try:
+        return int(conn.execute(sql).fetchone()[0])
+    finally:
+        conn.close()
+
+
+def optimistic_insert_ms() -> int:
+    out = adb(["logcat", "-d", "-s", "AeriePerf:I"])
+    matches = re.findall(r"optimistic_insert=(\d+)ms", out)
+    if not matches:
+        raise AssertionError(f"缺少乐观上屏打点；logcat：{out[-300:]}")
+    return max(int(value) for value in matches)
+
+
 def tap_text(driver, text: str, timeout: int = 25) -> None:
     wait_text(driver, text, timeout)
     driver.find_element(By.XPATH, f'//*[@text="{text}"]').click()
+
+
+def tap_nav(driver, label: str, timeout: int = 15) -> None:
+    """切底部标签：页面标题与导航标签可能同名，取文档序靠后的（底部栏在最后）。"""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        elements = driver.find_elements(By.XPATH, f'//*[@text="{label}"]')
+        if elements:
+            elements[-1].click()
+            return
+        time.sleep(0.4)
+    raise AssertionError(f"找不到导航「{label}」；当前页面：{texts(driver)}")
 
 
 def long_press_text(driver, text: str, timeout: int = 25) -> None:
@@ -211,8 +291,8 @@ def assert_no_plaintext(db_path: Path, blob_dir: Path) -> None:
                 for row in rows for item in row
             )
             assert PHRASE.encode("utf-8") not in blob, f"表 {table} 中出现明文"
-            assert REPLY.encode("utf-8") not in blob, f"表 {table} 中出现明文"
-            assert RECALL_PHRASE.encode("utf-8") not in blob, f"表 {table} 中出现明文"
+            for sentinel in SENTINELS:
+                assert sentinel.encode("utf-8") not in blob, f"表 {table} 中出现明文"
     finally:
         conn.close()
     if blob_dir.exists():
@@ -220,9 +300,8 @@ def assert_no_plaintext(db_path: Path, blob_dir: Path) -> None:
             if path.is_file():
                 raw = path.read_bytes()
                 assert b"\xff\xd8\xff" not in raw, "服务端出现未加密 JPEG 图片"
-                assert PHRASE.encode("utf-8") not in raw
-                assert REPLY.encode("utf-8") not in raw
-                assert RECALL_PHRASE.encode("utf-8") not in raw
+                for sentinel in SENTINELS:
+                    assert sentinel.encode("utf-8") not in raw
 
 
 def main() -> int:
@@ -277,6 +356,15 @@ def main() -> int:
         backup_phrase(driver, wordlist)
         report["steps"].append("24 词备份与复述校验通过")
 
+        # 空态：尚未发任何内容时的聊天与相册文案
+        activate(driver, APK_A)
+        wait_text(driver, "还没有消息", 15)
+        tap_nav(driver, "时刻")
+        wait_text(driver, "还没有共同照片", 15)
+        wait_text(driver, "拍第一张", 10)
+        tap_nav(driver, "消息")
+        report["steps"].append("聊天与相册空态文案与按钮齐备")
+
         activate(driver, APK_A)
         fill(driver, [PHRASE])
         tap_text(driver, "发送")
@@ -314,6 +402,153 @@ def main() -> int:
         tap_text(driver, "返回")
         wait_text(driver, "时刻", 20)
         report["steps"].append("相册网格与详情进出正常")
+
+        # 乐观更新与离线队列：断网后发送，气泡应立即上屏（≤100ms）并排队
+        net(offline=True)
+        activate(driver, APK_A)
+        adb(["logcat", "-c"])
+        fill(driver, [OFFLINE_TEXTS[0]])
+        tap_text(driver, "发送")
+        time.sleep(0.6)
+        elapsed = optimistic_insert_ms()
+        assert elapsed <= 100, f"乐观上屏耗时 {elapsed}ms，超过 100ms 预算"
+        report["optimistic_insert_ms"] = elapsed
+        wait_any(driver, lambda s: s.endswith("发送中") or "发送失败" in s, "离线首条排队状态", 10)
+        for text in OFFLINE_TEXTS[1:]:
+            fill(driver, [text])
+            tap_text(driver, "发送")
+            time.sleep(0.4)
+        send_photo(driver)
+        report["steps"].append(
+            f"断网下乐观上屏 {elapsed}ms ≤ 100ms；10 条文字与 1 张图片进入离线队列"
+        )
+
+        net(offline=False)
+        activate(driver, APK_A)
+        deadline = time.time() + 90
+        while time.time() < deadline:
+            tap_text(driver, "刷新", 15)
+            time.sleep(2)
+            if not any(
+                s.endswith("发送中") or "发送失败" in s for s in texts(driver)
+            ):
+                break
+        else:
+            raise AssertionError("离线队列未能清空；当前页面：" + str(texts(driver)))
+        activate(driver, APK_B)
+        tap_nav(driver, "消息")
+        tap_text(driver, "刷新", 20)
+        for text in OFFLINE_TEXTS:
+            wait_text(driver, text, 20)
+        wait_desc(driver, "共享照片", 30)
+        page = texts(driver)
+        positions = [page.index(text) for text in OFFLINE_TEXTS]
+        assert positions == sorted(positions), f"离线消息乱序：{positions}"
+        assert db_count(
+            db_path, "SELECT COUNT(*) - COUNT(DISTINCT client_msg_id) FROM envelopes"
+        ) == 0, "服务端出现重复信封"
+        assert db_count(
+            db_path, "SELECT COUNT(*) - COUNT(DISTINCT client_msg_id) FROM media_blobs"
+        ) == 0, "服务端出现重复密文文件"
+        report["steps"].append("恢复网络后 10 条文字与图片按序送达且服务端无重复")
+
+        # 发送失败与重试：服务端下线 → 气泡出现红色重试入口 → 重启后点气泡重试成功
+        stop_server()
+        activate(driver, APK_A)
+        fill(driver, [FAIL_TEXT])
+        tap_text(driver, "发送")
+        wait_text(driver, "发送失败，点击重试", 30)
+        start_server()
+        failed_bubble = WebDriverWait(driver, 15).until(
+            EC.visibility_of_element_located((By.XPATH, f'//*[@text="{FAIL_TEXT}"]'))
+        )
+        failed_bubble.click()
+        wait_until_absent(driver, lambda s: "发送失败" in s, "失败气泡", 40)
+        activate(driver, APK_B)
+        tap_text(driver, "刷新", 20)
+        wait_text(driver, FAIL_TEXT, 20)
+        report["steps"].append("服务端不可达显示红色重试入口，点击重试后送达")
+
+        # 已读回执开关：关闭后不再产生 kind=read 信封
+        read_before = db_count(db_path, "SELECT COUNT(*) FROM envelopes WHERE kind='read'")
+        activate(driver, APK_B)
+        tap_nav(driver, "我的")
+        receipt_switch = WebDriverWait(driver, 15).until(
+            lambda d: d.find_element(By.CLASS_NAME, "android.widget.Switch")
+        )
+        if "true" in (receipt_switch.get_attribute("checked") or "").lower():
+            receipt_switch.click()
+            time.sleep(0.5)
+        activate(driver, APK_A)
+        fill(driver, [TOGGLE_TEXT])
+        tap_text(driver, "发送")
+        activate(driver, APK_B)
+        tap_nav(driver, "消息")
+        wait_text(driver, TOGGLE_TEXT, 20)
+        activate(driver, APK_A)
+        tap_text(driver, "刷新", 10)
+        time.sleep(2)
+        read_after = db_count(db_path, "SELECT COUNT(*) FROM envelopes WHERE kind='read'")
+        assert read_after == read_before, (
+            f"关闭回执后新增 {read_after - read_before} 条已读信封"
+        )
+        report["steps"].append("关闭已读回执后不再发送 kind=read 信封")
+        activate(driver, APK_B)
+        tap_nav(driver, "我的")
+        receipt_switch = WebDriverWait(driver, 15).until(
+            lambda d: d.find_element(By.CLASS_NAME, "android.widget.Switch")
+        )
+        if "false" in (receipt_switch.get_attribute("checked") or "").lower():
+            receipt_switch.click()
+
+        # 收藏、按收藏筛选、隐藏、导出（B 端两张照片）
+        activate(driver, APK_B)
+        tap_text(driver, "消息")
+        tap_text(driver, "时刻")
+        photos = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
+        assert len(photos) >= 2, f"相册应有 2 张照片，实际 {len(photos)}"
+        photos[0].click()
+        wait_text(driver, "时刻详情", 15)
+        tap_text(driver, "收藏")
+        wait_text(driver, "已收藏", 10)
+        tap_text(driver, "返回")
+        wait_text(driver, "全部", 10)
+        tap_text(driver, "收藏")
+        wait_desc(driver, "共同照片", 15)
+        report["steps"].append("收藏与「收藏」筛选生效")
+        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
+        wait_text(driver, "时刻详情", 15)
+        tap_text(driver, "隐藏这张")
+        time.sleep(1.5)
+        wait_text(driver, "还没有收藏的照片", 15)
+        tap_text(driver, "全部")
+        wait_desc(driver, "共同照片", 15)
+        report["steps"].append("隐藏单张后从网格移除，其余照片不受影响")
+
+        # 导出到系统相册（A 端未隐藏）
+        activate(driver, APK_A)
+        tap_text(driver, "时刻")
+        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
+        wait_text(driver, "时刻详情", 15)
+        tap_text(driver, "导出到相册")
+        wait_text(driver, "已保存到系统相册", 15)
+        tap_text(driver, "返回")
+        report["steps"].append("导出到系统相册成功（解密后写入）")
+
+        # 深色模式与 200% 字号：重建配置后截图归档，人工复核截断
+        adb(["shell", "cmd", "uimode", "night", "yes"])
+        adb(["shell", "settings", "put", "system", "font_scale", "2.0"])
+        time.sleep(3)
+        activate(driver, APK_A)
+        wait_text(driver, "消息", 20)
+        driver.get_screenshot_as_file(str(report_dir / "dark_font200_chat.png"))
+        tap_text(driver, "时刻")
+        wait_text(driver, "全部", 15)
+        driver.get_screenshot_as_file(str(report_dir / "dark_font200_album.png"))
+        adb(["shell", "settings", "put", "system", "font_scale", "1.0"])
+        adb(["shell", "cmd", "uimode", "night", "no"])
+        time.sleep(2)
+        report["steps"].append("深色模式与 200% 字号下消息与相册可用（截图归档待人工复核）")
 
         assert_no_plaintext(db_path, blob_dir)
         report["steps"].append("服务端明文零命中")

@@ -12,11 +12,18 @@ import java.util.Locale
 
 enum class AlbumFilter { ALL, FAVORITE }
 
+/** 单页数量：相册超过一页时滚动到底部附近再解密并渲染下一页。 */
+const val ALBUM_PAGE_SIZE = 60
+
 data class AlbumItem(
     val mediaId: String,
     val createdAt: Long,
     val outgoing: Boolean,
 )
+
+/** 分页切片：取前 shownCount 张；纯函数，便于单测验证跨页分组稳定。 */
+fun albumPageSlice(items: List<AlbumItem>, shownCount: Int): List<AlbumItem> =
+    items.take(shownCount.coerceAtLeast(0))
 
 class AlbumUseCase(
     private val prefs: Preferences,

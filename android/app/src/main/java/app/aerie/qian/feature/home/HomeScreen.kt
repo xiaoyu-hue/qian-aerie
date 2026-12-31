@@ -56,7 +56,8 @@ fun HomeScreen(
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
                     "在一起的第 $days 天",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium
+                        .copy(fontFeatureSettings = app.aerie.qian.core.designsystem.TNUM),
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Spacer(Modifier.height(6.dp))

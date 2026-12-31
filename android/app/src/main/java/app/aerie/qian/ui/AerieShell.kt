@@ -1,6 +1,8 @@
 package app.aerie.qian.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -28,6 +30,7 @@ import app.aerie.qian.feature.settings.SettingsScreen
 
 private val Tabs = listOf("我们", "消息", "时刻", "我的")
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AerieShell(container: AppContainer) {
     var authenticated by remember { mutableStateOf(container.prefs.token.isNotEmpty()) }
@@ -44,49 +47,58 @@ fun AerieShell(container: AppContainer) {
         return
     }
 
-    AnimatedContent(
-        targetState = openPhoto,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "photo-transition",
-    ) { photoId ->
-        if (photoId != null) {
-            PhotoDetailScreen(container, photoId, onBack = { openPhoto = null })
-        } else {
-            Scaffold(bottomBar = {
-                NavigationBar {
-                    Tabs.forEachIndexed { index, label ->
-                        NavigationBarItem(
-                            selected = selected == index,
-                            onClick = { selected = index },
-                            icon = { Text("·") },
-                            label = { Text(label) },
-                        )
+    SharedTransitionLayout {
+        AnimatedContent(
+            targetState = openPhoto,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "photo-transition",
+        ) { photoId ->
+            if (photoId != null) {
+                PhotoDetailScreen(
+                    container,
+                    photoId,
+                    onBack = { openPhoto = null },
+                    sharedScope = this@SharedTransitionLayout,
+                    animScope = this@AnimatedContent,
+                )
+            } else {
+                Scaffold(bottomBar = {
+                    NavigationBar {
+                        Tabs.forEachIndexed { index, label ->
+                            NavigationBarItem(
+                                selected = selected == index,
+                                onClick = { selected = index },
+                                icon = { Text("·") },
+                                label = { Text(label) },
+                            )
+                        }
                     }
-                }
-            }) { padding ->
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                ) {
-                when (selected) {
-                    0 -> HomeScreen(
-                        container,
-                        onOpenChat = { selected = 1 },
-                        onOpenAlbum = { selected = 2 },
-                        onTakePhoto = { selected = 1 },
-                    )
-                    1 -> ChatScreen(container)
-                    2 -> AlbumScreen(
-                        container,
-                        onOpenPhoto = { openPhoto = it },
-                        onTakePhoto = { selected = 1 },
-                    )
-                    3 -> SettingsScreen(container, onSignedOut = {
-                        authenticated = false
-                        paired = false
-                        selected = 1
-                        openPhoto = null
-                    })
-                }
+                }) { padding ->
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.fillMaxSize().padding(padding),
+                    ) {
+                    when (selected) {
+                        0 -> HomeScreen(
+                            container,
+                            onOpenChat = { selected = 1 },
+                            onOpenAlbum = { selected = 2 },
+                            onTakePhoto = { selected = 1 },
+                        )
+                        1 -> ChatScreen(container)
+                        2 -> AlbumScreen(
+                            container,
+                            sharedScope = this@SharedTransitionLayout,
+                            animScope = this@AnimatedContent,
+                            onOpenPhoto = { openPhoto = it },
+                        )
+                        3 -> SettingsScreen(container, onSignedOut = {
+                            authenticated = false
+                            paired = false
+                            selected = 1
+                            openPhoto = null
+                        })
+                    }
+                    }
                 }
             }
         }

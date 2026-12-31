@@ -1,5 +1,8 @@
 package app.aerie.qian.feature.album
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,13 +22,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.media.MediaExporter
-import coil.compose.AsyncImage
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PhotoDetailScreen(
     container: AppContainer,
     mediaId: String,
     onBack: () -> Unit,
+    sharedScope: SharedTransitionScope? = null,
+    animScope: AnimatedVisibilityScope? = null,
 ) {
     val context = LocalContext.current
     var favorite by remember(mediaId) { mutableStateOf(container.album.isFavorite(mediaId)) }
@@ -49,10 +54,13 @@ fun PhotoDetailScreen(
             }) { Text(if (favorite) "已收藏" else "收藏") }
         }
         if (file != null) {
-            AsyncImage(
-                model = file,
-                contentDescription = "共同照片",
+            SharedPhotoImage(
+                mediaId = mediaId,
+                file = file,
+                sharedScope = sharedScope,
+                animScope = animScope,
                 contentScale = ContentScale.Fit,
+                contentDescription = "共同照片",
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
         } else {

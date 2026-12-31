@@ -7,6 +7,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 // 阶段 0 使用系统字体族；阶段 4 内置 MiSans 与霞鹜文楷后替换 displayWarm 与默认族
+
+/** 等宽数字（tabular figures）：月份标题、天数等数字展示不随内容跳宽。 */
+const val TNUM = "tnum"
+
 val AerieTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.Default,

@@ -6,10 +6,13 @@ import app.aerie.qian.core.crypto.KeyStoreVault
 import app.aerie.qian.core.network.AerieClient
 import app.aerie.qian.core.network.Json
 import app.aerie.qian.core.storage.EnvelopeStore
+import app.aerie.qian.core.storage.MediaStore
 import app.aerie.qian.core.storage.Outbox
 import app.aerie.qian.core.storage.OutboxItem
 import app.aerie.qian.core.storage.Preferences
 import app.aerie.qian.core.storage.StoredEnvelope
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
 
 data class ChatMessage(
@@ -30,6 +33,7 @@ class MessageUseCase(
     private val vault: KeyStoreVault,
     private val store: EnvelopeStore,
     private val outbox: Outbox,
+    private val mediaStore: MediaStore,
 ) {
     fun cached(): List<ChatMessage> {
         val identity = vault.loadOrCreate()
@@ -69,6 +73,14 @@ class MessageUseCase(
         }
         val now = System.currentTimeMillis()
         outbox.all().forEach { item ->
+            // 待上传图片：密钥元数据还没生成，用 clientMsgId 作为本地展示键
+            if (item.kind == "media_upload") {
+                val status = if (item.attempts > 0 && item.nextRetryAt > now) "failed" else "sending"
+                result.add(
+                    ChatMessage(item.clientMsgId, "", true, now, status, "media", item.clientMsgId)
+                )
+                return@forEach
+            }
             val plain = decryptOrNull(item.selfCiphertextB64, identity, item.aad) ?: return@forEach
             if (result.any { it.key == item.clientMsgId }) return@forEach
             val text = if (item.kind == "media") "" else plain
@@ -130,7 +142,20 @@ class MessageUseCase(
         if (prefs.pairId.isEmpty()) return false
         var allDelivered = true
         val now = System.currentTimeMillis()
+        // 第一段：补传离线期间排队的图片密文，转换成 media 信封（服务端按 client_msg_id 幂等）
+        outbox.all().filter { it.kind == "media_upload" && it.nextRetryAt <= now }.forEach { item ->
+            val converted = runCatching { uploadPendingMedia(item) }.getOrNull()
+            if (converted == null) {
+                outbox.markFailure(item.clientMsgId)
+                allDelivered = false
+            }
+        }
+        // 第二段：逐条提交信封
         for (item in outbox.all()) {
+            if (item.kind == "media_upload") {
+                allDelivered = false
+                continue
+            }
             if (item.nextRetryAt > now) {
                 allDelivered = false
                 continue
@@ -170,6 +195,47 @@ class MessageUseCase(
             }
         }
         return allDelivered
+    }
+
+    /** 上传一张待传图片的密文，生成 media 信封并替换发件箱里的 media_upload 条目。 */
+    private suspend fun uploadPendingMedia(item: OutboxItem) {
+        val cipher = mediaStore.getRaw("c" + item.clientMsgId)
+            ?: throw IllegalStateException("待上传密文缺失")
+        val upload = client.api().uploadMedia(
+            item.clientMsgId,
+            cipher.toRequestBody("application/octet-stream".toMediaType()),
+        )
+        if (!upload.isSuccessful) {
+            throw IllegalStateException(Json.errorMessage(upload.errorBody()?.string().orEmpty()))
+        }
+        val mediaId = Json.objectOf(upload.body().orEmpty()).getString("id")
+        mediaStore.get(item.clientMsgId)?.let { mediaStore.put(mediaId, it) }
+        mediaStore.deleteRaw("c" + item.clientMsgId)
+        val metadata = org.json.JSONObject().apply {
+            put("media_id", mediaId)
+            put("mime", "image/jpeg")
+            put("width", item.width)
+            put("height", item.height)
+            put("key", item.fileKeyB64)
+            put("iv", item.fileIvB64)
+        }.toString()
+        val aad = HpkeCipher.aad(prefs.pairId, prefs.accountId, "media", item.clientMsgId)
+        val identity = vault.loadOrCreate()
+        val peer = IdentityKey.fromBase64(prefs.peerPublicKeyB64)
+        val plain = metadata.toByteArray(Charsets.UTF_8)
+        outbox.add(
+            OutboxItem(
+                clientMsgId = item.clientMsgId,
+                aad = aad,
+                ciphertextB64 = IdentityKey.toBase64(HpkeCipher.encrypt(plain, peer, aad)),
+                selfCiphertextB64 = IdentityKey.toBase64(HpkeCipher.encrypt(plain, identity.publicKey, aad)),
+                attempts = 0,
+                nextRetryAt = 0L,
+                kind = "media",
+                mediaId = mediaId,
+            )
+        )
+        outbox.remove(item.clientMsgId)
     }
 
     suspend fun pull(): List<ChatMessage> {

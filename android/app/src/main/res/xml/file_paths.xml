@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 拍照临时文件仅暴露 captures 目录给系统相机，范围最小化 -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path
+        name="captures"
+        path="captures/" />
+</paths>

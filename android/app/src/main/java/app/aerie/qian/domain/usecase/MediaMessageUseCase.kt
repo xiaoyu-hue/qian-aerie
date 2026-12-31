@@ -15,8 +15,6 @@ import app.aerie.qian.core.storage.MediaStore
 import app.aerie.qian.core.storage.Outbox
 import app.aerie.qian.core.storage.OutboxItem
 import app.aerie.qian.core.storage.Preferences
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.UUID
 
@@ -30,6 +28,10 @@ class MediaMessageUseCase(
     private val outbox: Outbox,
     private val mediaStore: MediaStore,
 ) {
+    /**
+     * 发图先本地加密落盘并进发件箱，不依赖当前网络；
+     * 密文上传与 media 信封提交由 flushOutbox 完成（服务端按 client_msg_id 幂等）。
+     */
     suspend fun sendImage(uri: Uri): ChatMessage {
         require(prefs.pairId.isNotEmpty()) { "尚未配对" }
         val compressed = ImageCompressor.compress(context, uri)
@@ -37,43 +39,23 @@ class MediaMessageUseCase(
         val iv = MediaCipher.generateIv()
         val cipherBytes = MediaCipher.encrypt(compressed.bytes, key, iv)
         val msgId = UUID.randomUUID().toString()
+        mediaStore.put(msgId, compressed.bytes)
+        mediaStore.putRaw("c$msgId", cipherBytes)
 
-        val upload = client.api().uploadMedia(
-            msgId,
-            cipherBytes.toRequestBody("application/octet-stream".toMediaType()),
-        )
-        if (!upload.isSuccessful) {
-            throw IllegalStateException(Json.errorMessage(upload.errorBody()?.string().orEmpty()))
-        }
-        val mediaId = Json.objectOf(upload.body().orEmpty()).getString("id")
-        mediaStore.put(mediaId, compressed.bytes)
-
-        val metadata = JSONObject().apply {
-            put("media_id", mediaId)
-            put("mime", "image/jpeg")
-            put("width", compressed.width)
-            put("height", compressed.height)
-            put("key", IdentityKey.toBase64(key))
-            put("iv", IdentityKey.toBase64(iv))
-        }.toString()
-        return enqueueMetadata(msgId, mediaId, metadata)
-    }
-
-    private fun enqueueMetadata(msgId: String, mediaId: String, metadata: String): ChatMessage {
         val aad = HpkeCipher.aad(prefs.pairId, prefs.accountId, "media", msgId)
-        val identity = vault.loadOrCreate()
-        val peer = IdentityKey.fromBase64(prefs.peerPublicKeyB64)
-        val plain = metadata.toByteArray(Charsets.UTF_8)
         outbox.add(
             OutboxItem(
                 clientMsgId = msgId,
                 aad = aad,
-                ciphertextB64 = IdentityKey.toBase64(HpkeCipher.encrypt(plain, peer, aad)),
-                selfCiphertextB64 = IdentityKey.toBase64(HpkeCipher.encrypt(plain, identity.publicKey, aad)),
+                ciphertextB64 = "",
+                selfCiphertextB64 = "",
                 attempts = 0,
                 nextRetryAt = 0L,
-                kind = "media",
-                mediaId = mediaId,
+                kind = "media_upload",
+                width = compressed.width,
+                height = compressed.height,
+                fileKeyB64 = IdentityKey.toBase64(key),
+                fileIvB64 = IdentityKey.toBase64(iv),
             )
         )
         return ChatMessage(
@@ -83,7 +65,7 @@ class MediaMessageUseCase(
             time = System.currentTimeMillis(),
             status = "sending",
             kind = "media",
-            mediaId = mediaId,
+            mediaId = msgId,
         )
     }
 

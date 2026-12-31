@@ -27,7 +27,7 @@ class AppContainer(context: Context) {
     val auth = AuthUseCase(prefs, client, vault)
     val pair = PairUseCase(prefs, client, vault)
     val recovery = RecoveryUseCase(prefs, client, vault)
-    val message = MessageUseCase(prefs, client, vault, store, outbox)
+    val message = MessageUseCase(prefs, client, vault, store, outbox, mediaStore)
     val media = MediaMessageUseCase(context, prefs, client, vault, store, outbox, mediaStore)
     val album = AlbumUseCase(prefs, vault, store, mediaStore, albumStore)
 

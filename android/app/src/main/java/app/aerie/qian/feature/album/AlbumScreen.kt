@@ -1,5 +1,10 @@
 package app.aerie.qian.feature.album
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,103 +20,193 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
+import app.aerie.qian.core.designsystem.TNUM
+import app.aerie.qian.data.OutboxWorker
+import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
 import app.aerie.qian.domain.usecase.AlbumFilter
-import coil.compose.AsyncImage
+import app.aerie.qian.domain.usecase.albumPageSlice
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AlbumScreen(
     container: AppContainer,
+    sharedScope: SharedTransitionScope?,
+    animScope: AnimatedVisibilityScope?,
     onOpenPhoto: (String) -> Unit,
-    onTakePhoto: () -> Unit,
 ) {
+    val context = LocalContext.current
     var filter by remember { mutableStateOf(AlbumFilter.ALL) }
-    val items = remember(filter) { container.album.items(filter) }
-    val groups = remember(items) { container.album.monthGroups(items) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var shownCount by remember { mutableIntStateOf(ALBUM_PAGE_SIZE) }
+    var sendError by remember { mutableStateOf("") }
+    val items = remember(filter, refresh) { container.album.items(filter) }
+    var captureUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val scope = rememberCoroutineScope()
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) captureUri?.let { uri ->
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        container.media.sendImage(uri)
+                        val delivered = container.message.flushOutbox()
+                        if (!delivered) OutboxWorker.schedule(context)
+                    }
+                }.onFailure { sendError = it.message.orEmpty() }
+                refresh++
+            }
+        }
+    }
+    fun launchCamera() {
+        val dir = java.io.File(context.filesDir, "captures").apply { mkdirs() }
+        val file = java.io.File(dir, "capture_${System.currentTimeMillis()}.jpg")
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            context.packageName + ".files",
+            file,
+        )
+        captureUri = uri
+        takePicture.launch(uri)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("时刻", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            FilterChip(
-                selected = filter == AlbumFilter.ALL,
-                onClick = { filter = AlbumFilter.ALL },
-                label = { Text("全部") },
-            )
-            Spacer(Modifier.width(8.dp))
-            FilterChip(
-                selected = filter == AlbumFilter.FAVORITE,
-                onClick = { filter = AlbumFilter.FAVORITE },
-                label = { Text("收藏") },
+        AlbumHeader(filter) { filter = it }
+        if (sendError.isNotEmpty()) {
+            Text(
+                sendError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-
         if (items.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().weight(1f),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    if (filter == AlbumFilter.FAVORITE) "还没有收藏的照片" else "还没有共同照片",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onTakePhoto, shape = RoundedCornerShape(999.dp)) {
-                    Text("拍第一张")
-                }
-            }
+            AlbumEmptyState(filter, onTakePhoto = ::launchCamera)
             return@Column
         }
+        AlbumGrid(container, items, shownCount, sharedScope, animScope, onOpenPhoto) {
+            shownCount += ALBUM_PAGE_SIZE
+        }
+    }
+}
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize().weight(1f),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            groups.forEach { (month, monthItems) ->
-                items(
-                    listOf(month),
-                    key = { "month-$it" },
-                    span = { GridItemSpan(2) },
-                ) { label ->
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                    )
-                }
-                items(monthItems, key = { it.mediaId }) { photo ->
-                    val file = container.album.file(photo.mediaId)
-                    AsyncImage(
-                        model = file,
-                        contentDescription = "共同照片",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                            .clickable { onOpenPhoto(photo.mediaId) },
-                    )
-                }
+@Composable
+private fun AlbumHeader(filter: AlbumFilter, onSelect: (AlbumFilter) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("时刻", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        FilterChip(
+            selected = filter == AlbumFilter.ALL,
+            onClick = { onSelect(AlbumFilter.ALL) },
+            label = { Text("全部") },
+        )
+        Spacer(Modifier.width(8.dp))
+        FilterChip(
+            selected = filter == AlbumFilter.FAVORITE,
+            onClick = { onSelect(AlbumFilter.FAVORITE) },
+            label = { Text("收藏") },
+        )
+    }
+}
+
+@Composable
+private fun AlbumEmptyState(filter: AlbumFilter, onTakePhoto: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            if (filter == AlbumFilter.FAVORITE) "还没有收藏的照片" else "还没有共同照片",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onTakePhoto, shape = RoundedCornerShape(999.dp)) {
+            Text("拍第一张")
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun AlbumGrid(
+    container: AppContainer,
+    items: List<app.aerie.qian.domain.usecase.AlbumItem>,
+    shownCount: Int,
+    sharedScope: SharedTransitionScope?,
+    animScope: AnimatedVisibilityScope?,
+    onOpenPhoto: (String) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(gridState, items.size) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .collect { last ->
+                if (last != null && last >= shownCount - 8 && shownCount < items.size) onLoadMore()
+            }
+    }
+    val visible = remember(items, shownCount) { albumPageSlice(items, shownCount) }
+    val groups = remember(visible) { container.album.monthGroups(visible) }
+    LazyVerticalGrid(
+        state = gridState,
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        groups.forEach { (month, monthItems) ->
+            items(
+                listOf(month),
+                key = { "month-$it" },
+                span = { GridItemSpan(2) },
+            ) { label ->
+                // 月份标题用等宽数字（tnum），翻月时数字宽度不跳变
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM),
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                )
+            }
+            items(monthItems, key = { it.mediaId }) { photo ->
+                val file = container.album.file(photo.mediaId)
+                SharedPhotoImage(
+                    mediaId = photo.mediaId,
+                    file = file,
+                    sharedScope = sharedScope,
+                    animScope = animScope,
+                    contentScale = ContentScale.Crop,
+                    contentDescription = "共同照片",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                        .clickable { onOpenPhoto(photo.mediaId) },
+                )
             }
         }
     }

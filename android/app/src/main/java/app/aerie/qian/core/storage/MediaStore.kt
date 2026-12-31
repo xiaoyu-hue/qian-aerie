@@ -21,4 +21,22 @@ class MediaStore(context: Context) {
     fun get(mediaId: String): ByteArray? = file(mediaId).takeIf { it.isFile }?.readBytes()
 
     fun has(mediaId: String): Boolean = file(mediaId).isFile
+
+    /** 待上传密文的暂存位：与明文缓存同目录、不同后缀，仅应用沙箱可见。 */
+    fun rawFile(key: String): File = File(dir, "$key.bin")
+
+    fun putRaw(key: String, bytes: ByteArray) {
+        val tmp = File(dir, "$key.tmp")
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(rawFile(key))) {
+            rawFile(key).writeBytes(bytes)
+            tmp.delete()
+        }
+    }
+
+    fun getRaw(key: String): ByteArray? = rawFile(key).takeIf { it.isFile }?.readBytes()
+
+    fun deleteRaw(key: String) {
+        rawFile(key).delete()
+    }
 }
