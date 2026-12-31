@@ -30,16 +30,21 @@ class KeyStoreVault(context: Context) {
                 .also { cached = it }
         }
         val pair = IdentityKey.generate()
-        file.writeBytes(seal(pair.privateKey, key))
+        writeAtomically(seal(pair.privateKey, key))
         return pair.also { cached = it }
     }
 
     fun importPrivateKey(privateKey: ByteArray): IdentityKeyPair {
         require(privateKey.size == 32) { "私钥格式不正确" }
         val public = IdentityKey.publicFromPrivate(privateKey)
-        file.writeBytes(seal(privateKey, ensureKey()))
+        writeAtomically(seal(privateKey, ensureKey()))
         return IdentityKeyPair(public, privateKey).also { cached = it }
     }
+
+    /** 供本地偏好与发件箱文件密钥复用同一 AndroidKeyStore AES 密钥封装。 */
+    fun sealBytes(plain: ByteArray): ByteArray = seal(plain, ensureKey())
+
+    fun openBytes(sealed: ByteArray): ByteArray = open(sealed, ensureKey())
 
     private fun ensureKey(): SecretKey = ensureAesKey(alias)
 
@@ -58,6 +63,15 @@ class KeyStoreVault(context: Context) {
         return generator.generateKey()
     }
 
+    private fun writeAtomically(bytes: ByteArray) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(file)) {
+            file.writeBytes(bytes)
+            tmp.delete()
+        }
+    }
+
     private fun seal(plain: ByteArray, key: SecretKey): ByteArray {
         // AndroidKeyStore 的 GCM 密钥禁止调用方提供 IV，必须由系统生成并读出随密文保存
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
@@ -67,10 +81,17 @@ class KeyStoreVault(context: Context) {
     }
 
     private fun open(sealed: ByteArray, key: SecretKey): ByteArray {
-        val iv = sealed.copyOfRange(0, 12)
+        require(sealed.size > IV_BYTES + TAG_BYTES) { "本地身份文件已损坏，请用 24 词恢复密钥恢复" }
+        val iv = sealed.copyOfRange(0, IV_BYTES)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
         }
-        return cipher.doFinal(sealed, 12, sealed.size - 12)
+        return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+    }
+
+    private companion object {
+        const val IV_BYTES = 12
+        const val TAG_BYTES = 16
+        const val TAG_BITS = 128
     }
 }

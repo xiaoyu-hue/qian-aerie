@@ -3,11 +3,11 @@
 
 package app.aerie.qian.feature.chat
 
-import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -15,14 +15,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.domain.usecase.ChatMessage
+import coil.compose.AsyncImage
 import java.io.File
 
 @Composable
@@ -45,7 +44,7 @@ fun MessageBubble(
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
-            msg.kind == "media" -> MediaBubble(mediaFile, msg.outgoing, clickable)
+            msg.kind == "media" -> MediaBubble(mediaFile, msg.outgoing, clickable, msg.width, msg.height)
             else -> Text(
                 if (msg.status == "sending") "${msg.text}  ·  发送中" else msg.text,
                 color = if (msg.outgoing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
@@ -69,23 +68,36 @@ fun MessageBubble(
                 style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End,
             )
         }
+        Text(
+            DateFormat.format("HH:mm", msg.time).toString(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }
 
 @Composable
-private fun MediaBubble(file: File?, outgoing: Boolean, modifier: Modifier) {
-    val bitmap = remember(file?.absolutePath) { file?.let { BitmapFactory.decodeFile(it.path) } }
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
+private fun MediaBubble(file: File?, outgoing: Boolean, modifier: Modifier, width: Int, height: Int) {
+    val shape = RoundedCornerShape(
+        16.dp, 16.dp,
+        if (outgoing) 4.dp else 16.dp,
+        if (outgoing) 16.dp else 4.dp,
+    )
+    if (file != null) {
+        val ratio = if (width > 0 && height > 0) {
+            (width.toFloat() / height.toFloat()).coerceIn(0.5f, 2.0f)
+        } else {
+            4f / 3f
+        }
+        // Coil 在后台线程解码并带内存/磁盘缓存，避免主线程 BitmapFactory.decodeFile 卡顿
+        AsyncImage(
+            model = file,
             contentDescription = "共享照片",
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .widthIn(max = 220.dp)
-                .background(
-                    MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(16.dp, 16.dp, if (outgoing) 4.dp else 16.dp, if (outgoing) 16.dp else 4.dp),
-                ),
+                .aspectRatio(ratio)
+                .background(MaterialTheme.colorScheme.surface, shape),
         )
     } else {
         Text(

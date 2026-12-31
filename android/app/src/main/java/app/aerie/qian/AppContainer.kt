@@ -4,6 +4,9 @@
 package app.aerie.qian
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.aerie.qian.core.crypto.Bip39Words
 import app.aerie.qian.core.crypto.KeyStoreVault
 import app.aerie.qian.core.network.AerieClient
@@ -18,28 +21,57 @@ import app.aerie.qian.domain.usecase.MediaMessageUseCase
 import app.aerie.qian.domain.usecase.MessageUseCase
 import app.aerie.qian.domain.usecase.PairUseCase
 import app.aerie.qian.domain.usecase.RecoveryUseCase
+import java.io.File
 
 class AppContainer(context: Context) {
-    val prefs = Preferences(context)
-    val vault = KeyStoreVault(context)
-    val store = EnvelopeStore(context)
-    val outbox = Outbox(context)
-    val albumStore = AlbumStore(context)
-    val mediaStore = MediaStore(context)
-    // Debug 构建记录应用层 HTTP 报文供自动验收检索明文；Release 不创建
+    private val appContext = context.applicationContext
+    val vault = KeyStoreVault(appContext)
+    val prefs = Preferences(appContext, vault)
+    val store = EnvelopeStore(appContext)
+    val outbox = Outbox(appContext, vault)
+    val albumStore = AlbumStore(appContext)
+    val mediaStore = MediaStore(appContext)
+    // Debug 构建记录应用层 HTTP 报文供自动验收检索；Release 不创建
     val client = AerieClient(
         prefs,
-        if (BuildConfig.DEBUG) java.io.File(context.filesDir, "network_capture.jsonl") else null,
+        if (BuildConfig.DEBUG) File(appContext.filesDir, "network_capture.jsonl") else null,
     )
     val auth = AuthUseCase(prefs, client, vault)
     val pair = PairUseCase(prefs, client, vault)
     val recovery = RecoveryUseCase(prefs, client, vault)
     val message = MessageUseCase(prefs, client, vault, store, outbox, mediaStore)
-    val media = MediaMessageUseCase(context, prefs, client, vault, store, outbox, mediaStore)
+    val media = MediaMessageUseCase(appContext, prefs, client, vault, store, outbox, mediaStore)
     val album = AlbumUseCase(prefs, vault, store, mediaStore, albumStore)
 
+    /** 主题切换的 Compose 状态：设置页写入后立即重组换肤并持久化。 */
+    var theme by mutableStateOf(prefs.theme)
+        private set
+
+    fun updateTheme(value: String) {
+        prefs.theme = value
+        theme = value
+    }
+
+    /** 调用服务端撤销会话（失败也继续），并清理当前账号在本机的全部数据。 */
+    suspend fun logout() {
+        runCatching { client.api().logout() }
+        clearLocalAccount()
+    }
+
+    fun clearLocalAccount() {
+        prefs.clearSession()
+        store.clear()
+        outbox.clear()
+        albumStore.clear()
+        mediaStore.clearAll()
+        runCatching {
+            File(appContext.filesDir, "captures").listFiles()?.forEach { it.delete() }
+        }
+        runCatching { File(appContext.filesDir, "network_capture.jsonl").delete() }
+    }
+
     init {
-        Bip39Words.load(context)
+        Bip39Words.load(appContext)
         if (prefs.pairId.isNotEmpty() && prefs.pairedSince == 0L) {
             prefs.pairedSince = System.currentTimeMillis()
         }

@@ -13,7 +13,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class AlbumFilter { ALL, FAVORITE }
+enum class AlbumFilter { ALL, FAVORITE, HIDDEN }
 
 /** 单页数量：相册超过一页时滚动到底部附近再解密并渲染下一页。 */
 const val ALBUM_PAGE_SIZE = 60
@@ -68,8 +68,12 @@ class AlbumUseCase(
                 val enc = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
                 val plain = MediaMetadata.decrypt(enc, item.aad, identity) ?: return@mapNotNull null
                 val mediaId = MediaMetadata.mediaIdOf(plain) ?: return@mapNotNull null
-                if (mediaId in hidden) return@mapNotNull null
-                if (filter == AlbumFilter.FAVORITE && mediaId !in favorites) return@mapNotNull null
+                if (filter == AlbumFilter.HIDDEN) {
+                    if (mediaId !in hidden) return@mapNotNull null
+                } else {
+                    if (mediaId in hidden) return@mapNotNull null
+                    if (filter == AlbumFilter.FAVORITE && mediaId !in favorites) return@mapNotNull null
+                }
                 if (!mediaStore.has(mediaId)) return@mapNotNull null
                 AlbumItem(mediaId, item.createdAt, item.senderId == prefs.accountId)
             }
@@ -85,6 +89,8 @@ class AlbumUseCase(
         items.groupBy { monthFormatter.format(Date(it.createdAt * 1000)) }.toList()
 
     fun isFavorite(mediaId: String): Boolean = mediaId in albumStore.favorites()
+
+    fun isHidden(mediaId: String): Boolean = mediaId in albumStore.hidden()
 
     fun toggleFavorite(mediaId: String) {
         albumStore.toggleFavorite(mediaId)

@@ -4,18 +4,50 @@
 package app.aerie.qian.core.storage
 
 import android.content.Context
+import android.util.Base64
+import app.aerie.qian.core.crypto.KeyStoreVault
 import java.util.UUID
 
-class Preferences(context: Context) {
+class Preferences(context: Context, private val vault: KeyStoreVault) {
     private val prefs = context.getSharedPreferences("aerie", Context.MODE_PRIVATE)
 
     var serverUrl: String
         get() = prefs.getString("server_url", "").orEmpty().trimEnd('/')
         set(value) = prefs.edit().putString("server_url", value.trimEnd('/')).apply()
 
+    /** 会话令牌经 AndroidKeyStore AES-GCM 封装后再落盘；旧版明文令牌首次读取时自动迁移。 */
     var token: String
-        get() = prefs.getString("token", "").orEmpty()
-        set(value) = prefs.edit().putString("token", value).apply()
+        get() {
+            val sealed = prefs.getString("token_sealed", "").orEmpty()
+            if (sealed.isNotEmpty()) {
+                val value = runCatching {
+                    String(vault.openBytes(Base64.decode(sealed, Base64.NO_WRAP)), Charsets.UTF_8)
+                }.getOrNull()
+                if (value != null) return value
+            }
+            val legacy = prefs.getString("token", "").orEmpty()
+            if (legacy.isNotEmpty()) {
+                runCatching {
+                    val encoded = Base64.encodeToString(
+                        vault.sealBytes(legacy.toByteArray(Charsets.UTF_8)),
+                        Base64.NO_WRAP,
+                    )
+                    prefs.edit().putString("token_sealed", encoded).remove("token").apply()
+                }
+            }
+            return legacy
+        }
+        set(value) {
+            if (value.isEmpty()) {
+                prefs.edit().remove("token").remove("token_sealed").apply()
+            } else {
+                val encoded = Base64.encodeToString(
+                    vault.sealBytes(value.toByteArray(Charsets.UTF_8)),
+                    Base64.NO_WRAP,
+                )
+                prefs.edit().putString("token_sealed", encoded).remove("token").apply()
+            }
+        }
 
     val deviceId: String
         get() = prefs.getString("device_id", "").orEmpty().ifBlank {
@@ -66,7 +98,19 @@ class Preferences(context: Context) {
         get() = prefs.getString("theme", "system").orEmpty()
         set(value) = prefs.edit().putString("theme", value).apply()
 
+    /** 退出登录时清空当前账号在本机的会话与状态；保留服务器地址、设备号、主题与身份密钥。 */
     fun clearSession() {
-        prefs.edit().remove("token").remove("pair_id").apply()
+        prefs.edit()
+            .remove("token")
+            .remove("token_sealed")
+            .remove("pair_id")
+            .remove("account_id")
+            .remove("email")
+            .remove("peer_public_key")
+            .remove("paired_since")
+            .remove("recovery_backed_up")
+            .remove("chat_draft")
+            .remove("last_read_msg_id")
+            .apply()
     }
 }

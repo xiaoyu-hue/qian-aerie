@@ -48,4 +48,9 @@ class MediaStore(context: Context) {
     fun deleteRaw(key: String) {
         rawFile(key).delete()
     }
+
+    /** 退出登录时清空所有本机明文图片与暂存密文。 */
+    fun clearAll() {
+        dir.listFiles()?.forEach { it.delete() }
+    }
 }

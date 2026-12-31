@@ -42,12 +42,21 @@ class RecoveryUseCase(
         val private = runCatching {
             RecoveryCipher.unwrapPrivateKey(obj.getString("wrapped_private_key"), phrase)
         }.getOrElse { throw IllegalStateException("恢复密钥与云端身份不匹配，请核对 24 个词") }
-        val pair = vault.importPrivateKey(private)
-        require(IdentityKey.toBase64(pair.publicKey) == expectedPublic) {
+        // 先校验公钥一致，确认无误后才覆盖本机私钥（安全文档 7.2 的顺序）
+        require(matchesExpectedPublic(private, expectedPublic)) {
             "恢复密钥与云端身份不匹配，请核对 24 个词"
         }
+        val pair = vault.importPrivateKey(private)
         prefs.publicKeyB64 = expectedPublic
         prefs.recoveryBackedUp = true
         return pair
+    }
+
+    companion object {
+        /** 纯函数：恢复出的私钥导出公钥后是否与云端记录一致。 */
+        fun matchesExpectedPublic(privateKey: ByteArray, expectedPublicB64: String): Boolean =
+            runCatching {
+                IdentityKey.toBase64(IdentityKey.publicFromPrivate(privateKey)) == expectedPublicB64
+            }.getOrDefault(false)
     }
 }

@@ -3,6 +3,7 @@
 
 package app.aerie.qian.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -22,9 +23,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.aerie.qian.AppContainer
+import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
+import app.aerie.qian.domain.usecase.AlbumFilter
 import app.aerie.qian.feature.album.AlbumScreen
 import app.aerie.qian.feature.album.PhotoDetailScreen
 import app.aerie.qian.feature.auth.AuthScreen
@@ -32,22 +36,22 @@ import app.aerie.qian.feature.chat.ChatScreen
 import app.aerie.qian.feature.home.HomeScreen
 import app.aerie.qian.feature.pairing.PairingScreen
 import app.aerie.qian.feature.settings.SettingsScreen
-import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
 import kotlinx.coroutines.launch
 
 private val Tabs = listOf("我们", "消息", "时刻", "我的")
+private val TabIcons = listOf("⌂", "✉", "◷", "☺")
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AerieShell(container: AppContainer) {
     var authenticated by remember { mutableStateOf(container.prefs.token.isNotEmpty()) }
     var paired by remember { mutableStateOf(container.prefs.pairId.isNotEmpty()) }
-    var selected by remember { mutableIntStateOf(1) }
-    var openPhoto by remember { mutableStateOf<String?>(null) }
-    var albumFilter by remember { mutableStateOf(app.aerie.qian.domain.usecase.AlbumFilter.ALL) }
+    var selected by rememberSaveable { mutableIntStateOf(1) }
+    var openPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    var albumFilter by rememberSaveable { mutableStateOf(AlbumFilter.ALL) }
     // 相册滚动位置与分页计数提升到 Shell：进入照片详情时相册离开组合，返回后仍停在原位置
     val albumGridState = rememberLazyGridState()
-    var albumShownCount by remember { mutableIntStateOf(ALBUM_PAGE_SIZE) }
+    var albumShownCount by rememberSaveable { mutableIntStateOf(ALBUM_PAGE_SIZE) }
     val scope = rememberCoroutineScope()
 
     if (!authenticated) {
@@ -58,6 +62,10 @@ fun AerieShell(container: AppContainer) {
         PairingScreen(container) { paired = true }
         return
     }
+
+    // 系统返回键：照片详情回到相册，其他 Tab 回到「我们」，不再直接退出应用
+    BackHandler(enabled = openPhoto != null) { openPhoto = null }
+    BackHandler(enabled = openPhoto == null && selected != 0) { selected = 0 }
 
     SharedTransitionLayout {
         AnimatedContent(
@@ -80,7 +88,7 @@ fun AerieShell(container: AppContainer) {
                             NavigationBarItem(
                                 selected = selected == index,
                                 onClick = { selected = index },
-                                icon = { Text("·") },
+                                icon = { Text(TabIcons[index]) },
                                 label = { Text(label) },
                             )
                         }
@@ -89,36 +97,35 @@ fun AerieShell(container: AppContainer) {
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier.fillMaxSize().padding(padding),
                     ) {
-                    when (selected) {
-                        0 -> HomeScreen(
-                            container,
-                            onOpenChat = { selected = 1 },
-                            onOpenAlbum = { selected = 2 },
-                            onTakePhoto = { selected = 1 },
-                        )
-                        1 -> ChatScreen(container)
-                        2 -> AlbumScreen(
-                            container,
-                            sharedScope = this@SharedTransitionLayout,
-                            animScope = this@AnimatedContent,
-                            filter = albumFilter,
-                            onFilterChange = {
-                                albumFilter = it
-                                albumShownCount = ALBUM_PAGE_SIZE
-                                scope.launch { albumGridState.scrollToItem(0) }
-                            },
-                            gridState = albumGridState,
-                            shownCount = albumShownCount,
-                            onShownCountChange = { albumShownCount = it },
-                            onOpenPhoto = { openPhoto = it },
-                        )
-                        3 -> SettingsScreen(container, onSignedOut = {
-                            authenticated = false
-                            paired = false
-                            selected = 1
-                            openPhoto = null
-                        })
-                    }
+                        when (selected) {
+                            0 -> HomeScreen(
+                                container,
+                                onOpenChat = { selected = 1 },
+                                onOpenAlbum = { selected = 2 },
+                            )
+                            1 -> ChatScreen(container)
+                            2 -> AlbumScreen(
+                                container,
+                                sharedScope = this@SharedTransitionLayout,
+                                animScope = this@AnimatedContent,
+                                filter = albumFilter,
+                                onFilterChange = {
+                                    albumFilter = it
+                                    albumShownCount = ALBUM_PAGE_SIZE
+                                    scope.launch { albumGridState.scrollToItem(0) }
+                                },
+                                gridState = albumGridState,
+                                shownCount = albumShownCount,
+                                onShownCountChange = { albumShownCount = it },
+                                onOpenPhoto = { openPhoto = it },
+                            )
+                            3 -> SettingsScreen(container, onSignedOut = {
+                                authenticated = false
+                                paired = false
+                                selected = 1
+                                openPhoto = null
+                            })
+                        }
                     }
                 }
             }

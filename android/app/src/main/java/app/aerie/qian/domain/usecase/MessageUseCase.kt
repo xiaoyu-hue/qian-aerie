@@ -5,6 +5,7 @@ package app.aerie.qian.domain.usecase
 
 import app.aerie.qian.core.crypto.HpkeCipher
 import app.aerie.qian.core.crypto.IdentityKey
+import app.aerie.qian.core.crypto.IdentityKeyPair
 import app.aerie.qian.core.crypto.KeyStoreVault
 import app.aerie.qian.core.network.AerieClient
 import app.aerie.qian.core.network.Json
@@ -14,22 +15,11 @@ import app.aerie.qian.core.storage.Outbox
 import app.aerie.qian.core.storage.OutboxItem
 import app.aerie.qian.core.storage.Preferences
 import app.aerie.qian.core.storage.StoredEnvelope
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
-import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 import java.util.UUID
-
-data class ChatMessage(
-    val key: String,
-    val text: String,
-    val outgoing: Boolean,
-    val time: Long,
-    val status: String = "sent",
-    val kind: String = "text",
-    val mediaId: String = "",
-    val recalled: Boolean = false,
-    val read: Boolean = false,
-)
 
 class MessageUseCase(
     private val prefs: Preferences,
@@ -41,6 +31,7 @@ class MessageUseCase(
 ) {
     /** 已解密明文缓存：发送与刷新每次都重算 cached()，历史消息不必再做 HPKE 解密。 */
     private val plainCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     fun cached(): List<ChatMessage> {
         val identity = vault.loadOrCreate()
         val result = mutableListOf<ChatMessage>()
@@ -57,72 +48,50 @@ class MessageUseCase(
                     )
                 )
                 "media" -> {
-                    val mediaId = runCatching { org.json.JSONObject(plain).getString("media_id") }.getOrNull()
-                        ?: return@forEach
+                    val payload = runCatching { JSONObject(plain) }.getOrNull() ?: return@forEach
+                    val mediaId = payload.optString("media_id")
+                    if (mediaId.isEmpty()) return@forEach
                     result.add(
                         ChatMessage(
                             item.clientMsgId, "", item.senderId == prefs.accountId,
                             item.createdAt * 1000, kind = "media", mediaId = mediaId,
+                            width = payload.optInt("width", 0),
+                            height = payload.optInt("height", 0),
                         )
                     )
                 }
-                "recall" -> {
-                    val target = runCatching { org.json.JSONObject(plain).getString("target_msg_id") }.getOrNull()
-                    if (target != null) recalled.add(target)
-                }
-                "read" -> {
-                    val upTo = runCatching { org.json.JSONObject(plain).getString("up_to_id") }.getOrNull()
-                    if (upTo != null) readUpTo.add(upTo)
-                }
+                "recall" -> runCatching { JSONObject(plain).getString("target_msg_id") }
+                    .getOrNull()?.let(recalled::add)
+                "read" -> runCatching { JSONObject(plain).getString("up_to_id") }
+                    .getOrNull()?.let(readUpTo::add)
                 else -> Unit
             }
         }
-        val now = System.currentTimeMillis()
-        outbox.all().forEach { item ->
-            // 待上传图片：密钥元数据还没生成，用 clientMsgId 作为本地展示键
-            if (item.kind == "media_upload") {
-                val status = if (item.attempts > 0 && item.nextRetryAt > now) "failed" else "sending"
-                result.add(
-                    ChatMessage(item.clientMsgId, "", true, now, status, "media", item.clientMsgId)
-                )
-                return@forEach
-            }
-            // 已读/撤回回执在发件箱里排队时不是聊天气泡，不能按正文渲染
-            if (item.kind != "text" && item.kind != "media") return@forEach
-            val plain = decryptCached(item.clientMsgId, item.selfCiphertextB64, identity, item.aad) ?: return@forEach
-            if (result.any { it.key == item.clientMsgId }) return@forEach
-            val text = if (item.kind == "media") "" else plain
-            val mediaId = if (item.kind == "media") {
-                runCatching { org.json.JSONObject(plain).getString("media_id") }.getOrDefault("")
-            } else ""
-            val status = if (item.attempts > 0 && item.nextRetryAt > now) "failed" else "sending"
-            result.add(
-                ChatMessage(
-                    item.clientMsgId, text, true, now,
-                    status, item.kind, mediaId,
-                )
-            )
+        appendOutbox(outbox, identity, result) { key, encoded, aad ->
+            decryptCached(key, encoded, identity, aad)
         }
-        return result.map { msg ->
-            val marked = if (msg.key in recalled) msg.copy(text = "", recalled = true) else msg
-            if (marked.outgoing && marked.key in readUpTo) marked.copy(read = true) else marked
-        }.sortedBy { it.time }
+        // 已撤回图片：删除本机明文缓存，避免撤回后照片仍留在磁盘上
+        result.filter { it.key in recalled && it.kind == "media" && it.mediaId.isNotEmpty() }
+            .forEach { mediaStore.delete(it.mediaId) }
+        return applyReceipts(result, recalled, readUpTo).sortedBy { it.time }
     }
 
     suspend fun send(text: String): List<ChatMessage> {
-        enqueue("text", text.toByteArray(Charsets.UTF_8))
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_TEXT_BYTES) { "消息过长，请缩短后再发送" }
+        enqueue("text", bytes)
         return cached()
     }
 
     suspend fun sendRecall(targetMsgId: String): List<ChatMessage> {
-        val payload = org.json.JSONObject().put("target_msg_id", targetMsgId).toString()
+        val payload = JSONObject().put("target_msg_id", targetMsgId).toString()
         enqueue("recall", payload.toByteArray(Charsets.UTF_8))
         return cached()
     }
 
     suspend fun sendRead(upToMsgId: String) {
         if (upToMsgId.isEmpty()) return
-        val payload = org.json.JSONObject().put("up_to_id", upToMsgId).toString()
+        val payload = JSONObject().put("up_to_id", upToMsgId).toString()
         enqueue("read", payload.toByteArray(Charsets.UTF_8))
     }
 
@@ -152,25 +121,34 @@ class MessageUseCase(
     /** 单飞：聊天发送、SSE 定时刷新可能并发触发补发，串行化避免重复转换与写坏队列。 */
     suspend fun flushOutbox(): Boolean = networkMutex.withLock {
         if (prefs.pairId.isEmpty()) return@withLock false
-        // 严格按队列原序、每次只取队首发送：跳过退避中条目或遇错继续都会让后面的消息抢跑
+        // 严格按队列原序发送；永久失败的条目跳过，避免 4xx 卡死后续消息
         var sent = 0
         while (sent < 200) {
-            val item = outbox.all().firstOrNull() ?: return@withLock true
-            val ok = if (item.kind == "media_upload") {
-                runCatching { uploadPendingMedia(item) }.isSuccess
+            val item = outbox.all().firstOrNull { !it.permanent } ?: return@withLock true
+            val outcome = if (item.kind == "media_upload") {
+                runCatching { uploadPendingMedia(item) }.fold(
+                    onSuccess = { SendOutcome.SENT },
+                    onFailure = { if (it is PermanentFailure) SendOutcome.PERMANENT else SendOutcome.RETRY },
+                )
             } else {
                 submitEnvelope(item)
             }
-            if (!ok) {
-                outbox.markFailure(item.clientMsgId)
-                return@withLock false
+            when (outcome) {
+                SendOutcome.SENT -> sent++
+                SendOutcome.RETRY -> {
+                    outbox.markFailure(item.clientMsgId)
+                    return@withLock false
+                }
+                SendOutcome.PERMANENT -> {
+                    outbox.markPermanentFailure(item.clientMsgId)
+                    sent++
+                }
             }
-            sent++
         }
         false
     }
 
-    private suspend fun submitEnvelope(item: OutboxItem): Boolean {
+    private suspend fun submitEnvelope(item: OutboxItem): SendOutcome {
         val response = runCatching {
             client.api().submitEnvelope(
                 Json.body(
@@ -182,9 +160,12 @@ class MessageUseCase(
                     "aad" to item.aad,
                 ),
             )
-        }.getOrNull() ?: return false
-        if (!response.isSuccessful) return false
-        val id = Json.objectOf(response.body().orEmpty()).getLong("id")
+        }.getOrNull() ?: return SendOutcome.RETRY
+        if (!response.isSuccessful) {
+            return if (isPermanentHttp(response.code())) SendOutcome.PERMANENT else SendOutcome.RETRY
+        }
+        val id = runCatching { Json.objectOf(response.body().orEmpty()).getLong("id") }
+            .getOrNull() ?: return SendOutcome.RETRY
         store.merge(
             listOf(
                 StoredEnvelope(
@@ -200,7 +181,7 @@ class MessageUseCase(
             ),
         )
         outbox.remove(item.clientMsgId, item.kind)
-        return true
+        return SendOutcome.SENT
     }
 
     /** 上传一张待传图片的密文，生成 media 信封并替换发件箱里的 media_upload 条目。 */
@@ -212,11 +193,12 @@ class MessageUseCase(
             cipher.toRequestBody("application/octet-stream".toMediaType()),
         )
         if (!upload.isSuccessful) {
+            if (isPermanentHttp(upload.code())) throw PermanentFailure()
             throw IllegalStateException(Json.errorMessage(upload.errorBody()?.string().orEmpty()))
         }
         val mediaId = Json.objectOf(upload.body().orEmpty()).getString("id")
         mediaStore.get(item.clientMsgId)?.let { mediaStore.put(mediaId, it) }
-        val metadata = org.json.JSONObject().apply {
+        val metadata = JSONObject().apply {
             put("media_id", mediaId)
             put("mime", "image/jpeg")
             put("width", item.width)
@@ -257,7 +239,7 @@ class MessageUseCase(
     private fun decryptCached(
         key: String,
         encoded: String,
-        identity: app.aerie.qian.core.crypto.IdentityKeyPair,
+        identity: IdentityKeyPair,
         aad: String,
     ): String? {
         plainCache[key]?.let { return it }
@@ -268,7 +250,7 @@ class MessageUseCase(
 
     private fun decryptOrNull(
         encoded: String,
-        identity: app.aerie.qian.core.crypto.IdentityKeyPair,
+        identity: IdentityKeyPair,
         aad: String,
     ): String? {
         if (encoded.isEmpty()) return null
@@ -285,7 +267,7 @@ class MessageUseCase(
         }.getOrNull()
     }
 
-    private fun parseEnvelope(o: org.json.JSONObject) = StoredEnvelope(
+    private fun parseEnvelope(o: JSONObject) = StoredEnvelope(
         id = o.getLong("id"),
         clientMsgId = o.getString("client_msg_id"),
         senderId = o.getString("sender_id"),

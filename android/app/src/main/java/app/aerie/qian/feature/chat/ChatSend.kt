@@ -6,6 +6,7 @@ package app.aerie.qian.feature.chat
 import android.content.Context
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import app.aerie.qian.AppContainer
+import app.aerie.qian.core.displayMessage
 import app.aerie.qian.data.OutboxWorker
 import app.aerie.qian.domain.usecase.ChatMessage
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,7 @@ fun launchOptimisticSend(
                 "optimistic_insert=${System.currentTimeMillis() - clickAt}ms",
             )
         }.onFailure {
-            onError(it.message.orEmpty())
+            onError(it.displayMessage())
             onInputRestore(text)
             return@launch
         }
@@ -56,6 +57,6 @@ fun launchOptimisticSend(
             messages.clear()
             messages.addAll(list)
             onError("")
-        }.onFailure { onError(it.message.orEmpty()) }
+        }.onFailure { onError(it.displayMessage()) }
     }
 }

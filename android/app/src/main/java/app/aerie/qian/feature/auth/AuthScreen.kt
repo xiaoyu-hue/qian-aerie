@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -21,23 +23,47 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
+import app.aerie.qian.core.displayMessage
 import kotlinx.coroutines.launch
 
 @Composable
 fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
-    var server by remember { mutableStateOf(container.prefs.serverUrl) }
-    var email by remember { mutableStateOf("") }
+    var server by rememberSaveable { mutableStateOf(container.prefs.serverUrl) }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var isRegister by remember { mutableStateOf(false) }
+    var confirmPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var isRegister by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val mismatch = isRegister && confirmPassword.isNotEmpty() && confirmPassword != password
+
+    fun submit() {
+        busy = true
+        error = ""
+        keyboard?.hide()
+        scope.launch {
+            runCatching {
+                if (isRegister) container.auth.register(server, email, password)
+                else container.auth.login(server, email, password)
+            }.onSuccess { onAuthenticated() }
+                .onFailure { error = it.displayMessage() }
+            busy = false
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -57,6 +83,7 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
             onValueChange = { server = it },
             label = { Text("服务器地址（https://）") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
         )
@@ -66,6 +93,7 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
             onValueChange = { email = it },
             label = { Text("邮箱") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
         )
@@ -75,38 +103,59 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
             onValueChange = { password = it },
             label = { Text("密码（至少 8 位）") },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (!busy && !mismatch) submit() }),
+            trailingIcon = {
+                TextButton(onClick = { showPassword = !showPassword }) {
+                    Text(if (showPassword) "隐藏" else "显示")
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
         )
+        if (isRegister) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it },
+                label = { Text("再输入一次密码") },
+                singleLine = true,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (!busy && !mismatch) submit() }),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            )
+        }
+        if (mismatch) {
+            Spacer(Modifier.height(8.dp))
+            Text("两次输入的密码不一致", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
         if (error.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(20.dp))
         Button(
-            onClick = {
-                busy = true
-                error = ""
-                scope.launch {
-                    runCatching {
-                        if (isRegister) container.auth.register(server, email, password)
-                        else container.auth.login(server, email, password)
-                    }.onSuccess { onAuthenticated() }
-                        .onFailure { error = it.message.orEmpty() }
-                    busy = false
-                }
-            },
-            enabled = !busy && server.isNotBlank() && email.isNotBlank() && password.length >= 8,
+            onClick = { submit() },
+            enabled = !busy && server.isNotBlank() && email.isNotBlank() && password.length >= 8 &&
+                (!isRegister || confirmPassword == password),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
             shape = RoundedCornerShape(999.dp),
         ) {
-            Text(if (isRegister) "注册并进入" else "登录")
+            Text(
+                when {
+                    busy -> "请稍候…"
+                    isRegister -> "注册并进入"
+                    else -> "登录"
+                }
+            )
         }
         TextButton(
-            onClick = { isRegister = !isRegister; error = "" },
+            onClick = { isRegister = !isRegister; error = ""; confirmPassword = "" },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
             Text(if (isRegister) "已有账号？去登录" else "第一次使用？注册账号")

@@ -49,11 +49,18 @@ class PairUseCase(
 
     suspend fun confirm(match: Boolean): Boolean {
         if (!match) {
-            client.api().confirm(Json.body("confirmed" to false))
+            runCatching { client.api().confirm(Json.body("confirmed" to false)) }
             throw IllegalStateException("表情不一致，配对已取消")
         }
-        val response = client.api().confirm(Json.body("confirmed" to true))
-        val obj = parseBody(response.body(), response.errorBody()?.string().orEmpty())
+        val response = runCatching { client.api().confirm(Json.body("confirmed" to true)) }.getOrNull()
+            ?: return restorePairedState()
+        val body = response.body()
+        if (!response.isSuccessful || body == null) {
+            // 服务端已经配对成功并删除配对码时，重试会返回 no_pending_pair：
+            // 先拉一次状态，已 active 视为成功，避免先确认的一方永久卡住。
+            return restorePairedState()
+        }
+        val obj = Json.objectOf(body)
         if (!obj.optBoolean("paired", false)) return false
         prefs.pairId = obj.getString("pair_id")
         return true
@@ -68,9 +75,16 @@ class PairUseCase(
         return false
     }
 
+    /** 取消当前待确认的配对码（创建方或已加入的申请方都可以取消）。 */
+    suspend fun cancelPending() {
+        runCatching { client.api().confirm(Json.body("confirmed" to false)) }
+    }
+
     suspend fun restorePairedState(): Boolean {
-        val response = client.api().pairState()
-        val obj = parseBody(response.body(), response.errorBody()?.string().orEmpty())
+        val response = runCatching { client.api().pairState() }.getOrNull() ?: return false
+        val body = response.body()
+        if (!response.isSuccessful || body == null) return false
+        val obj = Json.objectOf(body)
         if (obj.optString("status") != "active") return false
         prefs.pairId = obj.getString("pair_id")
         val peer = obj.optString("peer_public_key")

@@ -11,7 +11,7 @@ private object Palette {
     val Paper = Color(0xFFFDF9F5)
     val Surface = Color(0xFFF4E8E1)
     val SurfaceElevated = Color(0xFFFAF3EE)
-    val ClayRose = Color(0xFFC4736A)
+    val ClayRose = Color(0xFFA85A52)
     val ClayRoseLight = Color(0xFFDE9489)
     val OnClayRose = Color(0xFFFFFFFF)
     val OnClayRoseDark = Color(0xFF2A1714)
@@ -21,7 +21,7 @@ private object Palette {
     val PeachDark = Color(0xFFB98370)
     val Ink = Color(0xFF2E2623)
     val InkDark = Color(0xFFF5EDE8)
-    val Muted = Color(0xFF7A6E68)
+    val Muted = Color(0xFF6E625C)
     val MutedDark = Color(0xFFB6A9A2)
     val OutlineLight = Color(0xFFEADDD5)
     val OutlineDark = Color(0xFF3D3430)
@@ -29,6 +29,7 @@ private object Palette {
     val CharcoalSurface = Color(0xFF2C2522)
     val CharcoalElevated = Color(0xFF362E2A)
     val Error = Color(0xFFB5433B)
+    val ErrorDark = Color(0xFFE07A72)
     val Success = Color(0xFF5C7A5E)
 }
 
@@ -76,7 +77,7 @@ val DarkAerieColors = AerieColorScheme(
     onBackground = Palette.InkDark,
     onSurfaceVariant = Palette.MutedDark,
     outline = Palette.OutlineDark,
-    error = Palette.Error,
+    error = Palette.ErrorDark,
     success = Palette.Success,
 )
 

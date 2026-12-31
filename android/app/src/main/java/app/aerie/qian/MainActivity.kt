@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = (application as AerieApp).container
         setContent {
-            val dark = when (container.prefs.theme) {
+            val dark = when (container.theme) {
                 "light" -> false
                 "dark" -> true
                 else -> isSystemInDarkTheme()

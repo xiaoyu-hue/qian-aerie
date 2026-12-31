@@ -4,6 +4,8 @@
 package app.aerie.qian.core.storage
 
 import android.content.Context
+import android.util.Base64
+import app.aerie.qian.core.crypto.KeyStoreVault
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -22,13 +24,15 @@ data class OutboxItem(
     val height: Int = 0,
     val fileKeyB64: String = "",
     val fileIvB64: String = "",
+    /** 4xx 等不可重试失败：保留展示但不再阻塞后续队列，等待用户手动重试。 */
+    val permanent: Boolean = false,
 )
 
 /**
  * 断网待发队列：文字只存密文与幂等键；待上传图片另存一次性文件密钥与宽高，
- * 密文字节本身放在 MediaStore 的暂存位，恢复密钥与消息正文不出现在此文件。
+ * 文件密钥与 IV 经 AndroidKeyStore AES-GCM 封装后落盘，正文不出现在此文件。
  */
-class Outbox(context: Context) {
+class Outbox(context: Context, private val vault: KeyStoreVault) {
     private val file = File(context.filesDir, "outbox.json")
     private val lock = Any()
 
@@ -54,7 +58,9 @@ class Outbox(context: Context) {
 
     fun reset(clientMsgId: String) = synchronized(lock) {
         write(allMutable().map { item ->
-            if (item.clientMsgId == clientMsgId) item.copy(attempts = 0, nextRetryAt = 0L) else item
+            if (item.clientMsgId == clientMsgId) {
+                item.copy(attempts = 0, nextRetryAt = 0L, permanent = false)
+            } else item
         })
     }
 
@@ -67,6 +73,20 @@ class Outbox(context: Context) {
             } else item
         }
         write(updated)
+    }
+
+    fun markPermanentFailure(clientMsgId: String) = synchronized(lock) {
+        val updated = allMutable().map { item ->
+            if (item.clientMsgId == clientMsgId) {
+                item.copy(attempts = item.attempts + 1, nextRetryAt = 0L, permanent = true)
+            } else item
+        }
+        write(updated)
+    }
+
+    fun clear() = synchronized(lock) {
+        file.delete()
+        File(file.parentFile, "outbox.json.bad").delete()
     }
 
     private fun allMutable(): MutableList<OutboxItem> = all().toMutableList()
@@ -94,8 +114,9 @@ class Outbox(context: Context) {
         mediaId = o.optString("media_id", ""),
         width = o.optInt("width", 0),
         height = o.optInt("height", 0),
-        fileKeyB64 = o.optString("file_key", ""),
-        fileIvB64 = o.optString("file_iv", ""),
+        fileKeyB64 = readSecret(o, "file_key_sealed", "file_key"),
+        fileIvB64 = readSecret(o, "file_iv_sealed", "file_iv"),
+        permanent = o.optBoolean("permanent", false),
     )
 
     private fun serialize(item: OutboxItem) = JSONObject().apply {
@@ -109,7 +130,32 @@ class Outbox(context: Context) {
         put("media_id", item.mediaId)
         put("width", item.width)
         put("height", item.height)
-        put("file_key", item.fileKeyB64)
-        put("file_iv", item.fileIvB64)
+        put("file_key_sealed", sealSecret(item.fileKeyB64))
+        put("file_iv_sealed", sealSecret(item.fileIvB64))
+        put("permanent", item.permanent)
+    }
+
+    private fun sealSecret(value: String): String {
+        if (value.isEmpty()) return ""
+        return runCatching {
+            Base64.encodeToString(
+                vault.sealBytes(Base64.decode(value, Base64.NO_WRAP)),
+                Base64.NO_WRAP,
+            )
+        }.getOrDefault("")
+    }
+
+    private fun readSecret(o: JSONObject, sealedKey: String, legacyKey: String): String {
+        val sealed = o.optString(sealedKey, "")
+        if (sealed.isNotEmpty()) {
+            val opened = runCatching {
+                Base64.encodeToString(
+                    vault.openBytes(Base64.decode(sealed, Base64.NO_WRAP)),
+                    Base64.NO_WRAP,
+                )
+            }.getOrNull()
+            if (!opened.isNullOrEmpty()) return opened
+        }
+        return o.optString(legacyKey, "")
     }
 }

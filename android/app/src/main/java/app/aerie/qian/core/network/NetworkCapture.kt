@@ -11,7 +11,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Debug 构建专用：把 OkHttp 实际收发的 HTTP 报文写入应用私有文件，供自动验收检索明文。
+ * Debug 构建专用：把 OkHttp 实际收发的 HTTP 报文写入应用私有文件，供自动验收检索。
+ * 认证接口的请求与响应在落盘前会脱敏（密码与令牌替换为 ***）。
  * Release 构建不会创建该拦截器（见 AppContainer）。
  */
 class NetworkCapture(private val file: File) : Interceptor {
@@ -31,14 +32,17 @@ class NetworkCapture(private val file: File) : Interceptor {
                 else -> Base64.encodeToString(response.peekBody(MAX_BODY).bytes(), Base64.NO_WRAP)
             }
         }.getOrDefault("")
+        val authCall = request.url.encodedPath.startsWith("/v1/auth/")
+        val loggedRequest = if (authCall) redactSensitive(requestBody) else requestBody
+        val loggedResponse = if (authCall) redactSensitive(responseBody) else responseBody
         runCatching {
             val entry = JSONObject()
                 .put("method", request.method)
                 .put("url", request.url.toString())
                 .put("code", response.code)
                 .put("type", contentType)
-                .put("request", requestBody.take(MAX_CHARS))
-                .put("response", responseBody.take(MAX_CHARS))
+                .put("request", loggedRequest.take(MAX_CHARS))
+                .put("response", loggedResponse.take(MAX_CHARS))
             synchronized(this) {
                 file.appendText(entry.toString() + "\n", Charsets.UTF_8)
             }

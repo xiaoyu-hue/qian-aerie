@@ -54,6 +54,11 @@ class EnvelopeStore(context: Context) {
 
     fun lastCursor(): Long = load().maxOfOrNull { it.id } ?: 0L
 
+    fun clear() = synchronized(lock) {
+        file.delete()
+        File(file.parentFile, "envelopes.json.tmp").delete()
+    }
+
     private fun parse(o: JSONObject) = StoredEnvelope(
         id = o.getLong("id"),
         clientMsgId = o.getString("client_msg_id"),

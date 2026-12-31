@@ -46,10 +46,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
+import app.aerie.qian.core.displayMessage
 import app.aerie.qian.core.designsystem.TNUM
 import app.aerie.qian.data.OutboxWorker
 import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
 import app.aerie.qian.domain.usecase.AlbumFilter
+import app.aerie.qian.domain.usecase.AlbumItem
 import app.aerie.qian.domain.usecase.albumPageSlice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,21 +74,29 @@ fun AlbumScreen(
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var sendError by remember { mutableStateOf("") }
-    // 相册条目（含 2000 张时的元数据解密）放到后台线程，避免首屏卡顿；null 表示加载中
-    val itemsState by androidx.compose.runtime.produceState<List<app.aerie.qian.domain.usecase.AlbumItem>?>(
-        initialValue = null,
-        filter,
-        refresh,
-    ) {
+    // 相册条目（含 2000 张时的元数据解密）放到后台线程；筛选切换时保留旧列表，避免整屏闪烁
+    var items by remember { mutableStateOf<List<AlbumItem>?>(null) }
+    LaunchedEffect(filter, refresh) {
         val started = android.os.SystemClock.elapsedRealtime()
         val loaded = withContext(Dispatchers.IO) { container.album.items(filter) }
         android.util.Log.i(
             "AeriePerf",
             "album_items count=${loaded.size} cost=${android.os.SystemClock.elapsedRealtime() - started}ms",
         )
-        value = loaded
+        items = loaded
     }
-    val items = itemsState
+    // 进入相册主动补拉新信封并下载缺失媒体的明文缓存
+    LaunchedEffect(Unit) {
+        val synced = withContext(Dispatchers.IO) {
+            runCatching {
+                container.message.flushOutbox()
+                val list = container.message.pull()
+                list.filter { it.kind == "media" && it.mediaId.isNotEmpty() && !container.mediaStore.has(it.mediaId) }
+                    .forEach { item -> runCatching { container.media.ensureMedia(item.mediaId) } }
+            }
+        }
+        if (synced.isSuccess) refresh++
+    }
     var captureUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val scope = rememberCoroutineScope()
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -98,7 +108,7 @@ fun AlbumScreen(
                         val delivered = container.message.flushOutbox()
                         if (!delivered) OutboxWorker.schedule(context)
                     }
-                }.onFailure { sendError = it.message.orEmpty() }
+                }.onFailure { sendError = it.displayMessage() }
                 refresh++
             }
         }
@@ -125,7 +135,8 @@ fun AlbumScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        if (items == null) {
+        val loaded = items
+        if (loaded == null) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(top = 48.dp),
                 contentAlignment = Alignment.Center,
@@ -138,11 +149,11 @@ fun AlbumScreen(
             }
             return@Column
         }
-        if (items.isEmpty()) {
+        if (loaded.isEmpty()) {
             AlbumEmptyState(filter, onTakePhoto = ::launchCamera)
             return@Column
         }
-        AlbumGrid(container, items, shownCount, gridState, sharedScope, animScope, onOpenPhoto) {
+        AlbumGrid(container, loaded, shownCount, gridState, sharedScope, animScope, onOpenPhoto) {
             onShownCountChange(shownCount + ALBUM_PAGE_SIZE)
         }
     }
@@ -166,6 +177,12 @@ private fun AlbumHeader(filter: AlbumFilter, onSelect: (AlbumFilter) -> Unit) {
             onClick = { onSelect(AlbumFilter.FAVORITE) },
             label = { Text("收藏") },
         )
+        Spacer(Modifier.width(8.dp))
+        FilterChip(
+            selected = filter == AlbumFilter.HIDDEN,
+            onClick = { onSelect(AlbumFilter.HIDDEN) },
+            label = { Text("已隐藏") },
+        )
     }
 }
 
@@ -177,7 +194,11 @@ private fun AlbumEmptyState(filter: AlbumFilter, onTakePhoto: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            if (filter == AlbumFilter.FAVORITE) "还没有收藏的照片" else "还没有共同照片",
+            when (filter) {
+                AlbumFilter.FAVORITE -> "还没有收藏的照片"
+                AlbumFilter.HIDDEN -> "还没有隐藏的照片"
+                AlbumFilter.ALL -> "还没有共同照片"
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -192,7 +213,7 @@ private fun AlbumEmptyState(filter: AlbumFilter, onTakePhoto: () -> Unit) {
 @Composable
 private fun AlbumGrid(
     container: AppContainer,
-    items: List<app.aerie.qian.domain.usecase.AlbumItem>,
+    items: List<AlbumItem>,
     shownCount: Int,
     gridState: LazyGridState,
     sharedScope: SharedTransitionScope?,

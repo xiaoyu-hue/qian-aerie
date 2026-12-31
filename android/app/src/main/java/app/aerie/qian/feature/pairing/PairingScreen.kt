@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.crypto.PairingVerifier
+import app.aerie.qian.core.displayMessage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private enum class Step { CHOOSE, CREATE, JOIN, EMOJI, RECOVERY, RESTORE }
@@ -42,11 +46,33 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
     var agree by remember { mutableStateOf(false) }
     var checkWords by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var timedOut by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun run(block: suspend () -> Unit) {
+        if (busy) return
         error = ""
-        scope.launch { runCatching { block() }.onFailure { error = it.message.orEmpty() } }
+        busy = true
+        scope.launch {
+            runCatching { block() }.onFailure { error = it.displayMessage() }
+            busy = false
+        }
+    }
+
+    // 创建方等待对方输入配对码：每 2 秒自动拉一次对方公钥，成功即进入表情核对
+    LaunchedEffect(step, code) {
+        if (step != Step.CREATE) return@LaunchedEffect
+        while (isActive) {
+            val result = runCatching { container.pair.emojisFromPeer() }
+            if (result.isSuccess) {
+                emojis = result.getOrDefault(emptyList())
+                agree = false
+                step = Step.EMOJI
+                return@LaunchedEffect
+            }
+            delay(2000)
+        }
     }
 
     Column(
@@ -63,16 +89,16 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
             Step.CHOOSE -> {
                 Button(onClick = {
                     run { code = container.pair.createCode(); step = Step.CREATE }
-                }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
                     Text("创建配对码")
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { step = Step.JOIN }, modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(999.dp)) {
+                Button(onClick = { step = Step.JOIN; error = "" }, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
                     Text("输入对方的配对码")
                 }
                 Spacer(Modifier.height(12.dp))
-                TextButton(onClick = { step = Step.RESTORE }) {
+                TextButton(onClick = { step = Step.RESTORE; error = "" }) {
                     Text("已有 24 词恢复密钥？恢复身份与历史")
                 }
             }
@@ -80,26 +106,37 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
                 Text("把 6 位配对码告诉对方", style = MaterialTheme.typography.bodyMedium)
                 Text(code, style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text("等待对方输入…", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = {
-                    run { emojis = container.pair.emojisFromPeer(); step = Step.EMOJI }
-                }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
+                    run { emojis = container.pair.emojisFromPeer(); agree = false; step = Step.EMOJI }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
                     Text("对方已输入，去核对")
                 }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = {
+                    run { code = container.pair.createCode() }
+                }, enabled = !busy) { Text("重新生成配对码") }
+                TextButton(onClick = {
+                    run { container.pair.cancelPending(); code = ""; step = Step.CHOOSE }
+                }, enabled = !busy) { Text("取消") }
             }
             Step.JOIN -> {
-                OutlinedTextField(value = code, onValueChange = { code = it.take(6) },
+                OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) },
                     label = { Text("6 位配对码") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = {
-                    run { emojis = container.pair.join(code.trim()); step = Step.EMOJI }
-                }, enabled = code.length == 6, modifier = Modifier.fillMaxWidth().height(48.dp),
+                    run { emojis = container.pair.join(code.trim()); agree = false; step = Step.EMOJI }
+                }, enabled = code.length == 6 && !busy, modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(999.dp)) {
                     Text("加入并核对")
                 }
+                TextButton(onClick = { step = Step.CHOOSE; error = ""; code = "" }) { Text("返回") }
             }
             Step.EMOJI -> {
-                Text("核对这 5 个表情", style = MaterialTheme.typography.titleMedium)
+                Text("核对这 ${PairingVerifier.COUNT} 个表情", style = MaterialTheme.typography.titleMedium)
                 Text("两边看到的表情必须一模一样，用来防止有人中途替换密钥",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center)
@@ -109,17 +146,29 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
                 RowCheckbox("我看到的与对方一致", agree) { agree = it }
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = {
+                    timedOut = false
                     run {
                         if (!container.pair.confirm(agree)) {
-                            require(container.pair.awaitPair()) { "等待对方确认超时，请重试" }
+                            if (!container.pair.awaitPair()) {
+                                timedOut = true
+                                throw IllegalStateException("等待对方确认超时，请点「我已确认，继续」")
+                            }
                         }
                         phrase = container.auth.createRecoveryPhrase()
                         step = Step.RECOVERY
                     }
-                }, enabled = agree, modifier = Modifier.fillMaxWidth().height(48.dp),
+                }, enabled = agree && !busy, modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(999.dp)) {
-                    Text("确认配对")
+                    Text(if (timedOut) "我已确认，继续" else "确认配对")
                 }
+                TextButton(onClick = {
+                    run {
+                        container.pair.cancelPending()
+                        agree = false
+                        emojis = emptyList()
+                        step = Step.CHOOSE
+                    }
+                }, enabled = !busy) { Text("取消配对") }
             }
             Step.RECOVERY -> {
                 Text("保存你的恢复密钥", style = MaterialTheme.typography.titleMedium)
@@ -144,7 +193,7 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
                             onPaired()
                         }
                     } else error = "三个词不匹配，请对照上面再核对一次"
-                }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
                     Text("我已保存并备份，进入应用")
                 }
             }
@@ -163,10 +212,11 @@ fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
                         require(container.pair.restorePairedState()) { "云端没有可恢复的配对关系" }
                         onPaired()
                     }
-                }, enabled = checkWords.trim().split(Regex("\\s+")).size == 24,
+                }, enabled = checkWords.trim().split(Regex("\\s+")).size == 24 && !busy,
                     modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(999.dp)) {
                     Text("恢复并进入")
                 }
+                TextButton(onClick = { step = Step.CHOOSE; error = "" }) { Text("返回") }
             }
         }
         if (error.isNotEmpty()) {

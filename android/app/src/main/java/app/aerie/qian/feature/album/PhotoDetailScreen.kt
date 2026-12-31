@@ -3,10 +3,16 @@
 
 package app.aerie.qian.feature.album
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.media.MediaExporter
 
@@ -38,11 +45,27 @@ fun PhotoDetailScreen(
 ) {
     val context = LocalContext.current
     var favorite by remember(mediaId) { mutableStateOf(container.album.isFavorite(mediaId)) }
+    var hidden by remember(mediaId) { mutableStateOf(container.album.isHidden(mediaId)) }
     var message by remember { mutableStateOf("") }
     val file = container.album.file(mediaId)
 
+    fun doExport() {
+        val target = container.album.file(mediaId)
+        message = if (target != null && MediaExporter.export(context, target)) {
+            "已保存到系统相册"
+        } else {
+            "保存失败：请检查存储权限或剩余空间"
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) doExport() else message = "需要存储权限才能导出到系统相册"
+    }
+
     Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-        androidx.compose.foundation.layout.Row(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -76,19 +99,29 @@ fun PhotoDetailScreen(
                 Text("图片暂不可用", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        androidx.compose.foundation.layout.Row(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             TextButton(onClick = {
-                val target = container.album.file(mediaId)
-                message = if (target != null && MediaExporter.export(context, target)) {
-                    "已保存到系统相册"
-                } else "保存失败，请重试"
+                val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                val missing = legacy && ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ) != PackageManager.PERMISSION_GRANTED
+                if (missing) {
+                    permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                } else {
+                    doExport()
+                }
             }) { Text("导出到相册") }
             TextButton(onClick = {
                 container.album.toggleHidden(mediaId)
-                onBack()
-            }) { Text("隐藏这张") }
+                hidden = !hidden
+                message = if (hidden) {
+                    "已隐藏：仅本机不显示，对方仍可见；可在「时刻 → 已隐藏」中恢复"
+                } else {
+                    "已取消隐藏，照片恢复显示"
+                }
+            }) { Text(if (hidden) "取消隐藏" else "隐藏这张") }
         }
         if (message.isNotEmpty()) {
             Text(

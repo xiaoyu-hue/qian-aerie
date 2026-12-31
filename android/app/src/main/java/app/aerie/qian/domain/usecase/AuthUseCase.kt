@@ -17,7 +17,7 @@ class AuthUseCase(
     private val vault: KeyStoreVault,
 ) {
     suspend fun register(serverUrl: String, email: String, password: String) {
-        prefs.serverUrl = serverUrl
+        prefs.serverUrl = validatedServer(serverUrl)
         val response = client.api().register(
             Json.body("email" to email, "password" to password, "device_id" to prefs.deviceId),
         )
@@ -30,7 +30,7 @@ class AuthUseCase(
     }
 
     suspend fun login(serverUrl: String, email: String, password: String) {
-        prefs.serverUrl = serverUrl
+        prefs.serverUrl = validatedServer(serverUrl)
         val response = client.api().login(
             Json.body("email" to email, "password" to password, "device_id" to prefs.deviceId),
         )
@@ -49,4 +49,10 @@ class AuthUseCase(
     }
 
     fun createRecoveryPhrase(): String = RecoveryPhrase.generate(Bip39Words.words)
+
+    private fun validatedServer(serverUrl: String): String {
+        val trimmed = serverUrl.trim().trimEnd('/')
+        require(trimmed.startsWith("https://")) { "服务器地址必须以 https:// 开头" }
+        return trimmed
+    }
 }
