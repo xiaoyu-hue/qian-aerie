@@ -432,6 +432,20 @@ def album_swipe(driver, pause: float = 0.2) -> None:
     time.sleep(pause)
 
 
+def album_fling(driver, speed: int = 5000, pause: float = 0.5) -> None:
+    """网格上普通 swipe 单次只前进约一行，改用带速度的 fling 才能跨多月。"""
+    size = driver.get_window_size()
+    driver.execute_script("mobile: flingGesture", {
+        "left": 0,
+        "top": int(size["height"] * 0.15),
+        "width": size["width"],
+        "height": int(size["height"] * 0.68),
+        "direction": "up",
+        "speed": speed,
+    })
+    time.sleep(pause)
+
+
 def gfxinfo_summary(package: str = APK_A) -> dict:
     raw = adb(["shell", "dumpsys", "gfxinfo", package])
     summary = {}
@@ -896,8 +910,8 @@ def main() -> int:
 
         # 返回原位：滚到比顶部月份更早的月份后进详情，返回后必须仍停在该月份
         months_before: set[str] = set()
-        for _ in range(90):
-            album_swipe(driver)
+        for _ in range(40):
+            album_fling(driver)
             current = visible_months(driver)
             if current and top_month not in current:
                 months_before = current
