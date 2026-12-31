@@ -77,10 +77,10 @@ class Stage1E2ETest(unittest.TestCase):
         cls.blob_dir = base / "blob"
         os.environ.update(
             {
-                "AERIE_ADMIN_PASSWORD": "test-password-at-least-16-chars",
                 "AERIE_DB": str(cls.db_path),
                 "AERIE_BLOB_DIR": str(cls.blob_dir),
                 "AERIE_LOG_DIR": str(base / "logs"),
+                "AERIE_RATE_LIMIT_ENABLED": "0",
             }
         )
         cls.port = free_port()

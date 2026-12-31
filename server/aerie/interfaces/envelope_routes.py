@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from aerie.application import envelope_service
+from aerie.domain.rules import MAX_ENVELOPE_B64_CHARS
 from aerie.interfaces.deps import get_bus, get_current_account, get_db
 
 router = APIRouter(prefix="/v1/envelopes", tags=["envelopes"])
@@ -22,8 +23,10 @@ class EnvelopeIn(BaseModel):
     client_msg_id: str = Field(min_length=16, max_length=64)
     kind: str = Field(min_length=1, max_length=16)
     schema_version: int = 1
-    ciphertext: str = Field(min_length=4)
-    self_ciphertext: str | None = Field(default=None, max_length=16 * 1024)
+    ciphertext: str = Field(min_length=4, max_length=MAX_ENVELOPE_B64_CHARS)
+    self_ciphertext: str | None = Field(
+        default=None, max_length=MAX_ENVELOPE_B64_CHARS
+    )
     aad: str = Field(min_length=1, max_length=512)
 
 

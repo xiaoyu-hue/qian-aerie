@@ -13,7 +13,7 @@ from aerie.infrastructure.security import new_id
 
 def create_pair_code(conn: sqlite3.Connection, creator_id: str, code_hash: str, expires_at: int) -> None:
     conn.execute(
-        "DELETE FROM pair_codes WHERE creator_id=? AND applicant_id IS NULL",
+        "DELETE FROM pair_codes WHERE creator_id=?",
         (creator_id,),
     )
     conn.execute(
@@ -72,7 +72,8 @@ def delete_pair_code(conn: sqlite3.Connection, code_hash: str) -> None:
 
 def get_active_pair(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row | None:
     return conn.execute(
-        "SELECT * FROM pairs WHERE status='active' AND (member_a_id=? OR member_b_id=?)",
+        "SELECT * FROM pairs WHERE status='active' AND (member_a_id=? OR member_b_id=?) "
+        "ORDER BY created_at DESC, id DESC LIMIT 1",
         (account_id, account_id),
     ).fetchone()
 

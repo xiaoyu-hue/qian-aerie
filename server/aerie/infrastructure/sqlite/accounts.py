@@ -8,7 +8,7 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from aerie.domain.rules import SESSION_TTL_SECONDS
+from aerie.domain.rules import MAX_SESSIONS_PER_ACCOUNT, SESSION_TTL_SECONDS
 from aerie.infrastructure.security import hash_password, new_id, new_token, sha256_hex
 
 
@@ -46,8 +46,8 @@ def create_session(conn: sqlite3.Connection, account_id: str, device_id: str) ->
     conn.execute(
         "DELETE FROM sessions WHERE account_id=? AND token_hash NOT IN ("
         "SELECT token_hash FROM sessions WHERE account_id=? "
-        "ORDER BY created_at DESC LIMIT 2)",
-        (account_id, account_id),
+        "ORDER BY created_at DESC, rowid DESC LIMIT ?)",
+        (account_id, account_id, MAX_SESSIONS_PER_ACCOUNT),
     )
     return token
 

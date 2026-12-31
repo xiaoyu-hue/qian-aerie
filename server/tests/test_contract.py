@@ -56,10 +56,10 @@ class ContractTest(unittest.TestCase):
         base = Path(cls.tmp.name)
         os.environ.update(
             {
-                "AERIE_ADMIN_PASSWORD": "test-password-at-least-16-chars",
                 "AERIE_DB": str(base / "aerie.db"),
                 "AERIE_BLOB_DIR": str(base / "blob"),
                 "AERIE_LOG_DIR": str(base / "logs"),
+                "AERIE_RATE_LIMIT_ENABLED": "0",
             }
         )
         cls.port = free_port()

@@ -1,4 +1,4 @@
-# 阶段 4 发布前将标签替换为 docker inspect 得到的真实镜像摘要
+# 发布前请将基础镜像标签替换为 docker inspect 得到的真实摘要（固定 digest 防漂移）
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -13,7 +13,11 @@ RUN pip install --no-cache-dir -r /app/requirements.lock
 
 COPY aerie /app/aerie
 
-RUN mkdir -p /data/blob /data/logs
+RUN useradd --system --uid 1000 --create-home --shell /usr/sbin/nologin aerie \
+    && mkdir -p /data/blob /data/logs \
+    && chown -R aerie:aerie /app /data
+
+USER aerie
 
 EXPOSE 8000
 

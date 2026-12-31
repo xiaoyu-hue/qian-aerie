@@ -64,6 +64,25 @@ class MediaServiceTest(unittest.TestCase):
                 media_service.upload(conn, self.blob_dir, self.a["id"], str(uuid.uuid4()), b"x" * (2 * 1024 * 1024 + 1))
             self.assertEqual(ctx.exception.code, "invalid_size")
 
+    def test_id_conflict_across_pairs_and_quota_exceeded(self) -> None:
+        with self.db.connect() as conn:
+            first = media_service.upload(conn, self.blob_dir, self.a["id"], self.msg_id, b"cipher")
+            conn.execute("UPDATE pairs SET status='ended'")
+            conn.commit()
+            pairs.create_pair(conn, self.a["id"], self.c["id"])
+            connector = conn.execute("SELECT id FROM pairs WHERE status='active'").fetchone()["id"]
+            with self.assertRaises(media_service.MediaError) as ctx:
+                media_service.upload(conn, self.blob_dir, self.a["id"], self.msg_id, b"cipher")
+            self.assertEqual((ctx.exception.code, ctx.exception.status), ("id_conflict", 409))
+            media_blobs.insert(
+                conn, uuid.uuid4().hex, connector, self.c["id"], str(uuid.uuid4()),
+                "f" * 32 + ".bin", 2 * 1024 * 1024 * 1024,
+            )
+            conn.commit()
+            with self.assertRaises(media_service.MediaError) as ctx:
+                media_service.upload(conn, self.blob_dir, self.a["id"], str(uuid.uuid4()), b"tiny")
+            self.assertEqual((ctx.exception.code, ctx.exception.status), ("quota_exceeded", 413))
+
 
 if __name__ == "__main__":
     unittest.main()

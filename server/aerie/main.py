@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from aerie import __version__
 from aerie.config import load_settings
+from aerie.domain.rules import MAX_REQUEST_BODY_BYTES
 from aerie.infrastructure.event_bus import EventBus
 from aerie.infrastructure.sqlite.connection import Database
 from aerie.interfaces import (
@@ -21,8 +22,10 @@ from aerie.interfaces import (
     pair_routes,
     recovery_routes,
 )
+from aerie.interfaces.body_limit import MaxBodySizeMiddleware
 from aerie.interfaces.errors import register_error_handlers
 from aerie.interfaces.health_routes import router as health_router
+from aerie.interfaces.rate_limit import RateLimitMiddleware
 
 ROUTERS = (
     health_router,
@@ -50,6 +53,9 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="栖安 · Aerie", version=__version__, lifespan=lifespan)
+    app.add_middleware(MaxBodySizeMiddleware, max_bytes=MAX_REQUEST_BODY_BYTES)
+    if load_settings().rate_limit_enabled:
+        app.add_middleware(RateLimitMiddleware)
     register_error_handlers(app)
     for router in ROUTERS:
         app.include_router(router)

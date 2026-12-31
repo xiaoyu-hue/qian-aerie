@@ -58,10 +58,10 @@ class Stage2MediaTest(unittest.TestCase):
         cls.db_path = base / "aerie.db"
         cls.blob_dir = base / "blob"
         os.environ.update({
-            "AERIE_ADMIN_PASSWORD": "test-password-at-least-16-chars",
             "AERIE_DB": str(cls.db_path),
             "AERIE_BLOB_DIR": str(cls.blob_dir),
             "AERIE_LOG_DIR": str(base / "logs"),
+            "AERIE_RATE_LIMIT_ENABLED": "0",
         })
         cls.port = free_port()
         cls.base = f"http://127.0.0.1:{cls.port}"

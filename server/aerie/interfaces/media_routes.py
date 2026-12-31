@@ -8,9 +8,11 @@ from __future__ import annotations
 import sqlite3
 
 from fastapi import APIRouter, Depends, Header, Request, Response
+from starlette.concurrency import run_in_threadpool
 
 from aerie.application import media_service
 from aerie.config import Settings
+from aerie.domain.rules import MAX_MEDIA_BYTES
 from aerie.interfaces.deps import get_current_account, get_db, get_settings
 
 router = APIRouter(prefix="/v1/media", tags=["media"])
@@ -24,8 +26,19 @@ async def upload(
     account: dict = Depends(get_current_account),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    data = await request.body()
-    return media_service.upload(conn, settings.blob_dir, account["id"], x_client_msg_id, data)
+    chunks = bytearray()
+    async for chunk in request.stream():
+        chunks.extend(chunk)
+        if len(chunks) > MAX_MEDIA_BYTES:
+            raise media_service.MediaError("invalid_size", "密文文件为空或超过 2 MB 上限")
+    return await run_in_threadpool(
+        media_service.upload,
+        conn,
+        settings.blob_dir,
+        account["id"],
+        x_client_msg_id,
+        bytes(chunks),
+    )
 
 
 @router.get("/{media_id}")

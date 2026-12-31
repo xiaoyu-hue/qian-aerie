@@ -89,10 +89,10 @@ class PairRulesTest(unittest.TestCase):
         cls.db_path = base / "aerie.db"
         os.environ.update(
             {
-                "AERIE_ADMIN_PASSWORD": "test-password-at-least-16-chars",
                 "AERIE_DB": str(cls.db_path),
                 "AERIE_BLOB_DIR": str(base / "blob"),
                 "AERIE_LOG_DIR": str(base / "logs"),
+                "AERIE_RATE_LIMIT_ENABLED": "0",
             }
         )
         port = free_port()

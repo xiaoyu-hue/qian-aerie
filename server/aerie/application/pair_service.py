@@ -22,6 +22,11 @@ class PairError(Exception):
         self.status = status
 
 
+def _begin_immediate(conn: sqlite3.Connection) -> None:
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+
+
 def _ensure_unpaired(conn: sqlite3.Connection, account_id: str) -> None:
     if pairs.get_active_pair(conn, account_id) is not None:
         raise PairError("already_paired", "当前已处于配对状态", 409)
@@ -34,18 +39,30 @@ def _valid_public_key(value: str) -> bool:
         return False
 
 
+def _active_result(pair: sqlite3.Row) -> dict:
+    return {"status": "active", "paired": True, "pair_id": pair["id"]}
+
+
 def create_code(
     conn: sqlite3.Connection, account_id: str, device_id: str, public_key: str
 ) -> dict:
-    _ensure_unpaired(conn, account_id)
-    if not _valid_public_key(public_key):
-        raise PairError("invalid_public_key", "公钥格式不正确")
-    code = new_pair_code()
-    expires_at = int(time.time()) + PAIR_CODE_TTL_SECONDS
-    pairs.create_pair_code(conn, account_id, sha256_hex(code), expires_at)
-    _save_device_key(conn, account_id, device_id, public_key)
-    conn.commit()
-    return {"code": code, "expires_at": expires_at}
+    _begin_immediate(conn)
+    try:
+        _ensure_unpaired(conn, account_id)
+        pending = pairs.get_pending_code(conn, account_id)
+        if pending is not None and pending["creator_id"] != account_id:
+            raise PairError("pending_exists", "已有待确认的配对，请先完成或取消", 409)
+        if not _valid_public_key(public_key):
+            raise PairError("invalid_public_key", "公钥格式不正确")
+        code = new_pair_code()
+        expires_at = int(time.time()) + PAIR_CODE_TTL_SECONDS
+        pairs.create_pair_code(conn, account_id, sha256_hex(code), expires_at)
+        _save_device_key(conn, account_id, device_id, public_key)
+        conn.commit()
+        return {"code": code, "expires_at": expires_at}
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def _penalize_open_code(conn: sqlite3.Connection) -> None:
@@ -81,18 +98,26 @@ def join_code(
     device_id: str,
     public_key: str,
 ) -> dict:
-    _ensure_unpaired(conn, account_id)
-    if not _valid_public_key(public_key):
-        raise PairError("invalid_public_key", "公钥格式不正确")
-    row = _resolve_code(conn, code)
-    if row["creator_id"] == account_id:
-        raise PairError("self_pair", "不能与自己配对")
-    if row["applicant_id"] is not None and row["applicant_id"] != account_id:
-        raise PairError("code_used", "该配对码已被使用")
-    pairs.bind_applicant(conn, row["code_hash"], account_id, public_key)
-    _save_device_key(conn, account_id, device_id, public_key)
-    conn.commit()
-    return {"status": "awaiting_confirmation"}
+    _begin_immediate(conn)
+    try:
+        _ensure_unpaired(conn, account_id)
+        if not _valid_public_key(public_key):
+            raise PairError("invalid_public_key", "公钥格式不正确")
+        row = _resolve_code(conn, code)
+        if row["creator_id"] == account_id:
+            raise PairError("self_pair", "不能与自己配对")
+        if row["applicant_id"] is not None and row["applicant_id"] != account_id:
+            raise PairError("code_used", "该配对码已被使用")
+        pending = pairs.get_pending_code(conn, account_id)
+        if pending is not None and pending["code_hash"] != row["code_hash"]:
+            raise PairError("pending_exists", "已有待确认的配对，请先完成或取消", 409)
+        pairs.bind_applicant(conn, row["code_hash"], account_id, public_key)
+        _save_device_key(conn, account_id, device_id, public_key)
+        conn.commit()
+        return {"status": "awaiting_confirmation"}
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def _save_device_key(conn: sqlite3.Connection, account_id: str, device_id: str, public_key: str) -> None:
@@ -128,23 +153,58 @@ def peer_public_key(conn: sqlite3.Connection, account_id: str) -> dict:
 
 
 def confirm(conn: sqlite3.Connection, account_id: str, confirmed: bool) -> dict:
-    row = pairs.get_pending_code(conn, account_id)
-    if row is None:
-        raise PairError("no_pending_pair", "没有待确认的配对")
-    if not confirmed:
-        pairs.delete_pair_code(conn, row["code_hash"])
+    _begin_immediate(conn)
+    try:
+        row = pairs.get_pending_code(conn, account_id)
+        active = pairs.get_active_pair(conn, account_id)
+        if row is None:
+            if active is not None:
+                conn.rollback()
+                return _active_result(active)
+            raise PairError("no_pending_pair", "没有待确认的配对")
+        if not confirmed:
+            pairs.delete_pair_code(conn, row["code_hash"])
+            conn.commit()
+            if active is not None:
+                return _active_result(active)
+            return {"status": "cancelled", "paired": False}
+        if active is not None:
+            pairs.delete_pair_code(conn, row["code_hash"])
+            conn.commit()
+            return _active_result(active)
+        side = "creator" if row["creator_id"] == account_id else "applicant"
+        pairs.set_confirmation(conn, row["code_hash"], side)
+        updated = pairs.find_pair_code(conn, row["code_hash"])
+        if not (updated["confirmed_creator"] and updated["confirmed_applicant"]):
+            conn.commit()
+            return {"status": "waiting_peer", "paired": False}
+        creator_id = updated["creator_id"]
+        applicant_id = updated["applicant_id"]
+        if applicant_id is None:
+            raise PairError("no_applicant", "尚未有人加入配对码", 409)
+        other_active = pairs.get_active_pair(conn, creator_id) or pairs.get_active_pair(
+            conn, applicant_id
+        )
+        if other_active is not None:
+            pairs.delete_pair_code(conn, updated["code_hash"])
+            conn.commit()
+            mine = active or pairs.get_active_pair(conn, account_id)
+            if mine is not None:
+                return _active_result(mine)
+            raise PairError("already_paired", "当前已处于配对状态", 409)
+        pair_id = pairs.create_pair(conn, creator_id, applicant_id)
+        pairs.delete_pair_code(conn, updated["code_hash"])
         conn.commit()
-        return {"status": "cancelled", "paired": False}
-    side = "creator" if row["creator_id"] == account_id else "applicant"
-    pairs.set_confirmation(conn, row["code_hash"], side)
-    updated = pairs.find_pair_code(conn, row["code_hash"])
-    if not (updated["confirmed_creator"] and updated["confirmed_applicant"]):
-        conn.commit()
-        return {"status": "waiting_peer", "paired": False}
-    pair_id = pairs.create_pair(conn, row["creator_id"], row["applicant_id"])
-    pairs.delete_pair_code(conn, row["code_hash"])
-    conn.commit()
-    return {"status": "active", "paired": True, "pair_id": pair_id}
+        return {"status": "active", "paired": True, "pair_id": pair_id}
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        mine = pairs.get_active_pair(conn, account_id)
+        if mine is not None:
+            return _active_result(mine)
+        raise PairError("already_paired", "当前已处于配对状态", 409) from exc
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def state(conn: sqlite3.Connection, account_id: str) -> dict:

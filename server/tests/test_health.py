@@ -1,10 +1,11 @@
 # Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
-"""健康检查与启动校验（零额外依赖，直接起真实 HTTP 服务）。"""
+"""健康检查与配置加载（零额外依赖，直接起真实 HTTP 服务）。"""
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import tempfile
@@ -27,11 +28,11 @@ def _free_port() -> int:
 
 
 class HealthTest(unittest.TestCase):
-    def test_missing_password_fails_startup(self) -> None:
+    def test_settings_load_without_admin_password(self) -> None:
         old = os.environ.pop("AERIE_ADMIN_PASSWORD", None)
         try:
-            with self.assertRaises(ValueError):
-                load_settings()
+            settings = load_settings()
+            self.assertTrue(str(settings.db_path).endswith(".db"))
         finally:
             if old is not None:
                 os.environ["AERIE_ADMIN_PASSWORD"] = old
@@ -41,10 +42,10 @@ class HealthTest(unittest.TestCase):
             base = Path(tmp)
             os.environ.update(
                 {
-                    "AERIE_ADMIN_PASSWORD": "test-password-at-least-16-chars",
                     "AERIE_DB": str(base / "aerie.db"),
                     "AERIE_BLOB_DIR": str(base / "blob"),
                     "AERIE_LOG_DIR": str(base / "logs"),
+                    "AERIE_RATE_LIMIT_ENABLED": "0",
                 }
             )
             app = create_app()
@@ -59,23 +60,19 @@ class HealthTest(unittest.TestCase):
                         with urllib.request.urlopen(
                             f"http://127.0.0.1:{port}/v1/health", timeout=1
                         ) as resp:
-                            import json
-
                             body = json.load(resp)
-                            self.assertTrue(body["ok"])
-                            self.assertGreaterEqual(body["schema_migrations"], 2)
+                            self.assertEqual(body, {"ok": True})
                         break
                     except (urllib.error.URLError, ConnectionError):
                         threading.Event().wait(0.1)
                 else:
                     self.fail("服务在 5 秒内未就绪")
 
-                with urllib.request.urlopen(
-                    f"http://127.0.0.1:{port}/admin/health", timeout=2
-                ) as resp:
-                    import json
-
-                    self.assertEqual(json.load(resp)["scope"], "admin")
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(
+                        f"http://127.0.0.1:{port}/admin/health", timeout=2
+                    )
+                self.assertEqual(ctx.exception.code, 404)
             finally:
                 server.should_exit = True
                 thread.join(timeout=5)

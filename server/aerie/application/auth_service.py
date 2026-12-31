@@ -28,7 +28,11 @@ def register(conn: sqlite3.Connection, email: str, password: str, device_id: str
         raise AuthError("weak_password", "密码长度需在 8 到 128 位之间")
     if accounts.find_account(conn, email) is not None:
         raise AuthError("email_taken", "该邮箱已注册", 409)
-    account = accounts.create_account(conn, email, password)
+    try:
+        account = accounts.create_account(conn, email, password)
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        raise AuthError("email_taken", "该邮箱已注册", 409) from exc
     token = accounts.create_session(conn, account["id"], device_id)
     conn.commit()
     return {"token": token, "account": account}

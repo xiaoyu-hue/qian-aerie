@@ -1,5 +1,6 @@
-# 栖安 · Aerie 双服务部署
-# api 对外由反代暴露；admin 只绑定 127.0.0.1，绝不进公网
+# 栖安 · Aerie 单实例部署
+# 仅运行一个 api 容器：事件总线是单进程内存实现，不支持多副本；
+# 如需多副本必须改为外置事件总线（当前版本不支持）。
 services:
   aerie-api:
     build: .
@@ -8,15 +9,13 @@ services:
     restart: unless-stopped
     command: >
       uvicorn aerie.main:app --host 0.0.0.0 --port 8000
-      --proxy-headers --forwarded-allow-ips "*"
+      --proxy-headers
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       AERIE_DB: /data/aerie.db
       AERIE_BLOB_DIR: /data/blob
       AERIE_LOG_DIR: /data/logs
-      AERIE_ADMIN_USER: ${AERIE_ADMIN_USER:-admin}
-      AERIE_ADMIN_PASSWORD: ${AERIE_ADMIN_PASSWORD:?请在 .env 里设置至少 16 位强口令}
       AERIE_ENDPOINT: ${AERIE_ENDPOINT:-}
       TZ: Asia/Shanghai
     volumes:
@@ -24,34 +23,6 @@ services:
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/v1/health',timeout=5)"]
-      interval: 30s
-      timeout: 8s
-      retries: 3
-      start_period: 10s
-
-  aerie-admin:
-    build: .
-    image: aerie:latest
-    container_name: aerie-admin
-    restart: unless-stopped
-    command: >
-      uvicorn aerie.main:app --host 0.0.0.0 --port 8001
-    ports:
-      - "127.0.0.1:8001:8001"
-    environment:
-      AERIE_DB: /data/aerie.db
-      AERIE_BLOB_DIR: /data/blob
-      AERIE_LOG_DIR: /data/logs
-      AERIE_ADMIN_USER: ${AERIE_ADMIN_USER:-admin}
-      AERIE_ADMIN_PASSWORD: ${AERIE_ADMIN_PASSWORD:?请在 .env 里设置至少 16 位强口令}
-      TZ: Asia/Shanghai
-    volumes:
-      - ./data:/data
-    depends_on:
-      - aerie-api
-    healthcheck:
-      test: ["CMD", "python", "-c",
-             "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8001/admin/health',timeout=5)"]
       interval: 30s
       timeout: 8s
       retries: 3
