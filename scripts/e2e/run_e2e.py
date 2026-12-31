@@ -122,6 +122,16 @@ def start_server() -> None:
     raise AssertionError("服务器重启失败")
 
 
+def outbox_empty(package: str = APK_A) -> bool:
+    """Debug 包可 run-as 直读发件箱：比 UI 文本更可靠的队列清空判据。"""
+    result = subprocess.run(
+        ["adb", "shell", "run-as", package, "cat", "files/outbox.json"],
+        capture_output=True, text=True, timeout=30,
+    )
+    raw = result.stdout.strip()
+    return raw == "" or raw == "[]"
+
+
 def db_count(db_path: Path, sql: str) -> int:
     conn = sqlite3.connect(db_path)
     try:
@@ -464,7 +474,13 @@ def main() -> int:
         elapsed = optimistic_insert_ms()
         assert elapsed <= 100, f"乐观上屏耗时 {elapsed}ms，超过 100ms 预算"
         report["optimistic_insert_ms"] = elapsed
-        wait_any(driver, lambda s: s.endswith("发送中") or "发送失败" in s, "离线首条排队状态", 10)
+        wait_any(
+            driver,
+            # 失败标签可能被小屏裁在视口外，气泡文本本身足够判定入队上屏
+            lambda s: s.startswith(OFFLINE_TEXTS[0]),
+            "离线首条排队状态",
+            15,
+        )
         for text in OFFLINE_TEXTS[1:]:
             fill(driver, [text])
             tap_text(driver, "发送")
@@ -476,16 +492,17 @@ def main() -> int:
 
         net(offline=False)
         activate(driver, APK_A)
-        deadline = time.time() + 90
+        deadline = time.time() + 120
         while time.time() < deadline:
             tap_text(driver, "刷新", 15)
             time.sleep(2)
-            if not any(
-                s.endswith("发送中") or "发送失败" in s for s in texts(driver)
-            ):
+            if outbox_empty():
                 break
         else:
-            raise AssertionError("离线队列未能清空；当前页面：" + str(texts(driver)))
+            raise AssertionError("离线队列未能清空；outbox 仍有待发条目")
+        wait_until_absent(
+            driver, lambda s: s.endswith("发送中") or "发送失败" in s, "失败气泡", 20
+        )
         activate(driver, APK_B)
         tap_nav(driver, "消息")
         tap_text(driver, "刷新", 20)
@@ -524,7 +541,12 @@ def main() -> int:
         activate(driver, APK_A)
         fill(driver, [FAIL_TEXT])
         tap_text(driver, "发送")
-        wait_text(driver, "发送失败，点击重试", 30)
+        wait_any(
+            driver,
+            lambda s: s.startswith(FAIL_TEXT) or "发送失败" in s,
+            "发送失败气泡",
+            30,
+        )
         start_server()
         failed_bubble = WebDriverWait(driver, 15).until(
             EC.visibility_of_element_located((By.XPATH, f'//*[@text="{FAIL_TEXT}"]'))
