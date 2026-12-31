@@ -57,6 +57,8 @@ fun ChatScreen(container: AppContainer) {
     var mediaVersion by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     val scope = rememberCoroutineScope()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    rememberChatBottomStick(listState, messages.size + mediaVersion)
     val signal = remember { Channel<Unit>(Channel.CONFLATED) }
     fun handleImageUri(uri: android.net.Uri) {
         scope.launch {
@@ -189,6 +191,7 @@ fun ChatScreen(container: AppContainer) {
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

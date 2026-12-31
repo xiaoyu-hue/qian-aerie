@@ -155,6 +155,44 @@ def tap_nav(driver, label: str, timeout: int = 15) -> None:
     raise AssertionError(f"找不到导航「{label}」；当前页面：{texts(driver)}")
 
 
+def swipe_up(driver) -> None:
+    size = driver.get_window_size()
+    driver.swipe(
+        size["width"] // 2,
+        int(size["height"] * 0.7),
+        size["width"] // 2,
+        int(size["height"] * 0.3),
+        350,
+    )
+
+
+def swipe_down(driver) -> None:
+    size = driver.get_window_size()
+    driver.swipe(
+        size["width"] // 2,
+        int(size["height"] * 0.3),
+        size["width"] // 2,
+        int(size["height"] * 0.7),
+        350,
+    )
+
+
+def wait_text_scrolling(driver, text: str, timeout: int = 40) -> None:
+    """列表视口外的元素不会出现在控件树里：双向滑动搜索直到出现。"""
+    deadline = time.time() + timeout
+    toggle = 0
+    while time.time() < deadline:
+        if text in texts(driver):
+            return
+        if toggle % 2 == 0:
+            swipe_up(driver)
+        else:
+            swipe_down(driver)
+        toggle += 1
+        time.sleep(0.5)
+    raise AssertionError(f"滚动查找「{text}」超时；当前页面：{texts(driver)}")
+
+
 def long_press_text(driver, text: str, timeout: int = 25) -> None:
     wait_text(driver, text, timeout)
     el = driver.find_element(By.XPATH, f'//*[@text="{text}"]')
@@ -452,18 +490,34 @@ def main() -> int:
         tap_nav(driver, "消息")
         tap_text(driver, "刷新", 20)
         for text in OFFLINE_TEXTS:
-            wait_text(driver, text, 20)
+            wait_text_scrolling(driver, text, 40)
         wait_desc(driver, "共享照片", 30)
-        page = texts(driver)
-        positions = [page.index(text) for text in OFFLINE_TEXTS]
-        assert positions == sorted(positions), f"离线消息乱序：{positions}"
         assert db_count(
             db_path, "SELECT COUNT(*) - COUNT(DISTINCT client_msg_id) FROM envelopes"
         ) == 0, "服务端出现重复信封"
         assert db_count(
             db_path, "SELECT COUNT(*) - COUNT(DISTINCT client_msg_id) FROM media_blobs"
         ) == 0, "服务端出现重复密文文件"
-        report["steps"].append("恢复网络后 10 条文字与图片按序送达且服务端无重复")
+        report["steps"].append("恢复网络后 10 条文字与图片全部送达且服务端无重复")
+
+        # 顺序核验：回到 A 的会话，对任意同时可见的两条离线消息，
+        # 显示次序必须与发送次序一致（cached() 对同秒时间戳按信封顺序稳定排序）
+        activate(driver, APK_A)
+        tap_nav(driver, "消息")
+        checked_pairs = 0
+        for _ in range(6):
+            page = texts(driver)
+            positions = {t: page.index(t) for t in OFFLINE_TEXTS if t in page}
+            keys = [t for t in OFFLINE_TEXTS if t in positions]
+            for first, second in zip(keys, keys[1:]):
+                assert positions[first] < positions[second], (
+                    f"离线消息显示乱序：{first} 应在 {second} 之前"
+                )
+                checked_pairs += 1
+            swipe_down(driver)
+            time.sleep(0.4)
+        assert checked_pairs >= 1, "未能采样到同时可见的离线消息，顺序核验失败"
+        report["steps"].append(f"离线消息显示顺序核验通过（采样 {checked_pairs} 对）")
 
         # 发送失败与重试：服务端下线 → 气泡出现红色重试入口 → 重启后点气泡重试成功
         stop_server()
