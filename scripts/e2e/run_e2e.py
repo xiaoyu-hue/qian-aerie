@@ -365,6 +365,14 @@ def backup_phrase(driver, wordlist: set[str]) -> str:
     return phrase
 
 
+def assert_log_no_plaintext() -> None:
+    path = Path(os.environ["RUNNER_TEMP"]) / "e2e-data" / "server.log"
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for sentinel in SENTINELS:
+        assert sentinel not in text, f"服务端日志出现明文：{sentinel}"
+    assert "\xff\xd8\xff" not in text and "/9j/" not in text, "服务端日志出现图片明文痕迹"
+
+
 def assert_no_plaintext(db_path: Path, blob_dir: Path) -> None:
     conn = sqlite3.connect(db_path)
     try:
@@ -674,6 +682,8 @@ def main() -> int:
 
         assert_no_plaintext(db_path, blob_dir)
         report["steps"].append("服务端明文零命中")
+        assert_log_no_plaintext()
+        report["steps"].append("服务端日志零明文")
 
         driver.quit()
         driver = None

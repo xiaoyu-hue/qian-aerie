@@ -26,6 +26,13 @@ def find_pair_code(conn: sqlite3.Connection, code_hash: str) -> sqlite3.Row | No
     ).fetchone()
 
 
+def latest_open_code(conn: sqlite3.Connection) -> sqlite3.Row | None:
+    """最新一条尚未被申请人占用的配对码（用于把错误尝试计入对应码）。"""
+    return conn.execute(
+        "SELECT * FROM pair_codes WHERE applicant_id IS NULL ORDER BY expires_at DESC LIMIT 1"
+    ).fetchone()
+
+
 def bump_attempts(conn: sqlite3.Connection, code_hash: str) -> None:
     conn.execute(
         "UPDATE pair_codes SET attempts=attempts+1 WHERE code_hash=?", (code_hash,)

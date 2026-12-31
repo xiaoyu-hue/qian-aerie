@@ -75,6 +75,56 @@ class CryptoTest {
         assertFails { RecoveryCipher.unwrapPrivateKey(wrapped, wrong.joinToString(" ")) }
     }
 
+    @Test
+    fun same_plaintext_encrypts_differently_and_nonce_region_tamper_fails() {
+        val b = IdentityKey.generate()
+        val aad = HpkeCipher.aad("pair-1", "sender-a", "text", "msg-0001")
+        val plain = "同一句话发两遍".toByteArray(Charsets.UTF_8)
+        val first = HpkeCipher.encrypt(plain, b.publicKey, aad)
+        val second = HpkeCipher.encrypt(plain, b.publicKey, aad)
+        assertNotEquals(first.toList(), second.toList())
+
+        val nonceTampered = first.copyOf()
+        nonceTampered[0] = (nonceTampered[0].toInt() xor 1).toByte()
+        assertFails { HpkeCipher.decrypt(nonceTampered, b.privateKey, b.publicKey, aad) }
+    }
+
+    @Test
+    fun every_aad_field_is_bound() {
+        val a = IdentityKey.generate()
+        val b = IdentityKey.generate()
+        val base = HpkeCipher.aad("pair-1", "sender-a", "text", "msg-0001")
+        val cipher = HpkeCipher.encrypt("受保护的内容".toByteArray(), b.publicKey, base)
+        val variants = listOf(
+            HpkeCipher.aad("pair-2", "sender-a", "text", "msg-0001"),
+            HpkeCipher.aad("pair-1", "sender-b", "text", "msg-0001"),
+            HpkeCipher.aad("pair-1", "sender-a", "media", "msg-0001"),
+            HpkeCipher.aad("pair-1", "sender-a", "text", "msg-0002"),
+        )
+        variants.forEach { tampered ->
+            assertFails { HpkeCipher.decrypt(cipher, b.privateKey, b.publicKey, tampered) }
+        }
+        assertArrayEquals(
+            "受保护的内容".toByteArray(),
+            HpkeCipher.decrypt(cipher, b.privateKey, b.publicKey, base),
+        )
+        assertFails { HpkeCipher.decrypt(cipher, a.privateKey, a.publicKey, base) }
+    }
+
+    @Test
+    fun wrong_private_key_failure_does_not_echo_plaintext() {
+        val b = IdentityKey.generate()
+        val c = IdentityKey.generate()
+        val secret = "这一段明文不应出现在异常里"
+        val aad = HpkeCipher.aad("pair-1", "sender-a", "text", "msg-0001")
+        val cipher = HpkeCipher.encrypt(secret.toByteArray(Charsets.UTF_8), b.publicKey, aad)
+        val error = runCatching {
+            HpkeCipher.decrypt(cipher, c.privateKey, c.publicKey, aad)
+        }.exceptionOrNull()
+        assertTrue("错误私钥必须解密失败", error != null)
+        assertFalse(error?.message.orEmpty().contains(secret))
+    }
+
     private fun assertFails(block: () -> Unit) {
         var failed = false
         try {

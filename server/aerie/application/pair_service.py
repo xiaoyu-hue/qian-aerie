@@ -45,6 +45,32 @@ def create_code(
     return {"code": code, "expires_at": expires_at}
 
 
+def _penalize_open_code(conn: sqlite3.Connection) -> None:
+    """错误码对不上任何行，只能计入当前最新的待用码；累计满 5 次该码作废。"""
+    row = pairs.latest_open_code(conn)
+    if row is None:
+        return
+    if row["attempts"] + 1 >= PAIR_CODE_MAX_ATTEMPTS:
+        pairs.delete_pair_code(conn, row["code_hash"])
+    else:
+        pairs.bump_attempts(conn, row["code_hash"])
+    conn.commit()
+
+
+def _resolve_code(conn: sqlite3.Connection, code: str) -> sqlite3.Row:
+    row = pairs.find_pair_code(conn, sha256_hex(code.strip()))
+    if row is None:
+        _penalize_open_code(conn)
+        raise PairError("invalid_code", "配对码无效或已过期")
+    if row["expires_at"] < int(time.time()):
+        raise PairError("invalid_code", "配对码无效或已过期")
+    if row["attempts"] >= PAIR_CODE_MAX_ATTEMPTS:
+        pairs.delete_pair_code(conn, row["code_hash"])
+        conn.commit()
+        raise PairError("code_locked", "配对码尝试次数过多，请重新生成")
+    return row
+
+
 def join_code(
     conn: sqlite3.Connection,
     account_id: str,
@@ -55,18 +81,12 @@ def join_code(
     _ensure_unpaired(conn, account_id)
     if not _valid_public_key(public_key):
         raise PairError("invalid_public_key", "公钥格式不正确")
-    code_hash = sha256_hex(code.strip())
-    row = pairs.find_pair_code(conn, code_hash)
-    if row is None or row["expires_at"] < int(time.time()):
-        raise PairError("invalid_code", "配对码无效或已过期")
-    if row["attempts"] >= PAIR_CODE_MAX_ATTEMPTS:
-        raise PairError("code_locked", "配对码尝试次数过多，请重新生成")
+    row = _resolve_code(conn, code)
     if row["creator_id"] == account_id:
         raise PairError("self_pair", "不能与自己配对")
     if row["applicant_id"] is not None and row["applicant_id"] != account_id:
         raise PairError("code_used", "该配对码已被使用")
-    pairs.bump_attempts(conn, code_hash)
-    pairs.bind_applicant(conn, code_hash, account_id, public_key)
+    pairs.bind_applicant(conn, row["code_hash"], account_id, public_key)
     _save_device_key(conn, account_id, device_id, public_key)
     conn.commit()
     return {"status": "awaiting_confirmation"}

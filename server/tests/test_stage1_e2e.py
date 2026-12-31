@@ -101,7 +101,7 @@ class Stage1E2ETest(unittest.TestCase):
         cls.thread.join(timeout=5)
         cls.tmp.cleanup()
 
-    def _pair(self, tag: str) -> tuple[Client, Client, bytes, bytes]:
+    def _pair(self, tag: str) -> tuple[Client, Client, bytes, bytes, bytes, bytes]:
         a_priv, b_priv = secrets.token_bytes(32), secrets.token_bytes(32)
         a_pub, b_pub = public_from_private(a_priv), public_from_private(b_priv)
         a, b = Client(self.base), Client(self.base)
@@ -125,28 +125,23 @@ class Stage1E2ETest(unittest.TestCase):
         for client in (a, b):
             status, _ = client.call("POST", "/v1/pair/confirm", {"confirmed": True})
             self.assertEqual(status, 200)
-        return a, b, a_pub, b_pub
+        return a, b, a_priv, b_priv, a_pub, b_pub
 
     def test_pairing_emoji_and_substitution(self) -> None:
-        a, b, _, b_pub = self._pair("emoji")
+        a, b, a_priv, b_priv, a_pub, b_pub = self._pair("emoji")
         self.assertEqual(a.call("GET", "/v1/pair/state")[1]["status"], "active")
         self.assertEqual(b.call("GET", "/v1/pair/state")[1]["status"], "active")
+        self.assertEqual(derive_emojis(a_priv, b_pub), derive_emojis(b_priv, a_pub))
         evil = public_from_private(secrets.token_bytes(32))
-        _, pa = a.call("GET", "/v1/pair/state")
-        self.assertEqual(pa["status"], "active")
-        self.assertNotEqual(
-            derive_emojis(secrets.token_bytes(32), b_pub),
-            derive_emojis(secrets.token_bytes(32), evil),
-        )
+        self.assertNotEqual(derive_emojis(a_priv, b_pub), derive_emojis(a_priv, evil))
 
-    def test_envelopes_sse_self_copy_and_no_plaintext(self) -> None:
-        a, b, _, _ = self._pair("envelope")
+    def _listen_event(self, client: Client) -> tuple[list[dict], threading.Thread]:
         events: list[dict] = []
         ready = threading.Event()
 
         def listen() -> None:
             req = urllib.request.Request(
-                f"{self.base}/v1/events", headers={"Authorization": f"Bearer {b.token}"}
+                f"{self.base}/v1/events", headers={"Authorization": f"Bearer {client.token}"}
             )
             with urllib.request.urlopen(req, timeout=8) as resp:
                 ready.set()
@@ -159,7 +154,34 @@ class Stage1E2ETest(unittest.TestCase):
         thread = threading.Thread(target=listen, daemon=True)
         thread.start()
         self.assertTrue(ready.wait(3), "SSE 未连接")
+        return events, thread
 
+    def _assert_no_plaintext_storage(self) -> None:
+        conn = sqlite3.connect(self.db_path)
+        try:
+            for table in (
+                "accounts", "sessions", "pairs", "pair_codes", "device_keys",
+                "envelopes", "media_blobs", "sync_cursors", "push_tokens", "audit_log",
+                "recovery_backups",
+            ):
+                rows = conn.execute(f"SELECT * FROM {table}").fetchall()
+                blob = b" ".join(
+                    item.encode("utf-8") if isinstance(item, str)
+                    else bytes(item) if isinstance(item, (bytes, bytearray, memoryview))
+                    else str(item).encode("utf-8")
+                    for row in rows
+                    for item in row
+                )
+                self.assertNotIn(SECRET_PHRASE.encode("utf-8"), blob, f"表 {table} 中出现明文")
+        finally:
+            conn.close()
+        for path in self.blob_dir.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(SECRET_PHRASE.encode("utf-8"), path.read_bytes())
+
+    def test_envelopes_sse_self_copy_and_no_plaintext(self) -> None:
+        a, b, *_ = self._pair("envelope")
+        events, thread = self._listen_event(b)
         msg_id = "e2e-1111-2222-3333-444444444444"
         payload = {
             "client_msg_id": msg_id,
@@ -183,31 +205,10 @@ class Stage1E2ETest(unittest.TestCase):
         self.assertEqual(len(from_b["envelopes"]), 1)
         self.assertNotEqual(from_a["envelopes"][0]["self_ciphertext"], "")
         self.assertEqual(from_b["envelopes"][0]["self_ciphertext"], "")
-
-        conn = sqlite3.connect(self.db_path)
-        try:
-            for table in (
-                "accounts", "sessions", "pairs", "pair_codes", "device_keys",
-                "envelopes", "media_blobs", "sync_cursors", "push_tokens", "audit_log",
-                "recovery_backups",
-            ):
-                rows = conn.execute(f"SELECT * FROM {table}").fetchall()
-                blob = b" ".join(
-                    item.encode("utf-8") if isinstance(item, str)
-                    else bytes(item) if isinstance(item, (bytes, bytearray, memoryview))
-                    else str(item).encode("utf-8")
-                    for row in rows
-                    for item in row
-                )
-                self.assertNotIn(SECRET_PHRASE.encode("utf-8"), blob, f"表 {table} 中出现明文")
-        finally:
-            conn.close()
-        for path in self.blob_dir.rglob("*"):
-            if path.is_file():
-                self.assertNotIn(SECRET_PHRASE.encode("utf-8"), path.read_bytes())
+        self._assert_no_plaintext_storage()
 
     def test_retry_idempotent(self) -> None:
-        a, _, _, _ = self._pair("retry")
+        a, *_ = self._pair("retry")
         msg_id = "e2e-aaaa-bbbb-cccc-555555555555"
         payload = {
             "client_msg_id": msg_id,
@@ -223,7 +224,7 @@ class Stage1E2ETest(unittest.TestCase):
         self.assertEqual(len([e for e in pulled["envelopes"] if e["client_msg_id"] == msg_id]), 1)
 
     def test_recovery_backup_and_conflict(self) -> None:
-        a, b, a_pub, _ = self._pair("recovery")
+        a, b, _, _, a_pub, _ = self._pair("recovery")
         wrapped = b64(secrets.token_bytes(48))
         status, body = a.call(
             "PUT",
@@ -252,7 +253,7 @@ class Stage1E2ETest(unittest.TestCase):
         self.assertEqual((status, missing["code"]), (404, "no_backup"))
 
     def test_sse_does_not_exhaust_connections(self) -> None:
-        a, _, _, _ = self._pair("sse")
+        a, *_ = self._pair("sse")
         for _ in range(3):
             req = urllib.request.Request(
                 f"{self.base}/v1/events", headers={"Authorization": f"Bearer {a.token}"}

@@ -18,6 +18,12 @@ FORBIDDEN_MANIFEST = (
     "REQUEST_INSTALL_PACKAGES",
 )
 TOKEN_PATTERN = re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}")
+SECRET_LITERAL_PATTERNS = (
+    ("测试邮箱", re.compile(r"@example\.com")),
+    ("测试口令", re.compile(r"password-1234")),
+    ("私有密钥", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+)
+HARDCODED_URL = re.compile(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
 def check_python(path: Path, errors: list[str]) -> None:
@@ -62,14 +68,33 @@ def check_tokens(errors: list[str]) -> None:
             continue
 
 
+def check_hardcoded() -> list[str]:
+    """产品源码不得内置域名、测试账号、测试口令或真实签名口令。"""
+    errors: list[str] = []
+    targets = list((ROOT / "server/aerie").rglob("*.py"))
+    targets += list((ROOT / "android/app/src/main/java").rglob("*.kt"))
+    for path in sorted(targets):
+        text = path.read_text(encoding="utf-8")
+        for label, pattern in SECRET_LITERAL_PATTERNS:
+            if pattern.search(text):
+                errors.append(f"{path}: 疑似内置{label}")
+        found = HARDCODED_URL.search(text)
+        if found:
+            errors.append(f"{path}: 疑似内置固定域名 {found.group(0)}")
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
     for path in sorted((ROOT / "server/aerie").rglob("*.py")):
+        check_python(path, errors)
+    for path in sorted((ROOT / "server/tests").rglob("*.py")):
         check_python(path, errors)
     for path in sorted((ROOT / "android").rglob("*.kt")) + sorted((ROOT / "android").rglob("*.kts")):
         check_kotlin(path, errors)
     check_manifest(errors)
     check_tokens(errors)
+    errors.extend(check_hardcoded())
     if errors:
         print("护栏检查未通过：")
         for item in errors:
