@@ -55,6 +55,8 @@
 
 以上为估算区间，不是承诺工期；阶段 1 的 KeyStore 兼容性实测与阶段 3 的厂商推送配置是最容易超期的两项。
 
+**版本路线图对齐（2027-01-01）**：`v1.0.0` 已发布，交付范围为阶段 0–2（配对、端到端加密、换机恢复、消息与共享相册）。原计划中列入 v1.0 的阶段 3（位置、小组件、通知）与阶段 4（加固、无障碍、应用锁、数据导出）顺延至 1.1 与 1.2，详见 README「路线图」。
+
 ## 4. 阶段 0：地基与规范
 
 ### 4.1 目标
@@ -64,7 +66,7 @@
 ### 4.2 任务清单
 
 **仓库与文档**
-- 新建 `qian-aerie` 私有仓库，初始化 `README.md`、`LICENSE`（MIT）、`.gitignore`（忽略 `.env`、`*.jks`、`keystore.pass`、`data/`、`build/`、`.gradle/`）
+- 新建 `qian-aerie` 私有仓库，初始化 `README.md`、`LICENSE`（2027-01-01 开源发布时由 MIT 改为 Apache-2.0）、`.gitignore`（忽略 `.env`、`*.jks`、`keystore.pass`、`data/`、`build/`、`.gradle/`）
 - 建立 `docs/` 下六份文档并建立目录索引
 - 建立 `CONTRIBUTING.md` 精简版：分支命名、提交格式、体量护栏
 - 建立 `.env.example`，列出 `AERIE_ADMIN_USER`、`AERIE_ADMIN_PASSWORD`、`AERIE_DB`、`AERIE_BLOB_DIR`、`AERIE_LOG_DIR`、`AERIE_ENDPOINT`（可选）、`TZ`
@@ -273,7 +275,7 @@
 
 - 主分支 `main` 只接收验收通过的合并；阶段开发走 `stage-0` … `stage-4` 分支
 - 提交格式：`feat(scope): 简述` / `fix(scope): 简述` / `docs: 简述` / `test: 简述` / `chore: 简述`
-- 每阶段完成时打 tag `v0.1.0` … `v1.0.0`，作为可回退点
+- 每阶段完成时打 tag 作为可回退点；已发布 `v1.0.0`（阶段 1–2 验收范围），之后按语义化版本递增
 - 版本号集中在一处定义，构建脚本同步到客户端与服务端 `/v1/health`
 
 ### 9.2 代码护栏（CI 自动执行）

@@ -29,7 +29,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         manifestPlaceholders["appLabel"] = if (testInstance == "b") "栖安 B" else "栖安"
     }
 

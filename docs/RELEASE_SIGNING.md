@@ -1,8 +1,27 @@
 # 正式签名与发布构建
 
-应用 ID 仍为 `app.aerie.qian`，`qian.app` 只用作签名 keystore 文件名与别名。keystore 与口令只保存在你自己的电脑上，不进仓库、不进对话、不写进任何源码。
+应用 ID 为 `app.aerie.qian`，`qian.app` 只用作签名 keystore 文件名与别名。keystore 与口令只保存在维护者的本机与离线备份中，不进仓库、不进对话、不写进任何源码，也不随 Release 分发。
 
-## 1. 生成 keystore（只做一次）
+## 0. 签名材料状态（1.0.0）
+
+| 项目 | 值 |
+|---|---|
+| keystore 文件名 | `qian.app.jks`（维护者离线保管，仓库不包含） |
+| 别名 | `qian.app` |
+| 算法 | RSA 4096 位，SHA256withRSA |
+| 证书名称 | `CN=Aerie Qian, OU=Personal, O=Aerie, C=CN` |
+| 有效期 | 2027-01-01 至 2054-05-19 |
+| 证书 SHA-256 指纹 | `90:03:A3:29:2B:16:90:AC:00:A7:65:37:50:25:94:FB:A4:50:F7:08:37:72:9A:7D:B7:C9:5E:22:55:E2:B2:F8` |
+
+`v1.0.0` 的 `app-release.apk` 由此证书签名（APK Signature Scheme v2），`apksigner verify --print-certs` 校验通过，证书指纹与上表一致。校验方法：
+
+```bash
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs 下载的 app-release.apk
+```
+
+如果你 fork 了本项目并自行发布，**不能**使用维护者的证书，需按第 1 节生成你自己的 keystore；签名不同会导致无法覆盖安装维护者发布的版本。
+
+## 1. 生成 keystore（只做一次，fork 自建者适用）
 
 在装了 JDK 的终端里执行（Android Studio 自带 JDK，或系统 `keytool` 均可）：
 

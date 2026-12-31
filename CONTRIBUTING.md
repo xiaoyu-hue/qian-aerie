@@ -1,11 +1,42 @@
-# 栖安 · Aerie 开发约定
+# 栖安 · Aerie 贡献指南
+
+谢谢你愿意参与。提交 Issue 或 Pull Request 前请先读本文件、[SECURITY.md](SECURITY.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
+
+## 许可证约定
+
+本仓库采用双轨许可：
+
+- **代码**（`android/`、`server/`、`scripts/`、`.github/` 等目录下的源代码、配置与构建脚本）采用 **Apache License 2.0**；
+- **文档**（`README.md`、`CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`NOTICE` 以及 `docs/` 下除 `LICENSE` 外的 Markdown 文件）采用 **CC BY 4.0**。
+
+提交 Pull Request 即表示你同意按上述许可授权你的贡献，并确认贡献为你本人原创或已获得相应授权。请勿移除或改写任何文件中原有的第三方版权与许可证声明；若引入了新的第三方代码、资源或依赖，请同步更新 `NOTICE` 中的清单。
+
+## 报告安全问题
+
+不要通过公开 Issue 报告漏洞，请按 [SECURITY.md](SECURITY.md) 私下提交。
 
 ## 分支与提交
 
-- `main` 只接收已通过阶段验收的合并；
-- 阶段开发分支命名为 `stage-0`、`stage-1` …，`feature/模块名` 用于单模块改动；
+- `main` 只接收已通过检查的改动；
+- 功能分支命名为 `feature/模块名`，修复分支命名为 `fix/问题简述`；历史阶段分支为 `stage-0`、`stage-1` …；
 - 提交格式 `type(scope): 简述`，type 取 `feat`、`fix`、`docs`、`test`、`chore`、`refactor`；
-- 每阶段完成打 tag `v0.1.0` … `v1.0.0` 作为回退点。
+- 版本号遵循语义化版本（SemVer），已发布 `v1.0.0`，之后每个版本打 tag 作为回退点；
+- 合并到 `main` 的提交会触发 CI 与模拟器端到端验收。
+
+## 本地检查
+
+提交前建议依次执行（在仓库根目录）：
+
+```bash
+# 1. 护栏检查（文件体量、函数长度、权限、硬编码凭证）
+python3 scripts/check_guardrails.py
+
+# 2. 后端测试
+PYTHONPATH=server python3 -m unittest discover -s server/tests
+
+# 3. Android 编译与单元测试
+cd android && ./gradlew compileDebugKotlin testDebugUnitTest
+```
 
 ## 代码护栏
 
@@ -14,12 +45,12 @@ CI 自动执行 `scripts/check_guardrails.py`，以下情况直接失败：
 - 单个源码文件超过 300 行；
 - Python 单个函数超过 60 行；
 - `AndroidManifest.xml` 出现明文流量、JS 桥或与业务无关的系统权限；
-- 仓库中出现明文 GitHub token 或其他凭证。
+- 仓库中出现明文 GitHub token、固定域名、测试口令、私钥或其他凭证。
 
 ## 文档同步
 
-改动涉及接口、加密信封格式、设计令牌或版本号时，同一次提交更新 `docs/` 对应文件与 `CHANGELOG.md`。
+改动涉及接口、加密信封格式、设计令牌、版本号或用户可见行为时，同一次提交更新 `docs/` 对应文件与 `CHANGELOG.md`。文档只陈述已验证的事实，未验证的项目写明「未验证」及原因。
 
 ## 禁止入库
 
-`.env`、`*.jks`、`*.keystore`、`keystore.pass`、`data/`、构建产物。需要新增环境变量时先更新 `server/.env.example`。
+`.env`、`*.jks`、`*.keystore`、`keystore.pass`、`data/`、构建产物、签名口令。需要新增环境变量时先更新 `server/.env.example`。
