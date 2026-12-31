@@ -32,7 +32,13 @@ class EnvelopeStore(context: Context) {
         val sorted = existing.values.sortedBy { it.id }
         val array = JSONArray()
         sorted.forEach { array.put(serialize(it)) }
-        file.writeText(array.toString(), Charsets.UTF_8)
+        // 先写临时文件再原子替换，避免并发写导致 JSON 损坏
+        val tmp = File(file.parentFile, "envelopes.json.tmp")
+        tmp.writeText(array.toString(), Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(array.toString(), Charsets.UTF_8)
+            tmp.delete()
+        }
     }
 
     fun lastCursor(): Long = load().maxOfOrNull { it.id } ?: 0L

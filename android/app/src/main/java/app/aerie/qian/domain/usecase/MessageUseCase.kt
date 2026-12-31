@@ -139,10 +139,11 @@ class MessageUseCase(
         return msgId
     }
 
-    private val flushMutex = kotlinx.coroutines.sync.Mutex()
+    /** 补发与拉取共用一把锁：避免并发 pull/merge 基于旧快照互相覆盖信封（丢消息）。 */
+    private val networkMutex = kotlinx.coroutines.sync.Mutex()
 
     /** 单飞：聊天发送、SSE 定时刷新可能并发触发补发，串行化避免重复转换与写坏队列。 */
-    suspend fun flushOutbox(): Boolean = flushMutex.withLock {
+    suspend fun flushOutbox(): Boolean = networkMutex.withLock {
         if (prefs.pairId.isEmpty()) return@withLock false
         var allDelivered = true
         val now = System.currentTimeMillis()
@@ -243,13 +244,13 @@ class MessageUseCase(
         mediaStore.deleteRaw("c" + item.clientMsgId)
     }
 
-    suspend fun pull(): List<ChatMessage> {
+    suspend fun pull(): List<ChatMessage> = networkMutex.withLock {
         val response = client.api().pullEnvelopes(store.lastCursor())
         val body = response.body() ?: throw IllegalStateException(Json.errorMessage(response.errorBody()?.string().orEmpty()))
         val array = Json.arrayOf(Json.objectOf(body).getString("envelopes"))
         val incoming = (0 until array.length()).map { i -> parseEnvelope(array.getJSONObject(i)) }
         store.merge(incoming)
-        return cached()
+        cached()
     }
 
     private fun decryptOrNull(
