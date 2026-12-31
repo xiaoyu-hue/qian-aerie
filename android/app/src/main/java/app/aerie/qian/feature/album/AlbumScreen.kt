@@ -7,6 +7,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -66,15 +67,21 @@ fun AlbumScreen(
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var sendError by remember { mutableStateOf("") }
-    val items = remember(filter, refresh) {
+    // 相册条目（含 2000 张时的元数据解密）放到后台线程，避免首屏卡顿；null 表示加载中
+    val itemsState by androidx.compose.runtime.produceState<List<app.aerie.qian.domain.usecase.AlbumItem>?>(
+        initialValue = null,
+        filter,
+        refresh,
+    ) {
         val started = android.os.SystemClock.elapsedRealtime()
-        val loaded = container.album.items(filter)
+        val loaded = withContext(Dispatchers.IO) { container.album.items(filter) }
         android.util.Log.i(
             "AeriePerf",
             "album_items count=${loaded.size} cost=${android.os.SystemClock.elapsedRealtime() - started}ms",
         )
-        loaded
+        value = loaded
     }
+    val items = itemsState
     var captureUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val scope = rememberCoroutineScope()
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -112,6 +119,19 @@ fun AlbumScreen(
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+        }
+        if (items == null) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(top = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "加载中…",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            return@Column
         }
         if (items.isEmpty()) {
             AlbumEmptyState(filter, onTakePhoto = ::launchCamera)

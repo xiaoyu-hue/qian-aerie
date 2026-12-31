@@ -402,6 +402,16 @@ def assert_no_plaintext(db_path: Path, blob_dir: Path) -> None:
 
 
 
+def wait_visible_months(driver, timeout: int = 30) -> set[str]:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        months = visible_months(driver)
+        if months:
+            return months
+        time.sleep(0.5)
+    raise AssertionError(f"未在屏幕找到月份标题；当前文本：{texts(driver)[:12]}")
+
+
 def visible_months(driver) -> set[str]:
     return {
         match.group(0)
@@ -867,6 +877,8 @@ def main() -> int:
         album_items = re.findall(r"album_items count=(\d+) cost=(\d+)ms", items_log)
         assert album_items, f"缺少相册条目录日志：{items_log[-300:]}"
         report["album_items"] = {"count": int(album_items[-1][0]), "cost_ms": int(album_items[-1][1])}
+        # 记录顶部月份（最新的月份标题），必须在开始滚动前读取
+        top_month = max(wait_visible_months(driver, 30))
 
         # 分页加载：每次滚动接近底部按 60 条递增
         adb(["shell", "dumpsys", "gfxinfo", APK_A, "reset"])
@@ -880,10 +892,7 @@ def main() -> int:
         frames = report["gfxinfo_scroll"].get("Total frames rendered")
         assert frames and int(frames) > 0, f"滚动期间没有渲染帧：{report['gfxinfo_scroll']}"
 
-        # 返回原位：先记录顶部月份，滚到更早的月份后进详情，返回后必须仍停在该月份
-        top_months = visible_months(driver)
-        assert top_months, f"相册顶部未显示月份标题：{texts(driver)[:10]}"
-        top_month = max(top_months)
+        # 返回原位：滚到比顶部月份更早的月份后进详情，返回后必须仍停在该月份
         months_before: set[str] = set()
         for _ in range(60):
             album_swipe(driver)
