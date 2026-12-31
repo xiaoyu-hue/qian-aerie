@@ -39,6 +39,13 @@ def adb(args: list[str], timeout: int = 120) -> str:
     ).stdout.strip()
 
 
+def adb_raw(args: list[str], timeout: int = 120) -> bytes:
+    """二进制安全输出（配合 exec-out 读文件，避免 shell 的换行转换截断长行）。"""
+    return subprocess.run(
+        ["adb"] + args, check=True, capture_output=True, timeout=timeout
+    ).stdout
+
+
 def texts(driver) -> list[str]:
     return [html.unescape(item) for item in re.findall(r'text="([^"]*)"', driver.page_source)]
 
@@ -542,16 +549,17 @@ def try_take_photo(driver) -> dict:
 
 def assert_capture_no_plaintext(package: str) -> dict:
     """应用层抓包：Debug 构建由 OkHttp 拦截器记录的实际收发报文。"""
-    raw = adb(["shell", "run-as", package, "cat", "files/network_capture.jsonl"], timeout=120)
-    lines = [line for line in raw.splitlines() if line.strip()]
-    assert len(lines) >= 15, f"{package} 抓包记录过少：{len(lines)} 条"
-    for line in lines:
-        entry = json.loads(line)
-        assert entry["url"].startswith("https://"), f"抓包发现非 HTTPS 请求：{entry['url']}"
+    raw = adb_raw(["exec-out", "run-as", package, "cat", "files/network_capture.jsonl"], timeout=120).decode(
+        "utf-8", "replace"
+    )
+    urls = re.findall(r'"url":"([^"]*)"', raw)
+    assert len(urls) >= 15, f"{package} 抓包记录过少：{len(urls)} 条"
+    insecure = [url for url in urls if not url.startswith("https://")]
+    assert not insecure, f"抓包发现非 HTTPS 请求：{insecure[:3]}"
     for sentinel in SENTINELS:
         assert sentinel not in raw, f"{package} 抓包报文中出现明文：{sentinel}"
     assert "\\xff\\xd8\\xff" not in raw and "/9j/" not in raw, f"{package} 抓包报文中出现未加密 JPEG"
-    return {"requests": len(lines), "bytes": len(raw)}
+    return {"requests": len(urls), "bytes": len(raw)}
 
 
 def main() -> int:
@@ -954,6 +962,13 @@ def main() -> int:
             )
         except Exception:
             pass
+        for pkg, name in ((APK_A, "capture_a.jsonl"), (APK_B, "capture_b.jsonl")):
+            try:
+                (report_dir / name).write_bytes(
+                    adb_raw(["exec-out", "run-as", pkg, "cat", "files/network_capture.jsonl"], timeout=60)
+                )
+            except Exception:
+                pass
         for pkg, name in ((APK_A, "envelopes_a.json"), (APK_B, "envelopes_b.json")):
             try:
                 (report_dir / name).write_text(
