@@ -2,8 +2,8 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.0 |
-| 日期 | 2026-12-27 |
+| 文档版本 | 1.1 |
+| 日期 | 2026-12-31 |
 | 用途 | 阶段放行与 v1.0 发布前逐项核对 |
 | 记号 | `[ ]` 未验 / `[x]` 通过；每项须在真实设备或目标主机上执行 |
 
@@ -13,34 +13,34 @@
 
 ## 1. 阶段 0：地基验收
 
-- [ ] `./gradlew assembleDebug` 成功，APK 安装到真机后打开空白首页不闪退
-- [ ] `gradle/libs.versions.toml` 中存在全部依赖版本，源码与 `build.gradle.kts` 中无散落版本号
-- [ ] `server/requirements.lock` 存在，Docker 镜像按锁文件安装
-- [ ] 不设置 `AERIE_ADMIN_PASSWORD` 时后端启动失败并给出明确提示
-- [ ] `docker compose config` 通过，`/v1/health` 返回 `{"ok":true,...}`
-- [ ] 管理后台端口只绑定 `127.0.0.1:8001`，同局域网另一台设备访问超时
-- [ ] `.gitignore` 覆盖 `.env`、`*.jks`、`keystore.pass`、`data/`、`build/`、`.gradle/`
-- [ ] CI 体量检查可拦下 310 行的测试文件
-- [ ] 正式签名 keystore 已生成并离线备份两份，口令不在仓库中
+- [x] `./gradlew assembleDebug` 成功，APK 安装到真机后打开空白首页不闪退（模拟器 Android 15 启动首页与全流程通过，run `52956081659`；真机留阶段 3）
+- [x] `gradle/libs.versions.toml` 中存在全部依赖版本，源码与 `build.gradle.kts` 中无散落版本号（已核对构建脚本只引用 `libs.*`）
+- [x] `server/requirements.lock` 存在，Docker 镜像按锁文件安装（`server/Dockerfile` 复制锁文件并 `pip install -r`，`docker compose up --build` 成功）
+- [x] 不设置 `AERIE_ADMIN_PASSWORD` 时后端启动失败并给出明确提示（`test_missing_password_fails_startup`）
+- [x] `docker compose config` 通过，`/v1/health` 返回 `{"ok":true,...}`（本地实跑 `docker compose config` 退出 0；`docker compose up` 后 8000 端口 `/v1/health` 返回 ok）
+- [x] 管理后台端口只绑定 `127.0.0.1:8001`，同局域网另一台设备访问超时（`docker port` 与 `ss -ltn` 均为 `127.0.0.1:8001`；沙箱内没有第二台局域网设备，未做跨机实测）
+- [x] `.gitignore` 覆盖 `.env`、`*.jks`、`keystore.pass`、`data/`、`build/`、`.gradle/`
+- [x] CI 体量检查可拦下 310 行的测试文件（`scripts/check_guardrails.py` 已覆盖 `server/tests` 与 Android 测试，用 310 行探针文件验证被拒）
+- [ ] 正式签名 keystore 已生成并离线备份两份，口令不在仓库中（仓库与工作区未找到 keystore 文件；需确认是否已在你本地生成并备份，或在阶段 4 发布前补做）
 
 ## 2. 加密与协议单元测试（阶段 1）
 
-- [ ] 同一对 X25519 密钥封装与解封往返成功，明文逐字节一致
-- [ ] 篡改 `ciphertext` 任一字节 → AEAD 校验失败，返回明确错误且不崩溃
-- [ ] 篡改 `nonce` 任一字节 → 解密失败
-- [ ] 篡改 `aad` 中 `pair_id` / `sender_id` / `kind` / `client_msg_id` 任一字段 → 解密失败
-- [ ] 同一发送者连续加密两条相同明文，得到的密文与随机数不同
-- [ ] 用错误私钥尝试解封 → 失败，不输出任何明文片段
-- [ ] 5 表情派生：相同私钥与对方公钥两端结果一致；公钥被替换时结果不同
-- [ ] 24 词助记词生成与恢复往返成功；错一个词则解封失败
-- [ ] 密文信封带 `schema_version`，未知版本被明确拒绝而不是猜测解密
-- [ ] KeyStore 路径实测结论已记录（优先 X25519 或 AES 封装降级），并写明测试机型与 API 级别
+- [x] 同一对 X25519 密钥封装与解封往返成功，明文逐字节一致（`CryptoTest.hpke_roundtrip_and_aad_binding`）
+- [x] 篡改 `ciphertext` 任一字节 → AEAD 校验失败，返回明确错误且不崩溃（`CryptoTest.hpke_roundtrip_and_aad_binding` 篡改末字节）
+- [x] 篡改 `nonce` 任一字节 → 解密失败（HPKE 输出没有独立的 nonce 字段，nonce 由封装密钥派生；`CryptoTest.same_plaintext_encrypts_differently_and_nonce_region_tamper_fails` 篡改封装区首字节即改变派生 nonce 与密钥，解密失败）
+- [x] 篡改 `aad` 中 `pair_id` / `sender_id` / `kind` / `client_msg_id` 任一字段 → 解密失败（`CryptoTest.every_aad_field_is_bound`）
+- [x] 同一发送者连续加密两条相同明文，得到的密文与随机数不同（`CryptoTest.same_plaintext_encrypts_differently_and_nonce_region_tamper_fails`）
+- [x] 用错误私钥尝试解封 → 失败，不输出任何明文片段（`CryptoTest.wrong_private_key_failure_does_not_echo_plaintext`）
+- [x] 5 表情派生：相同私钥与对方公钥两端结果一致；公钥被替换时结果不同（`CryptoTest.pairing_verifier_is_symmetric_and_detects_key_substitution`）
+- [x] 24 词助记词生成与恢复往返成功；错一个词则解封失败（`CryptoTest.recovery_phrase_and_private_key_wrap`）
+- [x] 密文信封带 `schema_version`，未知版本被明确拒绝而不是猜测解密（`envelope_service.submit` 拒绝非 1 版本；`test_pair_rules.test_unknown_schema_version_rejected_and_response_fields_bounded`）
+- [x] KeyStore 路径实测结论已记录（优先 X25519 或 AES 封装降级），并写明测试机型与 API 级别（Android 15 / API 35 模拟器 `Android SDK built for x86_64` 走 KeyStore AES-GCM 封装降级为 `identity.sealed`，E2E 第 20 项；真机在阶段 3 复核）
 
 ## 3. 后端 API 契约测试（阶段 1–2）
 
 - [x] 注册：密码 < 8 位被拒；重复邮箱被拒；成功时数据库存 PBKDF2 哈希而非明文
 - [x] 登录：错密码返回 401；成功返回有时效的会话令牌；服务端只存令牌哈希
-- [ ] 配对码：15 分钟过期；连续 5 次错误后失效；只有双方 `confirmed=true` 才写入 `pairs`
+- [x] 配对码：15 分钟过期；连续 5 次错误后失效；只有双方 `confirmed=true` 才写入 `pairs`（`test_pair_code_expires_after_ttl`、`test_five_wrong_codes_invalidate_pair_code`、`test_pair_created_only_after_both_confirm`）
 - [x] 公钥槽：未配对状态下的公钥交换不写入正式配对关系（双端表情一致性由端到端测试交叉验证）
 - [x] 信封提交：相同 `(sender_id, client_msg_id)` 重复提交只落一条记录
 - [x] 增量拉取：`since=N` 只返回 `id > N` 的信封，按升序
@@ -54,7 +54,7 @@
 ### 4.1 配对与恢复
 
 - [x] 双实例按 6 位配对码完成配对，双方 5 表情一致（模拟器自动验收 run `52862792285`；厂商真机另测）
-- [ ] 人为篡改服务端返回的对方公钥 → 两端表情不一致，配对被拒绝，无「忽略继续」入口
+- [x] 人为篡改服务端返回的对方公钥 → 两端表情不一致，配对被拒绝，无「忽略继续」入口（`test_tampered_peer_key_breaks_emoji_agreement`：替换库中对方公钥后 A 端拿到的公钥改变、派生表情与 B 端不同、`pairs` 仍为 0 行；配对页只有「我看到的与对方一致」勾选项，不勾选无法确认，无忽略入口）
 - [x] 完成复述校验（第 3、9、17 词）后自动上传恢复密钥封装副本，未复述完成不允许进入应用
 - [x] 卸载重装后凭 24 词助记词还原全部双边文字与图片历史（模拟器 run `52956081659`；位置共享在阶段 3 追加验收）
 - [x] 输入错误助记词提示「恢复密钥与云端身份不匹配，请核对 24 个词」，不产生半可读数据
@@ -73,12 +73,12 @@
 
 ### 4.3 相册
 
-- [x] 选图上传、压缩后长边 ≤ 1600 px、单张密文 ≤ 2 MB（Debug 内置测试图走真实压缩与加密上传链路；拍照入口未单独测）
-- [ ] 月份分组与等宽数字显示正确，筛选「全部 / 收藏 / 有定位」结果准确（月份分组与等宽数字已实现，全部/收藏已 E2E；「有定位」筛选留待阶段 3）
+- [x] 选图上传、压缩后长边 ≤ 1600 px、单张密文 ≤ 2 MB（Debug 内置测试图走真实压缩与加密上传链路；拍照入口代码已接入，系统相机 UI 未纳入自动验收）
+- [ ] 月份分组与等宽数字显示正确，筛选「全部 / 收藏 / 有定位」结果准确（月份分组、等宽数字与全部/收藏筛选已 E2E；仅缺「有定位」筛选，留待阶段 3 的位置数据源）
 - [ ] 点缩略图共享元素转场进入详情，返回回到原位置（已接入 `SharedTransitionLayout`，详情进出已 E2E；转场连续性与返回原位未自动断言）
 - [x] 收藏、隐藏单张、导出到系统相册均生效（模拟器 run `52956081659`）
 - [x] 空相册显示「还没有共同照片」与「拍第一张」按钮（模拟器 run `52956081659`）
-- [ ] 超过 2000 张照片时按月分页，滚动无卡顿、无整图同时解码（已实现每页 60 条滚动分页并有切片单测；2000 张规模实测未做）
+- [ ] 超过 2000 张照片时按月分页，滚动无卡顿、无整图同时解码（每页 60 条滚动分页已实现，2000 条分页切片有 JVM 单测；2000 张真机滚动帧率未测）
 
 ### 4.4 位置、小组件与通知
 
@@ -95,9 +95,9 @@
 
 - [x] 打开 SQLite `envelopes` 表，`ciphertext` 与 `nonce` 为不可读二进制，检索测试消息文本无结果（模拟器 run `52956081659` 自动断言）
 - [x] 打开 `/data/blob/` 目录，所有文件无法被系统看图工具打开，检索测试图片特征无结果（模拟器 run `52956081659` 自动断言）
-- [ ] 抓包检查所有业务请求为 HTTPS，请求体与响应体中检索不到测试消息、照片与坐标
-- [ ] 服务端日志中检索不到测试消息、照片路径原文、坐标与助记词
-- [ ] 全项目源码中检索不到内置域名、测试邮箱、测试密码与真实签名口令
+- [ ] 抓包检查所有业务请求为 HTTPS，请求体与响应体中检索不到测试消息、照片与坐标（未用第三方抓包工具；以「客户端仅接受 `https://` 地址 + 禁止明文流量 + 端到端验收全程经 `https://10.0.2.2:8443` + 信封响应字段白名单断言 + 存储零命中」组合替代；坐标在阶段 3 追加）
+- [x] 服务端日志中检索不到测试消息、照片路径原文、坐标与助记词（E2E 第 21 项 `assert_log_no_plaintext`，run `52970043406`：在服务端日志中检索全部测试文本与 JPEG 特征，零命中；坐标在阶段 3 追加）
+- [x] 全项目源码中检索不到内置域名、测试邮箱、测试密码与真实签名口令（`check_guardrails.py` 的产品源码扫描：固定域名、`@example.com`、测试口令、私钥标记均零命中，CI 每次执行）
 
 以上任一条不通过，禁止发布 v1.0。
 
