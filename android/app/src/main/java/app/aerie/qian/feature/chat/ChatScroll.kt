@@ -27,6 +27,7 @@ fun rememberChatBottomStick(listState: LazyListState) {
             if (!countChanged || !prevBottom) {
                 prevBottom = last >= count - 1
             }
+            android.util.Log.i("AerieList", "count=$count last=$last bottom=$prevBottom")
             prevCount = count
         }
     }
