@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """恢复密钥封装副本接口：服务端只中转密文，不持有助记词。"""
 
 from __future__ import annotations

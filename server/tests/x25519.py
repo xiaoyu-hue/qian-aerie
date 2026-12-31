@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """测试辅助：纯标准库 X25519 与 HKDF-SHA256，用于与 Android Tink 实现交叉验证。"""
 
 from __future__ import annotations

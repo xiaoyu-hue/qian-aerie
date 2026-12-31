@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """配对规则、信封版本与响应字段的补充验收测试。"""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """健康检查与启动校验（零额外依赖，直接起真实 HTTP 服务）。"""
 
 from __future__ import annotations

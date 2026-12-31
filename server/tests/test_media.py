@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """阶段 2A 密文文件服务测试：幂等、越权、配额与随机路径。"""
 
 from __future__ import annotations

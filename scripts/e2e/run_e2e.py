@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """在 Android 模拟器上用 Appium 单会话 + 双包名切换，自动完成阶段 1 验收。"""
 
 from __future__ import annotations
@@ -186,26 +189,32 @@ def tap_nav(driver, label: str, timeout: int = 15) -> None:
     raise AssertionError(f"找不到导航「{label}」；当前页面：{texts(driver)}")
 
 
+def screen_size() -> tuple[int, int]:
+    """读取当前生效的屏幕分辨率（含 wm size 临时覆盖）。"""
+    sizes = re.findall(r"(\d+)x(\d+)", adb(["shell", "wm", "size"]))
+    if not sizes:
+        raise AssertionError("无法读取屏幕尺寸")
+    return int(sizes[-1][0]), int(sizes[-1][1])
+
+
 def swipe_up(driver) -> None:
-    """只在消息列表区域内小步滑动（约四分之一屏），避免一屏跳过多条消息。"""
-    size = driver.get_window_size()
-    driver.swipe(
-        size["width"] // 2,
-        int(size["height"] * 0.46),
-        size["width"] // 2,
-        int(size["height"] * 0.22),
-        400,
+    """手指向上滑（看更新的消息）；用 adb 直接注入坐标，避免驱动端窗口尺寸缓存不一致。"""
+    width, height = screen_size()
+    adb(
+        [
+            "shell", "input", "swipe", str(width // 2), str(int(height * 0.46)),
+            str(width // 2), str(int(height * 0.22)), "300",
+        ]
     )
 
 
 def swipe_down(driver) -> None:
-    size = driver.get_window_size()
-    driver.swipe(
-        size["width"] // 2,
-        int(size["height"] * 0.22),
-        size["width"] // 2,
-        int(size["height"] * 0.46),
-        400,
+    width, height = screen_size()
+    adb(
+        [
+            "shell", "input", "swipe", str(width // 2), str(int(height * 0.22)),
+            str(width // 2), str(int(height * 0.46)), "300",
+        ]
     )
 
 
@@ -213,27 +222,49 @@ def scan_collect(driver) -> set[str]:
     return set(texts(driver)) | set(descs(driver))
 
 
-def wait_all_scrolling(driver, expected: list[str], timeout: int = 120) -> None:
-    """先小步回顶（页面不再变化即到顶），再小步向下扫描直到期望文本/描述全部出现。"""
-    remaining = set(expected) - scan_collect(driver)
-    if not remaining:
-        return
-    prev = None
-    for _ in range(40):
+def scroll_to_top(driver, remaining: set[str], max_steps: int = 40) -> None:
+    """小步回顶：页面文本连续两次不变即判定到顶；过程中收集剩余期望项。"""
+    prev = tuple(texts(driver))
+    stable = 0
+    for _ in range(max_steps):
         if not remaining:
             return
-        state = tuple(texts(driver))
-        if state == prev:
-            break
-        prev = state
         swipe_down(driver)
         time.sleep(0.3)
         remaining -= scan_collect(driver)
+        cur = tuple(texts(driver))
+        if cur == prev:
+            stable += 1
+            if stable >= 2:
+                return
+        else:
+            stable = 0
+            prev = cur
+
+
+def wait_all_scrolling(driver, expected: list[str], timeout: int = 120) -> None:
+    """先小步回顶，再小步向下扫描直到期望文本/描述全部出现；两端以页面稳定判定。"""
+    remaining = set(expected) - scan_collect(driver)
+    if not remaining:
+        return
+    scroll_to_top(driver, remaining)
+    if not remaining:
+        return
     deadline = time.time() + timeout
+    prev = tuple(texts(driver))
+    stable = 0
     while remaining and time.time() < deadline:
         swipe_up(driver)
-        time.sleep(0.45)
+        time.sleep(0.35)
         remaining -= scan_collect(driver)
+        cur = tuple(texts(driver))
+        if cur == prev:
+            stable += 1
+            if stable >= 2:
+                break
+        else:
+            stable = 0
+            prev = cur
     if remaining:
         raise AssertionError(f"滚动查找未找到 {sorted(remaining)}；当前页面：{texts(driver)}")
 
@@ -724,7 +755,7 @@ def main() -> int:
         # 离线消息，显示次序必须与发送次序一致（cached() 对同秒时间戳按信封顺序稳定排序）
         activate(driver, APK_A)
         tap_nav(driver, "消息")
-        for _ in range(8):
+        for _ in range(16):
             swipe_down(driver)
         checked_pairs = 0
         pages = []
@@ -861,6 +892,9 @@ def main() -> int:
         tap_nav(driver, "我的", 15)
         wait_text(driver, "加密边界", 15)
         time.sleep(0.6)
+        # 向上滚一段，把仅 Debug 构建可见的「测试工具」区块滚出展示范围
+        swipe_up(driver)
+        time.sleep(0.8)
         driver.get_screenshot_as_file(str(report_dir / "05_settings.png"))
         adb(["shell", "wm", "size", "reset"])
         adb(["shell", "wm", "density", "reset"])

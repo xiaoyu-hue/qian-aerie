@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """密文文件元数据访问层。服务端不解析文件内容，也不保存文件名或 MIME。"""
 
 from __future__ import annotations

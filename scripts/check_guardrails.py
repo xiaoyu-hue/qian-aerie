@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """CI 护栏：源码体量与禁止项检查。"""
 
 from __future__ import annotations

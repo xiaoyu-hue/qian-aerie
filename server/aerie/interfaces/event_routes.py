@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """SSE 实时提醒：只推送信封 ID，不含内容；长连接期间不占用数据库连接。"""
 
 from __future__ import annotations

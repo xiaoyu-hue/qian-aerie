@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """密文文件 HTTP 接口。只接收与返回二进制字节，不推断文件类型。"""
 
 from __future__ import annotations

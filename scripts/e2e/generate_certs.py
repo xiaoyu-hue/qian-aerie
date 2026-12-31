@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """生成仅用于自动化验收的临时 CA 与服务器证书；私钥不写入仓库。"""
 
 from __future__ import annotations

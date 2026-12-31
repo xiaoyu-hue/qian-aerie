@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """恢复密钥封装副本的存取用例。服务端只保存密文，不掌握助记词。"""
 
 from __future__ import annotations

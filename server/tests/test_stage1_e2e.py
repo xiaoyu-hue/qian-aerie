@@ -1,3 +1,6 @@
+# Copyright 2027 xiaoyu-hue and Aerie contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """阶段 1 双设备端到端验收：配对、表情确认、SSE、密文、自留副本、恢复备份与幂等。"""
 
 from __future__ import annotations
