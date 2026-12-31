@@ -26,7 +26,7 @@ jobs:
       - name: 安装后端与自动化依赖
         run: |
           pip install -r server/requirements.lock
-          pip install Appium-Python-Client
+          pip install Appium-Python-Client Pillow
           npm install -g appium@3
           appium driver install uiautomator2
 

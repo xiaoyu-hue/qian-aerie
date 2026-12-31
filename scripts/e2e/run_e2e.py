@@ -22,6 +22,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 PHRASE = "今晚吃面"
 REPLY = "我也吃面"
+RECALL_PHRASE = "这条稍后撤回"
 EMOJI_SET = set("🌿🏡☕🌙🕊🍃🫖✨🌾🪴")
 APK_A = "app.aerie.qian"
 APK_B = "app.aerie.qian.b"
@@ -35,6 +36,19 @@ def adb(args: list[str], timeout: int = 120) -> str:
 
 def texts(driver) -> list[str]:
     return [html.unescape(item) for item in re.findall(r'text="([^"]*)"', driver.page_source)]
+
+
+def descs(driver) -> list[str]:
+    return [html.unescape(item) for item in re.findall(r'content-desc="([^"]*)"', driver.page_source)]
+
+
+def wait_desc(driver, text: str, timeout: int = 30) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if text in descs(driver):
+            return
+        time.sleep(0.4)
+    raise AssertionError(f"未找到描述「{text}」；当前描述：{descs(driver)}")
 
 
 def wait_text(driver, text: str, timeout: int = 25) -> None:
@@ -59,6 +73,19 @@ def wait_any(driver, predicate, label: str, timeout: int = 25) -> str:
 def tap_text(driver, text: str, timeout: int = 25) -> None:
     wait_text(driver, text, timeout)
     driver.find_element(By.XPATH, f'//*[@text="{text}"]').click()
+
+
+def long_press_text(driver, text: str, timeout: int = 25) -> None:
+    wait_text(driver, text, timeout)
+    el = driver.find_element(By.XPATH, f'//*[@text="{text}"]')
+    driver.execute_script("mobile: longClickGesture", {"elementId": el.id})
+
+
+def send_photo(driver) -> None:
+    tap_text(driver, "图片")
+    label = wait_any(driver, lambda s: "aerie_test" in s or "test.jpg" in s, "测试图片条目", 20)
+    tap_text(driver, label)
+    wait_desc(driver, "共享照片", 30)
 
 
 def edits(driver, count: int, timeout: int = 20) -> list:
@@ -186,14 +213,17 @@ def assert_no_plaintext(db_path: Path, blob_dir: Path) -> None:
             )
             assert PHRASE.encode("utf-8") not in blob, f"表 {table} 中出现明文"
             assert REPLY.encode("utf-8") not in blob, f"表 {table} 中出现明文"
+            assert RECALL_PHRASE.encode("utf-8") not in blob, f"表 {table} 中出现明文"
     finally:
         conn.close()
     if blob_dir.exists():
         for path in blob_dir.rglob("*"):
             if path.is_file():
                 raw = path.read_bytes()
+                assert b"\xff\xd8\xff" not in raw, "服务端出现未加密 JPEG 图片"
                 assert PHRASE.encode("utf-8") not in raw
                 assert REPLY.encode("utf-8") not in raw
+                assert RECALL_PHRASE.encode("utf-8") not in raw
 
 
 def main() -> int:
@@ -259,6 +289,33 @@ def main() -> int:
         wait_text(driver, REPLY, 30)
         report["steps"].append("双向密文消息送达")
 
+        activate(driver, APK_A)
+        fill(driver, [RECALL_PHRASE])
+        tap_text(driver, "发送")
+        activate(driver, APK_B)
+        wait_text(driver, RECALL_PHRASE, 30)
+        activate(driver, APK_A)
+        long_press_text(driver, RECALL_PHRASE)
+        tap_text(driver, "撤回")
+        wait_text(driver, "你撤回了一条消息", 20)
+        activate(driver, APK_B)
+        wait_text(driver, "对方撤回了一条消息", 20)
+        report["steps"].append("2 分钟内撤回两端生效")
+
+        activate(driver, APK_A)
+        send_photo(driver)
+        activate(driver, APK_B)
+        wait_desc(driver, "共享照片", 30)
+        report["steps"].append("图片加密收发成功")
+
+        tap_text(driver, "时刻")
+        wait_desc(driver, "共同照片", 20)
+        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
+        wait_text(driver, "时刻详情", 20)
+        tap_text(driver, "返回")
+        wait_text(driver, "时刻", 20)
+        report["steps"].append("相册网格与详情进出正常")
+
         assert_no_plaintext(db_path, blob_dir)
         report["steps"].append("服务端明文零命中")
 
@@ -279,7 +336,9 @@ def main() -> int:
         tap_text(driver, "恢复并进入")
         wait_text(driver, PHRASE, 30)
         wait_text(driver, REPLY, 30)
-        report["steps"].append("卸载重装后用 24 词恢复双边历史")
+        tap_text(driver, "时刻")
+        wait_desc(driver, "共同照片", 25)
+        report["steps"].append("卸载重装后用 24 词恢复文字与图片历史")
 
         sealed = adb(["shell", "run-as", APK_A, "ls", "files/identity.sealed"])
         assert "identity.sealed" in sealed
