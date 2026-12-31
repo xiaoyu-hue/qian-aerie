@@ -151,8 +151,9 @@ def optimistic_insert_ms() -> int:
 def hide_keyboard(driver) -> None:
     """输入后软键盘会挡住页面底部按钮：仅在键盘可见时用 BACK 收起。"""
     try:
-        state = driver.execute_script("mobile: isKeyboardShown") or {}
-        if state.get("isKeyboardShown"):
+        state = driver.execute_script("mobile: isKeyboardShown")
+        shown = state if isinstance(state, bool) else bool((state or {}).get("isKeyboardShown"))
+        if shown:
             adb(["shell", "input", "keyevent", "4"])
             time.sleep(0.4)
     except Exception:
