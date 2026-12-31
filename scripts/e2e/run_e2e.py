@@ -229,18 +229,25 @@ def typed_as_expected(value: str, actual: str) -> bool:
 
 
 def type_into(driver, field, value: str) -> None:
-    """点击聚焦后广播输入，并回读字段文本确认落盘；输入连接未就绪时广播会被
-    输入法丢弃，因此校验失败就重新点击重试，最多 4 次。"""
-    encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+    """字段输入：ASCII 直接用 Appium 输入（不依赖输入法状态），中文走
+    ADBKeyboard 广播；校验失败则重新点击、重设输入法再试，最多 4 次。"""
     last = ""
-    for _ in range(4):
+    for attempt in range(4):
         field.click()
+        time.sleep(0.3)
+        field.clear()
         adb(["shell", "am", "broadcast", "-a", "ADB_CLEAR_TEXT"])
-        adb(["shell", "am", "broadcast", "-a", "ADB_INPUT_B64", "--es", "msg", encoded])
+        if all(ord(char) < 128 for char in value):
+            field.send_keys(value)
+        else:
+            encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+            adb(["shell", "am", "broadcast", "-a", "ADB_INPUT_B64", "--es", "msg", encoded])
         time.sleep(0.6)
         last = field.get_attribute("text") or ""
         if typed_as_expected(value, last):
             return
+        adb(["shell", "ime", "set", "com.android.adbkeyboard/.AdbIME"])
+        time.sleep(1)
     raise AssertionError(f"输入未生效：期望 {value[:10]!r}，实际 {last!r}")
 
 
