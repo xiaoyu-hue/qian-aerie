@@ -36,6 +36,8 @@ class MessageUseCase(
     private val outbox: Outbox,
     private val mediaStore: MediaStore,
 ) {
+    /** 已解密明文缓存：发送与刷新每次都重算 cached()，历史消息不必再做 HPKE 解密。 */
+    private val plainCache = java.util.concurrent.ConcurrentHashMap<String, String>()
     fun cached(): List<ChatMessage> {
         val identity = vault.loadOrCreate()
         val result = mutableListOf<ChatMessage>()
@@ -43,7 +45,7 @@ class MessageUseCase(
         val readUpTo = mutableSetOf<String>()
         store.load().forEach { item ->
             val encrypted = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
-            val plain = decryptOrNull(encrypted, identity, item.aad) ?: return@forEach
+            val plain = decryptCached(item.clientMsgId, encrypted, identity, item.aad) ?: return@forEach
             when (item.kind) {
                 "text" -> result.add(
                     ChatMessage(
@@ -84,7 +86,7 @@ class MessageUseCase(
             }
             // 已读/撤回回执在发件箱里排队时不是聊天气泡，不能按正文渲染
             if (item.kind != "text" && item.kind != "media") return@forEach
-            val plain = decryptOrNull(item.selfCiphertextB64, identity, item.aad) ?: return@forEach
+            val plain = decryptCached(item.clientMsgId, item.selfCiphertextB64, identity, item.aad) ?: return@forEach
             if (result.any { it.key == item.clientMsgId }) return@forEach
             val text = if (item.kind == "media") "" else plain
             val mediaId = if (item.kind == "media") {
@@ -247,6 +249,18 @@ class MessageUseCase(
         val incoming = (0 until array.length()).map { i -> parseEnvelope(array.getJSONObject(i)) }
         store.merge(incoming)
         cached()
+    }
+
+    private fun decryptCached(
+        key: String,
+        encoded: String,
+        identity: app.aerie.qian.core.crypto.IdentityKeyPair,
+        aad: String,
+    ): String? {
+        plainCache[key]?.let { return it }
+        val plain = decryptOrNull(encoded, identity, aad) ?: return null
+        plainCache[key] = plain
+        return plain
     }
 
     private fun decryptOrNull(
