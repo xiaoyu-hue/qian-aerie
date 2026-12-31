@@ -30,9 +30,9 @@ im = Image.new("RGB", (640, 480), (250, 225, 215))
 ImageDraw.Draw(im).rectangle((100, 100, 540, 380), fill=(196, 118, 104))
 im.save(out, quality=85)
 PY
-adb push "$RUNNER_TEMP/e2e-data/aerie_test.jpg" /sdcard/Pictures/aerie_test.jpg
+adb push "$RUNNER_TEMP/e2e-data/aerie_test.jpg" /sdcard/Download/aerie_test.jpg
 adb shell content insert --uri content://media/external/images/media \
-  --bind _data:s:/sdcard/Pictures/aerie_test.jpg --bind mime_type:s:image/jpeg || true
+  --bind _data:s:/sdcard/Download/aerie_test.jpg --bind mime_type:s:image/jpeg || true
 
 echo "=== E2E: 安装中文输入法 ==="
 adb install -r "$RUNNER_TEMP/ADBKeyboard.apk"
