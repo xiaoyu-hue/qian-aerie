@@ -148,8 +148,20 @@ def optimistic_insert_ms() -> int:
     return max(int(value) for value in matches)
 
 
+def hide_keyboard(driver) -> None:
+    """输入后软键盘会挡住页面底部按钮：点击前收起，避免坐标落到键盘上。"""
+    try:
+        if driver.is_keyboard_shown():
+            driver.hide_keyboard()
+            time.sleep(0.3)
+    except Exception:
+        adb(["shell", "input", "keyevent", "4"])
+        time.sleep(0.3)
+
+
 def tap_text(driver, text: str, timeout: int = 25) -> None:
     wait_text(driver, text, timeout)
+    hide_keyboard(driver)
     driver.find_element(By.XPATH, f'//*[@text="{text}"]').click()
 
 
@@ -159,6 +171,7 @@ def tap_nav(driver, label: str, timeout: int = 15) -> None:
     while time.time() < deadline:
         elements = driver.find_elements(By.XPATH, f'//*[@text="{label}"]')
         if elements:
+            hide_keyboard(driver)
             elements[-1].click()
             return
         time.sleep(0.4)
