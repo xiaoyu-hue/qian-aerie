@@ -591,9 +591,9 @@ def main() -> int:
         receipt_switch = WebDriverWait(driver, 15).until(
             lambda d: d.find_element(By.XPATH, '//*[@content-desc="已读回执开关"]')
         )
-        if "true" in (receipt_switch.get_attribute("checked") or "").lower():
-            receipt_switch.click()
-            time.sleep(0.5)
+        # Compose 开关在 UIAutomator 中读不到 checked 值：默认为开，直接点按一次关闭
+        receipt_switch.click()
+        time.sleep(0.5)
         activate(driver, APK_A)
         fill(driver, [TOGGLE_TEXT])
         tap_text(driver, "发送")
@@ -613,8 +613,9 @@ def main() -> int:
         receipt_switch = WebDriverWait(driver, 15).until(
             lambda d: d.find_element(By.XPATH, '//*[@content-desc="已读回执开关"]')
         )
-        if "false" in (receipt_switch.get_attribute("checked") or "").lower():
-            receipt_switch.click()
+        # 此前已关闭：再点按一次恢复开启
+        receipt_switch.click()
+        time.sleep(0.5)
 
         # 收藏、按收藏筛选、隐藏、导出（B 端两张照片）
         activate(driver, APK_B)
