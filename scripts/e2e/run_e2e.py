@@ -424,10 +424,10 @@ def album_swipe(driver, pause: float = 0.2) -> None:
     size = driver.get_window_size()
     driver.swipe(
         size["width"] // 2,
-        int(size["height"] * 0.72),
+        int(size["height"] * 0.74),
         size["width"] // 2,
-        int(size["height"] * 0.28),
-        260,
+        int(size["height"] * 0.18),
+        300,
     )
     time.sleep(pause)
 
@@ -896,7 +896,7 @@ def main() -> int:
 
         # 返回原位：滚到比顶部月份更早的月份后进详情，返回后必须仍停在该月份
         months_before: set[str] = set()
-        for _ in range(60):
+        for _ in range(90):
             album_swipe(driver)
             current = visible_months(driver)
             if current and top_month not in current:
