@@ -4,6 +4,23 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import app.aerie.qian.domain.usecase.ChatMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** 当前列表是否停在底部（空列表视为底部）。 */
+fun LazyListState.isAtBottom(): Boolean {
+    val info = layoutInfo
+    if (info.totalItemsCount == 0) return true
+    return (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= info.totalItemsCount - 1
+}
+
+/** 滚到最后一项（消息数 + 日期分组数）。 */
+fun scrollToLatest(scope: CoroutineScope, listState: LazyListState, messages: List<ChatMessage>) {
+    if (messages.isEmpty()) return
+    val days = messages.map { dayLabel(it.time) }.distinct().size
+    scope.launch { listState.scrollToItem(messages.size + days - 1) }
+}
 
 /**
  * 滚动锚定：用户停在底部时，新消息上屏自动滚到最新一条；

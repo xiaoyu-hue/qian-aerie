@@ -59,6 +59,7 @@ fun ChatScreen(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     rememberChatBottomStick(listState)
+    fun replaceMessages(list: List<ChatMessage>) { messages.clear(); messages.addAll(list); mediaVersion++; offline = false; error = "" }
     val signal = remember { Channel<Unit>(Channel.CONFLATED) }
     fun handleImageUri(uri: android.net.Uri) {
         scope.launch {
@@ -69,13 +70,7 @@ fun ChatScreen(container: AppContainer) {
                     container.message.cached()
                 }
             }
-            result.onSuccess { list ->
-                messages.clear()
-                messages.addAll(list)
-                mediaVersion++
-                offline = false
-                error = ""
-            }.onFailure {
+            result.onSuccess { replaceMessages(it) }.onFailure {
                 offline = true
                 error = it.message.orEmpty()
             }
@@ -126,11 +121,10 @@ fun ChatScreen(container: AppContainer) {
             }
         }
         result.onSuccess { list ->
-            messages.clear()
-            messages.addAll(list)
-            mediaVersion++
-            offline = false
-            error = ""
+            val stick = listState.isAtBottom()
+            replaceMessages(list)
+            // 原地刷新后 LazyColumn 锚点可能停在上一条，底部用户继续保持贴底
+            if (stick) scrollToLatest(scope, listState, list)
             android.util.Log.i("AerieList", "refresh size=${list.size}")
         }.onFailure {
             offline = true

@@ -82,6 +82,8 @@ class MessageUseCase(
                 )
                 return@forEach
             }
+            // 已读/撤回回执在发件箱里排队时不是聊天气泡，不能按正文渲染
+            if (item.kind != "text" && item.kind != "media") return@forEach
             val plain = decryptOrNull(item.selfCiphertextB64, identity, item.aad) ?: return@forEach
             if (result.any { it.key == item.clientMsgId }) return@forEach
             val text = if (item.kind == "media") "" else plain
