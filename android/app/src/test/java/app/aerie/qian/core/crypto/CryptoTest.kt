@@ -56,7 +56,7 @@ class CryptoTest {
         val fromA = PairingVerifier.derive(a.privateKey, b.publicKey)
         val fromB = PairingVerifier.derive(b.privateKey, a.publicKey)
         val fromEvil = PairingVerifier.derive(a.privateKey, evil.publicKey)
-        assertEquals(5, fromA.size)
+        assertEquals(PairingVerifier.COUNT, fromA.size)
         assertEquals(fromA, fromB)
         assertNotEquals(fromA, fromEvil)
     }

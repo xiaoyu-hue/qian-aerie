@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -26,6 +27,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import app.aerie.qian.R
 import app.aerie.qian.AppContainer
 import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
 import app.aerie.qian.domain.usecase.AlbumFilter
@@ -39,7 +42,12 @@ import app.aerie.qian.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 private val Tabs = listOf("我们", "消息", "时刻", "我的")
-private val TabIcons = listOf("⌂", "✉", "◷", "☺")
+private val TabIcons = listOf(
+    R.drawable.ic_tab_home,
+    R.drawable.ic_tab_chat,
+    R.drawable.ic_tab_album,
+    R.drawable.ic_tab_settings,
+)
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -88,7 +96,7 @@ fun AerieShell(container: AppContainer) {
                             NavigationBarItem(
                                 selected = selected == index,
                                 onClick = { selected = index },
-                                icon = { Text(TabIcons[index]) },
+                                icon = { Icon(painterResource(TabIcons[index]), contentDescription = null) },
                                 label = { Text(label) },
                             )
                         }

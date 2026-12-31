@@ -11,7 +11,7 @@ private object Palette {
     val Paper = Color(0xFFFDF9F5)
     val Surface = Color(0xFFF4E8E1)
     val SurfaceElevated = Color(0xFFFAF3EE)
-    val ClayRose = Color(0xFFA85A52)
+    val ClayRose = Color(0xFF9F5149)
     val ClayRoseLight = Color(0xFFDE9489)
     val OnClayRose = Color(0xFFFFFFFF)
     val OnClayRoseDark = Color(0xFF2A1714)

@@ -10,6 +10,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/** 指数退避：第 n 次失败后等待 2^n 秒，最长 60 秒。纯函数便于单测。 */
+internal fun retryDelayMs(attempts: Int): Long =
+    (1_000L shl minOf(attempts, 6)).coerceAtMost(60_000L)
+
 data class OutboxItem(
     val clientMsgId: String,
     val aad: String,
@@ -67,9 +71,10 @@ class Outbox(context: Context, private val vault: KeyStoreVault) {
     fun markFailure(clientMsgId: String) = synchronized(lock) {
         val updated = allMutable().map { item ->
             if (item.clientMsgId == clientMsgId) {
-                val attempts = item.attempts + 1
-                val delayMs = (1_000L shl minOf(attempts, 6)).coerceAtMost(60_000L)
-                item.copy(attempts = attempts, nextRetryAt = System.currentTimeMillis() + delayMs)
+                item.copy(
+                    attempts = item.attempts + 1,
+                    nextRetryAt = System.currentTimeMillis() + retryDelayMs(item.attempts + 1),
+                )
             } else item
         }
         write(updated)
