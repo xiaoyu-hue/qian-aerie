@@ -4,10 +4,10 @@ import android.content.Context
 import android.net.Uri
 import app.aerie.qian.core.crypto.HpkeCipher
 import app.aerie.qian.core.crypto.IdentityKey
-import app.aerie.qian.core.crypto.IdentityKeyPair
 import app.aerie.qian.core.crypto.KeyStoreVault
 import app.aerie.qian.core.crypto.MediaCipher
 import app.aerie.qian.core.media.ImageCompressor
+import app.aerie.qian.core.media.MediaMetadata
 import app.aerie.qian.core.network.AerieClient
 import app.aerie.qian.core.network.Json
 import app.aerie.qian.core.storage.EnvelopeStore
@@ -110,28 +110,12 @@ class MediaMessageUseCase(
         val identity = vault.loadOrCreate()
         for (item in store.load().filter { it.kind == "media" }) {
             val encoded = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
-            val plain = decrypt(encoded, identity, item.aad) ?: continue
+            val plain = MediaMetadata.decrypt(encoded, item.aad, identity) ?: continue
             val obj = runCatching { JSONObject(plain) }.getOrNull() ?: continue
             if (obj.optString("media_id") == mediaId) return obj
         }
         return null
     }
-
-    private fun decrypt(
-        encoded: String,
-        identity: IdentityKeyPair,
-        aad: String,
-    ): String? = runCatching {
-        String(
-            HpkeCipher.decrypt(
-                IdentityKey.fromBase64(encoded),
-                identity.privateKey,
-                identity.publicKey,
-                aad,
-            ),
-            Charsets.UTF_8,
-        )
-    }.getOrNull()
 
     fun cachedFile(mediaId: String) = mediaStore.file(mediaId).takeIf { it.isFile }
 }

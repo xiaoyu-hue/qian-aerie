@@ -23,6 +23,10 @@ class Preferences(context: Context) {
         get() = prefs.getString("account_id", "").orEmpty()
         set(value) = prefs.edit().putString("account_id", value).apply()
 
+    var email: String
+        get() = prefs.getString("email", "").orEmpty()
+        set(value) = prefs.edit().putString("email", value).apply()
+
     var pairId: String
         get() = prefs.getString("pair_id", "").orEmpty()
         set(value) = prefs.edit().putString("pair_id", value).apply()
@@ -50,6 +54,14 @@ class Preferences(context: Context) {
     var lastReadMsgId: String
         get() = prefs.getString("last_read_msg_id", "").orEmpty()
         set(value) = prefs.edit().putString("last_read_msg_id", value).apply()
+
+    var pairedSince: Long
+        get() = prefs.getLong("paired_since", 0L)
+        set(value) = prefs.edit().putLong("paired_since", value).apply()
+
+    var theme: String
+        get() = prefs.getString("theme", "system").orEmpty()
+        set(value) = prefs.edit().putString("theme", value).apply()
 
     fun clearSession() {
         prefs.edit().remove("token").remove("pair_id").apply()

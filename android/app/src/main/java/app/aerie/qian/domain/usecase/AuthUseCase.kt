@@ -22,6 +22,7 @@ class AuthUseCase(
         val obj = Json.objectOf(body)
         prefs.token = obj.getString("token")
         prefs.accountId = obj.getJSONObject("account").getString("id")
+        prefs.email = email
         ensureIdentity()
     }
 
@@ -34,6 +35,7 @@ class AuthUseCase(
         val obj = Json.objectOf(body)
         prefs.token = obj.getString("token")
         prefs.accountId = obj.getJSONObject("account").getString("id")
+        prefs.email = email
         ensureIdentity()
     }
 

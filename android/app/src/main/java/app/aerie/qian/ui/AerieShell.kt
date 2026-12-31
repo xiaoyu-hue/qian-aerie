@@ -1,9 +1,11 @@
 package app.aerie.qian.ui
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -14,13 +16,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import app.aerie.qian.AppContainer
+import app.aerie.qian.feature.album.AlbumScreen
+import app.aerie.qian.feature.album.PhotoDetailScreen
 import app.aerie.qian.feature.auth.AuthScreen
 import app.aerie.qian.feature.chat.ChatScreen
+import app.aerie.qian.feature.home.HomeScreen
 import app.aerie.qian.feature.pairing.PairingScreen
+import app.aerie.qian.feature.settings.SettingsScreen
 
 private val Tabs = listOf("我们", "消息", "时刻", "我的")
 
@@ -29,6 +33,7 @@ fun AerieShell(container: AppContainer) {
     var authenticated by remember { mutableStateOf(container.prefs.token.isNotEmpty()) }
     var paired by remember { mutableStateOf(container.prefs.pairId.isNotEmpty()) }
     var selected by remember { mutableIntStateOf(1) }
+    var openPhoto by remember { mutableStateOf<String?>(null) }
 
     if (!authenticated) {
         AuthScreen(container) { authenticated = true }
@@ -39,36 +44,51 @@ fun AerieShell(container: AppContainer) {
         return
     }
 
-    Scaffold(bottomBar = {
-        NavigationBar {
-            Tabs.forEachIndexed { index, label ->
-                NavigationBarItem(
-                    selected = selected == index,
-                    onClick = { selected = index },
-                    icon = { Text("·") },
-                    label = { Text(label) },
-                )
+    AnimatedContent(
+        targetState = openPhoto,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "photo-transition",
+    ) { photoId ->
+        if (photoId != null) {
+            PhotoDetailScreen(container, photoId, onBack = { openPhoto = null })
+        } else {
+            Scaffold(bottomBar = {
+                NavigationBar {
+                    Tabs.forEachIndexed { index, label ->
+                        NavigationBarItem(
+                            selected = selected == index,
+                            onClick = { selected = index },
+                            icon = { Text("·") },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }) { padding ->
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                ) {
+                when (selected) {
+                    0 -> HomeScreen(
+                        container,
+                        onOpenChat = { selected = 1 },
+                        onOpenAlbum = { selected = 2 },
+                        onTakePhoto = { selected = 1 },
+                    )
+                    1 -> ChatScreen(container)
+                    2 -> AlbumScreen(
+                        container,
+                        onOpenPhoto = { openPhoto = it },
+                        onTakePhoto = { selected = 1 },
+                    )
+                    3 -> SettingsScreen(container, onSignedOut = {
+                        authenticated = false
+                        paired = false
+                        selected = 1
+                        openPhoto = null
+                    })
+                }
+                }
             }
         }
-    }) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            when (selected) {
-                1 -> ChatScreen(container)
-                else -> PlaceholderScreen(Tabs[selected])
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Text("将在后续阶段实现", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
