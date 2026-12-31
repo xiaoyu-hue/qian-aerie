@@ -571,12 +571,8 @@ def main() -> int:
         activate(driver, APK_A)
         fill(driver, [FAIL_TEXT])
         tap_text(driver, "发送")
-        wait_any(
-            driver,
-            lambda s: s.startswith(FAIL_TEXT) or "发送失败" in s,
-            "发送失败气泡",
-            30,
-        )
+        # 失败气泡不一定在视口内：先回顶再单向向下扫
+        wait_all_scrolling(driver, [FAIL_TEXT], 30)
         start_server()
         failed_bubble = WebDriverWait(driver, 15).until(
             EC.visibility_of_element_located((By.XPATH, f'//*[@text="{FAIL_TEXT}"]'))
