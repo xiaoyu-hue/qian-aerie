@@ -549,13 +549,15 @@ def main() -> int:
         for _ in range(8):
             swipe_down(driver)
         checked_pairs = 0
+        pages = []
         for _ in range(14):
             page = texts(driver)
             positions = {t: page.index(t) for t in OFFLINE_TEXTS if t in page}
             keys = [t for t in OFFLINE_TEXTS if t in positions]
+            pages.append(keys)
             for first, second in zip(keys, keys[1:]):
                 assert positions[first] < positions[second], (
-                    f"离线消息显示乱序：{first} 应在 {second} 之前"
+                    f"离线消息显示乱序：{first} 应在 {second} 之前；逐屏采样={pages}"
                 )
                 checked_pairs += 1
             swipe_up(driver)
@@ -719,6 +721,15 @@ def main() -> int:
             )
         except Exception:
             pass
+        for pkg, name in ((APK_A, "envelopes_a.json"), (APK_B, "envelopes_b.json")):
+            try:
+                (report_dir / name).write_text(
+                    adb(["shell", "run-as", pkg, "cat", "files/envelopes.json"], timeout=30),
+                    encoding="utf-8",
+                    errors="replace",
+                )
+            except Exception:
+                pass
         (report_dir / "e2e_report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )

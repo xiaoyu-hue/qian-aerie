@@ -145,61 +145,55 @@ class MessageUseCase(
     /** 单飞：聊天发送、SSE 定时刷新可能并发触发补发，串行化避免重复转换与写坏队列。 */
     suspend fun flushOutbox(): Boolean = networkMutex.withLock {
         if (prefs.pairId.isEmpty()) return@withLock false
-        var allDelivered = true
-        val now = System.currentTimeMillis()
-        // 第一段：补传离线期间排队的图片密文，转换成 media 信封（服务端按 client_msg_id 幂等）
-        outbox.all().filter { it.kind == "media_upload" && it.nextRetryAt <= now }.forEach { item ->
-            val converted = runCatching { uploadPendingMedia(item) }.getOrNull()
-            if (converted == null) {
-                outbox.markFailure(item.clientMsgId)
-                allDelivered = false
-            }
-        }
-        // 第二段：逐条提交信封
-        for (item in outbox.all()) {
-            if (item.kind == "media_upload") {
-                allDelivered = false
-                continue
-            }
-            if (item.nextRetryAt > now) {
-                allDelivered = false
-                continue
-            }
-            val response = runCatching {
-                client.api().submitEnvelope(
-                    Json.body(
-                        "client_msg_id" to item.clientMsgId,
-                        "kind" to item.kind,
-                        "schema_version" to 1,
-                        "ciphertext" to item.ciphertextB64,
-                        "self_ciphertext" to item.selfCiphertextB64,
-                        "aad" to item.aad,
-                    ),
-                )
-            }.getOrNull()
-            if (response?.isSuccessful == true) {
-                val id = Json.objectOf(response.body().orEmpty()).getLong("id")
-                store.merge(
-                    listOf(
-                        StoredEnvelope(
-                            id = id,
-                            clientMsgId = item.clientMsgId,
-                            senderId = prefs.accountId,
-                            kind = item.kind,
-                            ciphertextB64 = item.ciphertextB64,
-                            aad = item.aad,
-                            createdAt = System.currentTimeMillis() / 1000,
-                            selfCiphertextB64 = item.selfCiphertextB64,
-                        )
-                    ),
-                )
-                outbox.remove(item.clientMsgId, item.kind)
+        // 严格按队列原序、每次只取队首发送：跳过退避中条目或遇错继续都会让后面的消息抢跑
+        var sent = 0
+        while (sent < 200) {
+            val item = outbox.all().firstOrNull() ?: return@withLock true
+            val ok = if (item.kind == "media_upload") {
+                runCatching { uploadPendingMedia(item) }.isSuccess
             } else {
-                outbox.markFailure(item.clientMsgId)
-                allDelivered = false
+                submitEnvelope(item)
             }
+            if (!ok) {
+                outbox.markFailure(item.clientMsgId)
+                return@withLock false
+            }
+            sent++
         }
-        allDelivered
+        false
+    }
+
+    private suspend fun submitEnvelope(item: OutboxItem): Boolean {
+        val response = runCatching {
+            client.api().submitEnvelope(
+                Json.body(
+                    "client_msg_id" to item.clientMsgId,
+                    "kind" to item.kind,
+                    "schema_version" to 1,
+                    "ciphertext" to item.ciphertextB64,
+                    "self_ciphertext" to item.selfCiphertextB64,
+                    "aad" to item.aad,
+                ),
+            )
+        }.getOrNull() ?: return false
+        if (!response.isSuccessful) return false
+        val id = Json.objectOf(response.body().orEmpty()).getLong("id")
+        store.merge(
+            listOf(
+                StoredEnvelope(
+                    id = id,
+                    clientMsgId = item.clientMsgId,
+                    senderId = prefs.accountId,
+                    kind = item.kind,
+                    ciphertextB64 = item.ciphertextB64,
+                    aad = item.aad,
+                    createdAt = System.currentTimeMillis() / 1000,
+                    selfCiphertextB64 = item.selfCiphertextB64,
+                )
+            ),
+        )
+        outbox.remove(item.clientMsgId, item.kind)
+        return true
     }
 
     /** 上传一张待传图片的密文，生成 media 信封并替换发件箱里的 media_upload 条目。 */
