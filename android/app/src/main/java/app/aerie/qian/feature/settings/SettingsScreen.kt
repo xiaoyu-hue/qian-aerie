@@ -19,6 +19,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.designsystem.component.AerieSectionTitle
@@ -48,6 +50,7 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
             Switch(
                 checked = container.prefs.readReceipts,
                 onCheckedChange = { container.prefs.readReceipts = it },
+                modifier = Modifier.semantics { contentDescription = "已读回执开关" },
             )
         }
         Spacer(Modifier.height(8.dp))

@@ -592,7 +592,7 @@ def main() -> int:
         activate(driver, APK_B)
         tap_nav(driver, "我的")
         receipt_switch = WebDriverWait(driver, 15).until(
-            lambda d: d.find_element(By.CLASS_NAME, "android.widget.Switch")
+            lambda d: d.find_element(By.XPATH, '//*[@content-desc="已读回执开关"]')
         )
         if "true" in (receipt_switch.get_attribute("checked") or "").lower():
             receipt_switch.click()
@@ -614,7 +614,7 @@ def main() -> int:
         activate(driver, APK_B)
         tap_nav(driver, "我的")
         receipt_switch = WebDriverWait(driver, 15).until(
-            lambda d: d.find_element(By.CLASS_NAME, "android.widget.Switch")
+            lambda d: d.find_element(By.XPATH, '//*[@content-desc="已读回执开关"]')
         )
         if "false" in (receipt_switch.get_attribute("checked") or "").lower():
             receipt_switch.click()
