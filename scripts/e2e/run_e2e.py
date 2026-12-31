@@ -907,11 +907,11 @@ def main() -> int:
 
         # 分页加载：每次滚动接近底部按 60 条递增
         adb(["shell", "dumpsys", "gfxinfo", APK_A, "reset"])
-        for _ in range(18):
+        for _ in range(28):
             album_swipe(driver)
         shown = [int(value) for value in re.findall(r"album_shown=(\d+)", adb(["logcat", "-d", "-s", "AeriePerf:I"]))]
         distinct = sorted(set(shown))
-        assert any(value >= 120 for value in distinct), f"分页计数未增长：{distinct}"
+        assert any(value >= 180 for value in distinct), f"分页计数未持续增长：{distinct}"
         report["album_pages_seen"] = distinct[-6:]
         report["gfxinfo_scroll"] = gfxinfo_summary()
         frames = report["gfxinfo_scroll"].get("Total frames rendered")
@@ -919,9 +919,12 @@ def main() -> int:
 
         # 返回原位：滚到比顶部月份更早的月份后进详情，返回后必须仍停在该月份
         months_before: set[str] = set()
-        for _ in range(40):
+        for _ in range(60):
             album_fling(driver)
             current = visible_months(driver)
+            if not (current and top_month not in current):
+                album_swipe(driver)
+                current = visible_months(driver)
             if current and top_month not in current:
                 months_before = current
                 break

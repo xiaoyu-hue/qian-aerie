@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -195,10 +196,15 @@ private fun AlbumGrid(
     onOpenPhoto: (String) -> Unit,
     onLoadMore: () -> Unit,
 ) {
+    // LaunchedEffect 的闭包只在创建时取值：用 rememberUpdatedState 保证读到最新分页计数与回调
+    val currentShownCount by rememberUpdatedState(shownCount)
+    val currentLoadMore by rememberUpdatedState(onLoadMore)
     LaunchedEffect(gridState, items.size) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { last ->
-                if (last != null && last >= shownCount - 8 && shownCount < items.size) onLoadMore()
+                if (last != null && last >= currentShownCount - 8 && currentShownCount < items.size) {
+                    currentLoadMore()
+                }
             }
     }
     LaunchedEffect(shownCount) { android.util.Log.i("AeriePerf", "album_shown=$shownCount") }
