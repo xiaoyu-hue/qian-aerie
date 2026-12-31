@@ -31,7 +31,11 @@ class Outbox(context: Context) {
 
     fun all(): List<OutboxItem> = synchronized(lock) {
         if (!file.exists()) return@synchronized emptyList()
-        val array = JSONArray(file.readText(Charsets.UTF_8))
+        val array = runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrElse {
+            // 队列文件损坏时改名保留现场并返回空队列，避免应用启动即崩溃
+            file.renameTo(File(file.parentFile, "outbox.json.bad"))
+            return@synchronized emptyList()
+        }
         (0 until array.length()).map { i -> parse(array.getJSONObject(i)) }
     }
 
@@ -66,7 +70,13 @@ class Outbox(context: Context) {
     private fun write(items: List<OutboxItem>) {
         val array = JSONArray()
         items.forEach { array.put(serialize(it)) }
-        file.writeText(array.toString(), Charsets.UTF_8)
+        // 先写临时文件再原子替换，避免并发写导致 JSON 损坏
+        val tmp = File(file.parentFile, "outbox.json.tmp")
+        tmp.writeText(array.toString(), Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(array.toString(), Charsets.UTF_8)
+            tmp.delete()
+        }
     }
 
     private fun parse(o: JSONObject) = OutboxItem(

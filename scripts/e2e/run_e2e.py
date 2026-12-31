@@ -605,6 +605,13 @@ def main() -> int:
                 driver.quit()
             except Exception:
                 pass
+        try:
+            # 失败时能拿到应用崩溃栈，是排查模拟器问题的关键证据
+            (report_dir / "logcat.log").write_text(
+                adb(["logcat", "-d"], timeout=60), encoding="utf-8", errors="replace"
+            )
+        except Exception:
+            pass
         (report_dir / "e2e_report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )

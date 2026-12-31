@@ -13,6 +13,7 @@ import app.aerie.qian.core.storage.Preferences
 import app.aerie.qian.core.storage.StoredEnvelope
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 data class ChatMessage(
@@ -138,8 +139,11 @@ class MessageUseCase(
         return msgId
     }
 
-    suspend fun flushOutbox(): Boolean {
-        if (prefs.pairId.isEmpty()) return false
+    private val flushMutex = kotlinx.coroutines.sync.Mutex()
+
+    /** 单飞：聊天发送、SSE 定时刷新可能并发触发补发，串行化避免重复转换与写坏队列。 */
+    suspend fun flushOutbox(): Boolean = flushMutex.withLock {
+        if (prefs.pairId.isEmpty()) return@withLock false
         var allDelivered = true
         val now = System.currentTimeMillis()
         // 第一段：补传离线期间排队的图片密文，转换成 media 信封（服务端按 client_msg_id 幂等）
@@ -194,7 +198,7 @@ class MessageUseCase(
                 allDelivered = false
             }
         }
-        return allDelivered
+        allDelivered
     }
 
     /** 上传一张待传图片的密文，生成 media 信封并替换发件箱里的 media_upload 条目。 */
