@@ -36,6 +36,12 @@ class Outbox(context: Context) {
         write(allMutable().filterNot { it.clientMsgId == clientMsgId })
     }
 
+    fun reset(clientMsgId: String) = synchronized(lock) {
+        write(allMutable().map { item ->
+            if (item.clientMsgId == clientMsgId) item.copy(attempts = 0, nextRetryAt = 0L) else item
+        })
+    }
+
     fun markFailure(clientMsgId: String) = synchronized(lock) {
         val updated = allMutable().map { item ->
             if (item.clientMsgId == clientMsgId) {

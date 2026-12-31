@@ -21,6 +21,7 @@ data class ChatMessage(
     val kind: String = "text",
     val mediaId: String = "",
     val recalled: Boolean = false,
+    val read: Boolean = false,
 )
 
 class MessageUseCase(
@@ -34,6 +35,7 @@ class MessageUseCase(
         val identity = vault.loadOrCreate()
         val result = mutableListOf<ChatMessage>()
         val recalled = mutableSetOf<String>()
+        val readUpTo = mutableSetOf<String>()
         store.load().forEach { item ->
             val encrypted = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
             val plain = decryptOrNull(encrypted, identity, item.aad) ?: return@forEach
@@ -58,9 +60,14 @@ class MessageUseCase(
                     val target = runCatching { org.json.JSONObject(plain).getString("target_msg_id") }.getOrNull()
                     if (target != null) recalled.add(target)
                 }
+                "read" -> {
+                    val upTo = runCatching { org.json.JSONObject(plain).getString("up_to_id") }.getOrNull()
+                    if (upTo != null) readUpTo.add(upTo)
+                }
                 else -> Unit
             }
         }
+        val now = System.currentTimeMillis()
         outbox.all().forEach { item ->
             val plain = decryptOrNull(item.selfCiphertextB64, identity, item.aad) ?: return@forEach
             if (result.any { it.key == item.clientMsgId }) return@forEach
@@ -68,15 +75,17 @@ class MessageUseCase(
             val mediaId = if (item.kind == "media") {
                 runCatching { org.json.JSONObject(plain).getString("media_id") }.getOrDefault("")
             } else ""
+            val status = if (item.attempts > 0 && item.nextRetryAt > now) "failed" else "sending"
             result.add(
                 ChatMessage(
-                    item.clientMsgId, text, true, System.currentTimeMillis(),
-                    "sending", item.kind, mediaId,
+                    item.clientMsgId, text, true, now,
+                    status, item.kind, mediaId,
                 )
             )
         }
         return result.map { msg ->
-            if (msg.key in recalled) msg.copy(text = "", recalled = true) else msg
+            val marked = if (msg.key in recalled) msg.copy(text = "", recalled = true) else msg
+            if (marked.outgoing && marked.key in readUpTo) marked.copy(read = true) else marked
         }.sortedBy { it.time }
     }
 

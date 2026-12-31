@@ -39,6 +39,18 @@ class Preferences(context: Context) {
         get() = prefs.getBoolean("recovery_backed_up", false)
         set(value) = prefs.edit().putBoolean("recovery_backed_up", value).apply()
 
+    var chatDraft: String
+        get() = prefs.getString("chat_draft", "").orEmpty()
+        set(value) = prefs.edit().putString("chat_draft", value).apply()
+
+    var readReceipts: Boolean
+        get() = prefs.getBoolean("read_receipts", true)
+        set(value) = prefs.edit().putBoolean("read_receipts", value).apply()
+
+    var lastReadMsgId: String
+        get() = prefs.getString("last_read_msg_id", "").orEmpty()
+        set(value) = prefs.edit().putString("last_read_msg_id", value).apply()
+
     fun clearSession() {
         prefs.edit().remove("token").remove("pair_id").apply()
     }
