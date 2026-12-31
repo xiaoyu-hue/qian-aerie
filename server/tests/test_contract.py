@@ -1,4 +1,4 @@
-# Copyright 2027 xiaoyu-hue and Aerie contributors
+# Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
 """阶段 1 后端契约测试：账号、配对、密文信封与幂等。"""

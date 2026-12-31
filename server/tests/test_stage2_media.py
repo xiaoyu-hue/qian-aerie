@@ -1,4 +1,4 @@
-# Copyright 2027 xiaoyu-hue and Aerie contributors
+# Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
 """阶段 2 HTTP 层验收：密文文件上传下载、越权、幂等与新信封类型。"""

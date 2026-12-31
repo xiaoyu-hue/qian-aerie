@@ -1,4 +1,4 @@
-# Copyright 2027 xiaoyu-hue and Aerie contributors
+# Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
 """口令哈希、令牌与随机标识。"""

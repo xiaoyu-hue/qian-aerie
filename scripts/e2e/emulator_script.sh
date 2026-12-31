@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2027 xiaoyu-hue and Aerie contributors
+# Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
 # 在 android-emulator-runner 启动的模拟器内执行；由单个 bash 进程承接全部变量

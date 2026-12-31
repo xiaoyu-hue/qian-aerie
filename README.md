@@ -20,7 +20,6 @@
 
 - [为什么做这个项目](#为什么做这个项目)
 - [核心特性](#核心特性)
-- [界面预览](#界面预览)
 - [安全与加密模型](#安全与加密模型)
 - [系统架构](#系统架构)
 - [技术栈](#技术栈)
@@ -76,23 +75,6 @@
 | 1.1 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；3 个 Glance 桌面小组件（天数 / 对方状态 / 快捷心意）；纪念日配置 |
 | 1.2 | 应用锁（生物识别 + PIN）、最近任务隐私遮罩；数据导出与彻底清除、解除配对；崩溃日志脱敏、版本更新提示；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
 | 暂不计划 | 群聊、陌生人社交、公开动态；iOS / Web 客户端；语音消息与音视频通话（PRD 曾列为延后项，尚未排期）；「一起听 / 一起看」 |
-
-## 界面预览
-
-以下截图由端到端验收流水线在 Android 15 模拟器（1080×1920，浅色主题、默认字号）上自动截取后去掉系统状态栏，使用测试账号与示例图片；测试中的文字与图片在传输与存储里都是密文。
-
-<table>
-  <tr>
-    <td align="center" valign="top"><img src="docs/screenshots/home.png" width="250" alt="首页：栖安，在一起的第 N 天，快捷入口与纪念日占位"><br><sub><b>首页</b> · 在一起的第 N 天与快捷入口</sub></td>
-    <td align="center" valign="top"><img src="docs/screenshots/chat.png" width="250" alt="消息：端到端加密的文字与图片气泡"><br><sub><b>消息</b> · 端到端加密的文字与图片</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="docs/screenshots/album.png" width="250" alt="时刻：按月份分组的共享相册网格"><br><sub><b>时刻</b> · 按月分组的共享相册</sub></td>
-    <td align="center" valign="top"><img src="docs/screenshots/photo-detail.png" width="250" alt="时刻详情：返回、收藏、导出到相册、隐藏这张"><br><sub><b>时刻详情</b> · 收藏 / 导出 / 隐藏</sub></td>
-  </tr>
-</table>
-
-> 截图如实反映 1.0.0 的实际界面：底部导航图标目前是圆点占位，首页「纪念日」为空态占位，这些属于已列入路线图的后续完善项。深色模式与 200% 字号的验收截图（320×640 小屏）随 E2E 流水线 artifact 归档，尚未经人工复核。
 
 ## 安全与加密模型
 
@@ -387,9 +369,9 @@ qian-aerie/
 | 文档（`README.md`、`CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`NOTICE` 及 `docs/` 下除 `LICENSE` 外的 Markdown） | **Creative Commons Attribution 4.0 International（CC BY 4.0）** | [docs/LICENSE](docs/LICENSE) |
 | 第三方组件、依赖与内置数据 | 保留各自原有许可证与版权 | 见 [NOTICE](NOTICE) 与[第三方依赖与许可](#第三方依赖与许可) |
 
-Copyright 2027 xiaoyu-hue and Aerie contributors.
+Copyright 2027 xiaoyu-hue.
 
-`LICENSE` 与 `docs/LICENSE` 均为许可证官方原文，未作改动。按照 Apache License 2.0 附录的约定，版权归属不写入许可证正文，而是记录在上述版权行、`NOTICE` 以及每个源文件头部的版权行与 SPDX 标识（`SPDX-License-Identifier: Apache-2.0`）中；文档的署名与许可范围见 `NOTICE`。
+`LICENSE` 为 Apache License 2.0 官方全文，仅按附录要求将占位符填写为 `Copyright 2027 xiaoyu-hue`；`docs/LICENSE` 为 CC BY 4.0 官方全文，未作改动。版权归属同时记录在 `NOTICE` 以及每个源文件头部的版权行与 SPDX 标识（`SPDX-License-Identifier: Apache-2.0`）中；文档的署名与许可范围见 `NOTICE`。
 
 **合规复用提示**：
 

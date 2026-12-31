@@ -1,4 +1,4 @@
-# Copyright 2027 xiaoyu-hue and Aerie contributors
+# Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
 """恢复密钥封装副本数据访问。"""

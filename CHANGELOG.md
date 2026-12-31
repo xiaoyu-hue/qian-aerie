@@ -4,13 +4,16 @@
 
 ### 新增
 
-- README 新增「界面预览」章节与 4 张展示截图（`docs/screenshots/`，由端到端验收流水线在 Android 15 模拟器 1080×1920 上以浅色正常字号自动截取，仅使用测试账号与示例图片）。
-- 源文件头部统一添加版权行与 SPDX 许可标识（`SPDX-License-Identifier: Apache-2.0`，覆盖 Android、服务端与脚本共 101 个 Kotlin / Python / Shell / Gradle 文件）；`NOTICE` 写明许可证为官方原文及版权归属。
+- 源文件头部统一添加版权行与 SPDX 许可标识（`SPDX-License-Identifier: Apache-2.0`，覆盖 Android、服务端与脚本共 101 个 Kotlin / Python / Shell / Gradle 文件）。
+
+### 变更
+
+- 按维护者决定移除 README「界面预览」章节与 4 张示例截图（`docs/screenshots/`），待界面完善后再补充展示。
 
 ### 修复
 
+- `LICENSE` 附录版权行按 Apache-2.0 规范填写为 `Copyright 2027 xiaoyu-hue`；`NOTICE`、README 与源文件头的版权人统一为 `xiaoyu-hue`。
 - 端到端验收脚本：聊天列表滚动改用 adb 坐标注入，并以页面文本连续两次不变判定到顶或到底，修复恢复流程后滚动查找失效；相册详情点击前重查并重试元素，规避虚拟列表回收导致的偶发引用失效。
-- `LICENSE` 与 `docs/LICENSE` 恢复为 Apache-2.0 与 CC BY 4.0 官方原文，不向许可证正文写入版权文字（版权信息改由 `NOTICE`、README 与源文件头承担）。
 
 ## [1.0.0] - 2027-01-01
 

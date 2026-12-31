@@ -1,16 +1,16 @@
 栖安 · Aerie
-Copyright 2027 xiaoyu-hue and Aerie contributors
+Copyright 2027 xiaoyu-hue
 
 本仓库采用双轨许可：
 
 * 代码（android/、server/、scripts/、.github/ 等目录下的源代码、配置与构建脚本）
-  采用 Apache License 2.0，全文见根目录 LICENSE 文件（许可证官方原文，未作修改）。
-  项目版权归 xiaoyu-hue and Aerie contributors 所有；每个源文件头部带版权行与
+  采用 Apache License 2.0，全文见根目录 LICENSE 文件（官方文本，附录版权行已填写为 Copyright 2027 xiaoyu-hue）。
+  项目版权归 xiaoyu-hue 所有；每个源文件头部带版权行与
   SPDX 标识（SPDX-License-Identifier: Apache-2.0）。
 * 项目文档（README.md、CHANGELOG.md、CONTRIBUTING.md、SECURITY.md、CODE_OF_CONDUCT.md、
   NOTICE，以及 docs/ 目录下除 LICENSE 外的 Markdown 文件）
   采用 Creative Commons Attribution 4.0 International（CC BY 4.0），全文见 docs/LICENSE
-  文件（许可证官方原文，未作修改）；署名：xiaoyu-hue and Aerie contributors。
+  文件（许可证官方原文，未作修改）；署名：xiaoyu-hue。
 * 第三方组件、依赖与参考项目保留其原有版权与许可证，清单见下。
 
 除非明确注明，本仓库不包含任何第三方项目的源代码或资源副本。下列清单用于

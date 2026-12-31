@@ -1,4 +1,4 @@
-# Copyright 2027 xiaoyu-hue and Aerie contributors
+# Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
 """在 Android 模拟器上用 Appium 单会话 + 双包名切换，自动完成阶段 1 验收。"""
