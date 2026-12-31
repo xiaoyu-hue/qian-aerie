@@ -32,7 +32,15 @@ for i in $(seq 1 30); do
 done
 echo "可用输入法：$(adb shell ime list -a -s | tr '\n' ' ')"
 adb shell ime enable "$IME"
-adb shell ime set "$IME"
+# ime set 与系统生效存在延迟，轮询确认默认输入法真正切换，最多等 20 秒
+for i in $(seq 1 10); do
+  adb shell ime set "$IME" >/dev/null 2>&1 || true
+  DEFAULT_IME="$(adb shell settings get secure default_input_method)"
+  case "$DEFAULT_IME" in
+    *adbkeyboard*) break ;;
+  esac
+  sleep 2
+done
 DEFAULT_IME="$(adb shell settings get secure default_input_method)"
 echo "默认输入法：$DEFAULT_IME"
 case "$DEFAULT_IME" in
