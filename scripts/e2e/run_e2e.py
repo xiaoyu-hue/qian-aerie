@@ -581,7 +581,7 @@ def main() -> int:
         wait_until_absent(driver, lambda s: "发送失败" in s, "失败气泡", 40)
         activate(driver, APK_B)
         tap_text(driver, "刷新", 20)
-        wait_text(driver, FAIL_TEXT, 20)
+        wait_all_scrolling(driver, [FAIL_TEXT], 30)
         report["steps"].append("服务端不可达显示红色重试入口，点击重试后送达")
 
         # 已读回执开关：关闭后不再产生 kind=read 信封
