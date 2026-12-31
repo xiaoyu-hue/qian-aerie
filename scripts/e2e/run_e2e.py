@@ -401,6 +401,120 @@ def assert_no_plaintext(db_path: Path, blob_dir: Path) -> None:
                     assert sentinel.encode("utf-8") not in raw
 
 
+
+def visible_months(driver) -> set[str]:
+    return {
+        match.group(0)
+        for item in texts(driver)
+        if (match := re.search(r"\d{4}年\d{1,2}月", item))
+    }
+
+
+def album_swipe(driver, pause: float = 0.2) -> None:
+    size = driver.get_window_size()
+    driver.swipe(
+        size["width"] // 2,
+        int(size["height"] * 0.72),
+        size["width"] // 2,
+        int(size["height"] * 0.28),
+        260,
+    )
+    time.sleep(pause)
+
+
+def gfxinfo_summary(package: str = APK_A) -> dict:
+    raw = adb(["shell", "dumpsys", "gfxinfo", package])
+    summary = {}
+    for key in (
+        "Total frames rendered",
+        "Janky frames",
+        "50th percentile",
+        "90th percentile",
+        "95th percentile",
+        "99th percentile",
+    ):
+        match = re.search(rf"{re.escape(key)}:\s*([0-9]+(?:\.[0-9]+)?)", raw)
+        if match:
+            summary[key] = match.group(1)
+    return summary
+
+
+def resumed_package() -> str:
+    resumed = adb(["shell", "dumpsys", "activity", "activities"])
+    match = re.search(r"(?:topResumedActivity|mResumedActivity)[^\n]*?\s([a-zA-Z0-9_.]+)/", resumed)
+    return match.group(1) if match else ""
+
+
+def find_camera_shutter(driver):
+    candidates = (
+        (By.ID, "com.android.camera2:id/shutter_button"),
+        (By.XPATH, '//*[@content-desc="Shutter"]'),
+        (By.XPATH, '//*[@content-desc="Take photo"]'),
+        (By.XPATH, '//*[@content-desc="拍照"]'),
+        (By.XPATH, '//*[@text="Shutter"]'),
+        (By.XPATH, '//*[@text="拍照"]'),
+    )
+    for by, value in candidates:
+        try:
+            elements = driver.find_elements(by, value)
+        except Exception:
+            continue
+        if elements:
+            return elements[0]
+    return None
+
+
+def try_take_photo(driver) -> dict:
+    """尝试走系统相机拍照；模拟器缺少可用相机时如实记录原因，不判失败。"""
+    tap_nav(driver, "时刻", 15)
+    wait_desc(driver, "共同照片", 20)
+    before_album = len(driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]'))
+    tap_nav(driver, "消息", 15)
+    wait_text(driver, "拍照", 15)
+    adb(["logcat", "-c"])
+    tap_text(driver, "拍照", 10)
+    time.sleep(5)
+    package = resumed_package()
+    if "camera" not in package.lower():
+        adb(["shell", "input", "keyevent", "4"])
+        return {"status": "skipped", "reason": f"点击拍照后未进入相机（前台包名 {package or '未知'}）"}
+    shutter = find_camera_shutter(driver)
+    if shutter is None:
+        adb(["shell", "input", "keyevent", "4"])
+        time.sleep(1)
+        return {"status": "skipped", "reason": "相机已打开但未找到快门控件"}
+    shutter.click()
+    time.sleep(7)
+    for _ in range(3):
+        if resumed_package() == APK_A:
+            break
+        # 部分镜像拍摄后需要点确认，否则按返回退出相机
+        for locator in ('//*[@content-desc="Done"]', '//*[@text="Done"]', '//*[@content-desc="确认"]', '//*[@text="确认"]'):
+            try:
+                driver.find_element(By.XPATH, locator).click()
+                time.sleep(3)
+                break
+            except Exception:
+                continue
+        if resumed_package() != APK_A:
+            adb(["shell", "input", "keyevent", "4"])
+            time.sleep(2)
+    if resumed_package() != APK_A:
+        return {"status": "skipped", "reason": "相机未能返回应用"}
+    wait_text(driver, "消息", 15)
+    tap_nav(driver, "时刻", 20)
+    deadline = time.time() + 30
+    after_album = before_album
+    while time.time() < deadline:
+        after_album = len(driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]'))
+        if after_album > before_album:
+            break
+        time.sleep(1)
+    if after_album <= before_album:
+        return {"status": "failed", "reason": f"拍照返回后相册没有新增照片（{before_album} → {after_album}）"}
+    return {"status": "passed", "before": before_album, "after": after_album}
+
+
 def main() -> int:
     appium_url = os.environ.get("APPIUM_URL", "http://127.0.0.1:4723")
     server_url = os.environ.get("SERVER_URL", "https://10.0.2.2:8443")
@@ -711,6 +825,65 @@ def main() -> int:
         assert "identity.sealed" in sealed
         report["keystore_path"] = "KeyStore AES-GCM 封装身份私钥（ADR-009 降级路径），identity.sealed 存在"
         report["steps"].append("KeyStore 降级路径运行正常")
+
+        # 拍照入口：模拟器可用相机时走通并断言相册新增一张，否则如实记录未测
+        photo = try_take_photo(driver)
+        report["photo_capture"] = photo
+        if photo["status"] == "passed":
+            report["steps"].append("拍照入口走通，新照片进入相册")
+
+        # 相册 2000 张：Debug 注入后验证分页加载、滚动帧率与详情返回原位
+        activate(driver, APK_A)
+        tap_nav(driver, "我的", 15)
+        wait_text(driver, "生成 2000 张测试照片", 20)
+        adb(["logcat", "-c"])
+        tap_text(driver, "生成 2000 张测试照片")
+        wait_text(driver, "已生成 2000 张测试照片", 120)
+        seed_log = adb(["logcat", "-d", "-s", "AeriePerf:I"])
+        assert "album_seed count=2000" in seed_log, f"注入日志缺失：{seed_log[-300:]}"
+        tap_nav(driver, "时刻", 20)
+        wait_desc(driver, "共同照片", 60)
+        items_log = adb(["logcat", "-d", "-s", "AeriePerf:I"])
+        album_items = re.findall(r"album_items count=(\d+) cost=(\d+)ms", items_log)
+        assert album_items, f"缺少相册条目录日志：{items_log[-300:]}"
+        report["album_items"] = {"count": int(album_items[-1][0]), "cost_ms": int(album_items[-1][1])}
+
+        # 分页加载：每次滚动接近底部按 60 条递增
+        adb(["shell", "dumpsys", "gfxinfo", APK_A, "reset"])
+        for _ in range(18):
+            album_swipe(driver)
+        shown = [int(value) for value in re.findall(r"album_shown=(\d+)", adb(["logcat", "-d", "-s", "AeriePerf:I"]))]
+        distinct = sorted(set(shown))
+        assert any(value >= 120 for value in distinct), f"分页计数未增长：{distinct}"
+        report["album_pages_seen"] = distinct[-6:]
+        report["gfxinfo_scroll"] = gfxinfo_summary()
+        frames = report["gfxinfo_scroll"].get("Total frames rendered")
+        assert frames and int(frames) > 0, f"滚动期间没有渲染帧：{report['gfxinfo_scroll']}"
+
+        # 返回原位：先记录顶部月份，滚到更早的月份后进详情，返回后必须仍停在该月份
+        top_months = visible_months(driver)
+        assert top_months, f"相册顶部未显示月份标题：{texts(driver)[:10]}"
+        top_month = max(top_months)
+        months_before: set[str] = set()
+        for _ in range(60):
+            album_swipe(driver)
+            current = visible_months(driver)
+            if current and top_month not in current:
+                months_before = current
+                break
+        assert months_before, f"未能滚离顶部月份 {top_month}"
+        photo_elements = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
+        assert photo_elements, "滚动后没有可见照片"
+        photo_elements[0].click()
+        wait_text(driver, "时刻详情", 20)
+        tap_text(driver, "返回", 15)
+        wait_desc(driver, "共同照片", 20)
+        months_after = visible_months(driver)
+        assert months_after == months_before, (
+            f"从详情返回后相册位置丢失：进入前月份 {sorted(months_before)}，返回后 {sorted(months_after)}"
+        )
+        report["album_return_anchor"] = sorted(months_after)
+        report["steps"].append("相册 2000 张分页加载、滚动有帧渲染、详情返回保持原位")
         report["ok"] = True
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0

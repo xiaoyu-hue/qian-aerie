@@ -63,4 +63,4 @@ APK_B="$RUNNER_TEMP/app-b.apk" \
 DB_PATH="$AERIE_DB" \
 BLOB_DIR="$AERIE_BLOB_DIR" \
 REPORT_DIR="$GITHUB_WORKSPACE/artifacts/e2e" \
-timeout 600 python scripts/e2e/run_e2e.py
+timeout 1200 python scripts/e2e/run_e2e.py

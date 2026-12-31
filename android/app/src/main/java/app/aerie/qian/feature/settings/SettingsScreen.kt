@@ -24,6 +24,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.designsystem.component.AerieSectionTitle
+import app.aerie.qian.feature.album.DebugAlbumSeeder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
@@ -31,6 +41,28 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
     ) {
         Text("我的", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 12.dp))
+        if (app.aerie.qian.BuildConfig.DEBUG) {
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            var seedState by remember { mutableStateOf("") }
+            AerieSectionTitle("测试工具")
+            TextButton(onClick = {
+                if (seedState == "生成中…") return@TextButton
+                seedState = "生成中…"
+                scope.launch {
+                    val count = withContext(Dispatchers.IO) {
+                        runCatching { DebugAlbumSeeder.seed(context, container) }
+                            .onFailure { android.util.Log.w("AeriePerf", "album_seed_failed", it) }
+                            .getOrDefault(0)
+                    }
+                    seedState = if (count > 0) "已生成 $count 张测试照片" else "生成失败"
+                }
+            }) { Text("生成 2000 张测试照片") }
+            if (seedState.isNotEmpty()) {
+                Text(seedState, style = MaterialTheme.typography.labelMedium)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         AerieSectionTitle("账号与配对")
         Surface(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {

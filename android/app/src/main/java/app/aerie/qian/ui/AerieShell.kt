@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.aerie.qian.AppContainer
@@ -27,6 +29,8 @@ import app.aerie.qian.feature.chat.ChatScreen
 import app.aerie.qian.feature.home.HomeScreen
 import app.aerie.qian.feature.pairing.PairingScreen
 import app.aerie.qian.feature.settings.SettingsScreen
+import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
+import kotlinx.coroutines.launch
 
 private val Tabs = listOf("我们", "消息", "时刻", "我的")
 
@@ -38,6 +42,10 @@ fun AerieShell(container: AppContainer) {
     var selected by remember { mutableIntStateOf(1) }
     var openPhoto by remember { mutableStateOf<String?>(null) }
     var albumFilter by remember { mutableStateOf(app.aerie.qian.domain.usecase.AlbumFilter.ALL) }
+    // 相册滚动位置与分页计数提升到 Shell：进入照片详情时相册离开组合，返回后仍停在原位置
+    val albumGridState = rememberLazyGridState()
+    var albumShownCount by remember { mutableIntStateOf(ALBUM_PAGE_SIZE) }
+    val scope = rememberCoroutineScope()
 
     if (!authenticated) {
         AuthScreen(container) { authenticated = true }
@@ -91,7 +99,14 @@ fun AerieShell(container: AppContainer) {
                             sharedScope = this@SharedTransitionLayout,
                             animScope = this@AnimatedContent,
                             filter = albumFilter,
-                            onFilterChange = { albumFilter = it },
+                            onFilterChange = {
+                                albumFilter = it
+                                albumShownCount = ALBUM_PAGE_SIZE
+                                scope.launch { albumGridState.scrollToItem(0) }
+                            },
+                            gridState = albumGridState,
+                            shownCount = albumShownCount,
+                            onShownCountChange = { albumShownCount = it },
                             onOpenPhoto = { openPhoto = it },
                         )
                         3 -> SettingsScreen(container, onSignedOut = {

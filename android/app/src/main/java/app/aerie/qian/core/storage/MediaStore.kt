@@ -22,6 +22,12 @@ class MediaStore(context: Context) {
 
     fun has(mediaId: String): Boolean = file(mediaId).isFile
 
+    fun delete(mediaId: String) {
+        file(mediaId).delete()
+    }
+
+    fun fileCount(): Int = dir.list()?.size ?: 0
+
     /** 待上传密文的暂存位：与明文缓存同目录、不同后缀，仅应用沙箱可见。 */
     fun rawFile(key: String): File = File(dir, "$key.bin")
 

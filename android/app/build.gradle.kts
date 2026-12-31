@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,17 @@ plugins {
 
 // 单手机双实例真机验收：-PaerieTestInstance=b 构建第二个可共存包名，不影响正式包
 val testInstance = providers.gradleProperty("aerieTestInstance").orNull
+
+// 正式签名：keystore 与口令不进入仓库，仅从本机 ~/.gradle/gradle.properties（或环境变量）读取。
+// 约定 keystore 文件名与别名均为 qian.app，应用 ID 仍为 app.aerie.qian。
+fun signingValue(gradleProperty: String, envName: String): String? =
+    providers.gradleProperty(gradleProperty).orNull?.takeIf { it.isNotBlank() }
+        ?: providers.environmentVariable(envName).orNull?.takeIf { it.isNotBlank() }
+
+val releaseKeystorePath = signingValue("aerieSigningStoreFile", "AERIE_KEYSTORE_PATH")
+val releaseStorePassword = signingValue("aerieSigningStorePassword", "AERIE_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("aerieSigningKeyAlias", "AERIE_KEY_ALIAS") ?: "qian.app"
+val releaseKeyPassword = signingValue("aerieSigningKeyPassword", "AERIE_KEY_PASSWORD") ?: releaseStorePassword
 
 android {
     namespace = "app.aerie.qian"
@@ -20,11 +33,27 @@ android {
         manifestPlaceholders["appLabel"] = if (testInstance == "b") "栖安 B" else "栖安"
     }
 
+    signingConfigs {
+        if (releaseKeystorePath != null && File(releaseKeystorePath).isFile && releaseStorePassword != null) {
+            create("release") {
+                storeFile = File(releaseKeystorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // 阶段 0 占位；阶段 4 替换为正式签名配置
-            signingConfig = signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.findByName("release")
+            when {
+                releaseSigning != null -> signingConfig = releaseSigning
+                releaseKeystorePath != null ->
+                    throw GradleException("正式签名配置不完整：找不到 keystore 文件或缺少口令（AERIE_KEYSTORE_PATH=$releaseKeystorePath）")
+                else -> logger.lifecycle("未设置 AERIE_KEYSTORE_PATH：release 构建将产出未签名包，不用于发布")
+            }
         }
     }
 

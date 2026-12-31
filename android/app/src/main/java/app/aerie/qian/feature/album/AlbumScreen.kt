@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -58,13 +58,23 @@ fun AlbumScreen(
     animScope: AnimatedVisibilityScope?,
     filter: AlbumFilter,
     onFilterChange: (AlbumFilter) -> Unit,
+    gridState: LazyGridState,
+    shownCount: Int,
+    onShownCountChange: (Int) -> Unit,
     onOpenPhoto: (String) -> Unit,
 ) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
-    var shownCount by remember { mutableIntStateOf(ALBUM_PAGE_SIZE) }
     var sendError by remember { mutableStateOf("") }
-    val items = remember(filter, refresh) { container.album.items(filter) }
+    val items = remember(filter, refresh) {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val loaded = container.album.items(filter)
+        android.util.Log.i(
+            "AeriePerf",
+            "album_items count=${loaded.size} cost=${android.os.SystemClock.elapsedRealtime() - started}ms",
+        )
+        loaded
+    }
     var captureUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val scope = rememberCoroutineScope()
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -107,8 +117,8 @@ fun AlbumScreen(
             AlbumEmptyState(filter, onTakePhoto = ::launchCamera)
             return@Column
         }
-        AlbumGrid(container, items, shownCount, sharedScope, animScope, onOpenPhoto) {
-            shownCount += ALBUM_PAGE_SIZE
+        AlbumGrid(container, items, shownCount, gridState, sharedScope, animScope, onOpenPhoto) {
+            onShownCountChange(shownCount + ALBUM_PAGE_SIZE)
         }
     }
 }
@@ -159,18 +169,19 @@ private fun AlbumGrid(
     container: AppContainer,
     items: List<app.aerie.qian.domain.usecase.AlbumItem>,
     shownCount: Int,
+    gridState: LazyGridState,
     sharedScope: SharedTransitionScope?,
     animScope: AnimatedVisibilityScope?,
     onOpenPhoto: (String) -> Unit,
     onLoadMore: () -> Unit,
 ) {
-    val gridState = rememberLazyGridState()
     LaunchedEffect(gridState, items.size) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { last ->
                 if (last != null && last >= shownCount - 8 && shownCount < items.size) onLoadMore()
             }
     }
+    LaunchedEffect(shownCount) { android.util.Log.i("AeriePerf", "album_shown=$shownCount") }
     val visible = remember(items, shownCount) { albumPageSlice(items, shownCount) }
     val groups = remember(visible) { container.album.monthGroups(visible) }
     LazyVerticalGrid(

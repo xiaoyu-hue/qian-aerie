@@ -34,11 +34,33 @@ class AlbumUseCase(
 ) {
     private val monthFormatter = SimpleDateFormat("yyyy年M月", Locale.CHINA)
 
+    private data class CacheKey(
+        val filter: AlbumFilter,
+        val envelopeCount: Int,
+        val lastEnvelopeId: Long,
+        val favorites: Set<String>,
+        val hidden: Set<String>,
+        val mediaFiles: Int,
+    )
+
+    private var cachedKey: CacheKey? = null
+    private var cachedItems: List<AlbumItem> = emptyList()
+
     fun items(filter: AlbumFilter): List<AlbumItem> {
-        val identity = vault.loadOrCreate()
+        val envelopes = store.load()
         val favorites = albumStore.favorites()
         val hidden = albumStore.hidden()
-        return store.load().filter { it.kind == "media" }
+        val key = CacheKey(
+            filter,
+            envelopes.size,
+            envelopes.lastOrNull()?.id ?: 0L,
+            favorites,
+            hidden,
+            mediaStore.fileCount(),
+        )
+        if (key == cachedKey) return cachedItems
+        val identity = vault.loadOrCreate()
+        val result = envelopes.filter { it.kind == "media" }
             .mapNotNull { item ->
                 val enc = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
                 val plain = MediaMetadata.decrypt(enc, item.aad, identity) ?: return@mapNotNull null
@@ -50,6 +72,9 @@ class AlbumUseCase(
             }
             .distinctBy { it.mediaId }
             .sortedByDescending { it.createdAt }
+        cachedKey = key
+        cachedItems = result
+        return result
     }
 
     fun monthGroups(items: List<AlbumItem>): List<Pair<String, List<AlbumItem>>> =

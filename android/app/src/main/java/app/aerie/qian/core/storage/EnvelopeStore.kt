@@ -29,9 +29,17 @@ class EnvelopeStore(context: Context) {
     fun merge(incoming: List<StoredEnvelope>) = synchronized(lock) {
         val existing = load().associateBy { it.id }.toMutableMap()
         incoming.forEach { existing[it.id] = it }
-        val sorted = existing.values.sortedBy { it.id }
+        writeAll(existing.values.sortedBy { it.id })
+    }
+
+    /** 仅保留满足条件的信封；用于清理调试注入的数据。 */
+    fun retain(keep: (StoredEnvelope) -> Boolean) = synchronized(lock) {
+        writeAll(load().filter(keep))
+    }
+
+    private fun writeAll(all: List<StoredEnvelope>) {
         val array = JSONArray()
-        sorted.forEach { array.put(serialize(it)) }
+        all.forEach { array.put(serialize(it)) }
         // 先写临时文件再原子替换，避免并发写导致 JSON 损坏
         val tmp = File(file.parentFile, "envelopes.json.tmp")
         tmp.writeText(array.toString(), Charsets.UTF_8)
