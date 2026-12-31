@@ -552,7 +552,8 @@ def assert_capture_no_plaintext(package: str) -> dict:
     raw = adb_raw(["exec-out", "run-as", package, "cat", "files/network_capture.jsonl"], timeout=120).decode(
         "utf-8", "replace"
     )
-    urls = re.findall(r'"url":"([^"]*)"', raw)
+    # org.json 会把 URL 中的 "/" 转义为 "\/"，校验前先还原
+    urls = [value.replace("\\/", "/") for value in re.findall(r'"url":"([^"]*)"', raw)]
     assert len(urls) >= 15, f"{package} 抓包记录过少：{len(urls)} 条"
     insecure = [url for url in urls if not url.startswith("https://")]
     assert not insecure, f"抓包发现非 HTTPS 请求：{insecure[:3]}"
