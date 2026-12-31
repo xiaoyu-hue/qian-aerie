@@ -175,12 +175,25 @@ def edits(driver, count: int, timeout: int = 20) -> list:
     )
 
 
+def typed_as_expected(value: str, actual: str) -> bool:
+    # 密码框走 PasswordVisualTransformation，语义文本显示为等长圆点
+    return actual == value or actual == "\u2022" * len(value)
+
+
 def type_into(driver, field, value: str) -> None:
-    field.click()
-    adb(["shell", "am", "broadcast", "-a", "ADB_CLEAR_TEXT"])
+    """点击聚焦后广播输入，并回读字段文本确认落盘；输入连接未就绪时广播会被
+    输入法丢弃，因此校验失败就重新点击重试，最多 4 次。"""
     encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
-    adb(["shell", "am", "broadcast", "-a", "ADB_INPUT_B64", "--es", "msg", encoded])
-    time.sleep(0.2)
+    last = ""
+    for _ in range(4):
+        field.click()
+        adb(["shell", "am", "broadcast", "-a", "ADB_CLEAR_TEXT"])
+        adb(["shell", "am", "broadcast", "-a", "ADB_INPUT_B64", "--es", "msg", encoded])
+        time.sleep(0.6)
+        last = field.get_attribute("text") or ""
+        if typed_as_expected(value, last):
+            return
+    raise AssertionError(f"输入未生效：期望 {value[:10]!r}，实际 {last!r}")
 
 
 def fill(driver, values: list[str]) -> None:

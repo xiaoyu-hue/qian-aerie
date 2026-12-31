@@ -13,25 +13,29 @@ import javax.crypto.spec.GCMParameterSpec
 class KeyStoreVault(context: Context) {
     private val alias = "aerie_identity_v1"
     private val file = File(context.filesDir, "identity.sealed")
+    // 进程内缓存身份密钥对：Keystore 解封一次即可，后续发送不必反复过 Keystore
+    private var cached: IdentityKeyPair? = null
 
     fun hasIdentity(): Boolean = file.exists()
 
     fun loadOrCreate(): IdentityKeyPair {
+        cached?.let { return it }
         val key = ensureKey()
         if (file.exists()) {
             val private = open(file.readBytes(), key)
             return IdentityKeyPair(IdentityKey.publicFromPrivate(private), private)
+                .also { cached = it }
         }
         val pair = IdentityKey.generate()
         file.writeBytes(seal(pair.privateKey, key))
-        return pair
+        return pair.also { cached = it }
     }
 
     fun importPrivateKey(privateKey: ByteArray): IdentityKeyPair {
         require(privateKey.size == 32) { "私钥格式不正确" }
         val public = IdentityKey.publicFromPrivate(privateKey)
         file.writeBytes(seal(privateKey, ensureKey()))
-        return IdentityKeyPair(public, privateKey)
+        return IdentityKeyPair(public, privateKey).also { cached = it }
     }
 
     private fun ensureKey(): SecretKey = ensureAesKey(alias)
