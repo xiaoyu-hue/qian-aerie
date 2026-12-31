@@ -149,14 +149,14 @@ def optimistic_insert_ms() -> int:
 
 
 def hide_keyboard(driver) -> None:
-    """输入后软键盘会挡住页面底部按钮：点击前收起，避免坐标落到键盘上。"""
+    """输入后软键盘会挡住页面底部按钮：仅在键盘可见时用 BACK 收起。"""
     try:
-        if driver.is_keyboard_shown():
-            driver.hide_keyboard()
-            time.sleep(0.3)
+        state = driver.execute_script("mobile: isKeyboardShown") or {}
+        if state.get("isKeyboardShown"):
+            adb(["shell", "input", "keyevent", "4"])
+            time.sleep(0.4)
     except Exception:
-        adb(["shell", "input", "keyevent", "4"])
-        time.sleep(0.3)
+        pass
 
 
 def tap_text(driver, text: str, timeout: int = 25) -> None:
