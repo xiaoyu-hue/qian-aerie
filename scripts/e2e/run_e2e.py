@@ -187,14 +187,14 @@ def tap_nav(driver, label: str, timeout: int = 15) -> None:
 
 
 def swipe_up(driver) -> None:
-    """只在消息列表区域内滑动（0.5h→0.18h）；0.7h 以下是输入区，滑不动列表。"""
+    """只在消息列表区域内小步滑动（约四分之一屏），避免一屏跳过多条消息。"""
     size = driver.get_window_size()
     driver.swipe(
         size["width"] // 2,
-        int(size["height"] * 0.5),
+        int(size["height"] * 0.46),
         size["width"] // 2,
-        int(size["height"] * 0.18),
-        350,
+        int(size["height"] * 0.22),
+        400,
     )
 
 
@@ -202,10 +202,10 @@ def swipe_down(driver) -> None:
     size = driver.get_window_size()
     driver.swipe(
         size["width"] // 2,
-        int(size["height"] * 0.2),
+        int(size["height"] * 0.22),
         size["width"] // 2,
-        int(size["height"] * 0.55),
-        350,
+        int(size["height"] * 0.46),
+        400,
     )
 
 
@@ -214,18 +214,25 @@ def scan_collect(driver) -> set[str]:
 
 
 def wait_all_scrolling(driver, expected: list[str], timeout: int = 120) -> None:
-    """先在列表顶部就位，再单向向下扫描直到期望文本/描述全部出现；交替滑动会原地振荡。"""
+    """先小步回顶（页面不再变化即到顶），再小步向下扫描直到期望文本/描述全部出现。"""
     remaining = set(expected) - scan_collect(driver)
-    for _ in range(8):
+    if not remaining:
+        return
+    prev = None
+    for _ in range(40):
         if not remaining:
             return
+        state = tuple(texts(driver))
+        if state == prev:
+            break
+        prev = state
         swipe_down(driver)
         time.sleep(0.3)
         remaining -= scan_collect(driver)
     deadline = time.time() + timeout
     while remaining and time.time() < deadline:
         swipe_up(driver)
-        time.sleep(0.35)
+        time.sleep(0.45)
         remaining -= scan_collect(driver)
     if remaining:
         raise AssertionError(f"滚动查找未找到 {sorted(remaining)}；当前页面：{texts(driver)}")
@@ -823,6 +830,49 @@ def main() -> int:
         tap_text(driver, "返回")
         report["steps"].append("导出到系统相册成功（解密后写入）")
 
+        # 展示截图：临时把模拟器切到常见手机分辨率，截取浅色正常字号的代表性页面
+        adb(["shell", "wm", "size", "1080x2400"])
+        adb(["shell", "wm", "density", "420"])
+        time.sleep(2)
+        try:
+            driver.quit()
+        except Exception:
+            pass
+        driver = session(appium_url, udid, APK_A)
+        activate(driver, APK_A)
+        tap_nav(driver, "我们", 15)
+        wait_any(driver, lambda s: s.startswith("在一起的第"), "在一起的天数", 20)
+        time.sleep(0.8)
+        driver.get_screenshot_as_file(str(report_dir / "01_home.png"))
+        tap_nav(driver, "消息", 15)
+        wait_text(driver, "刷新", 15)
+        time.sleep(1.0)
+        driver.get_screenshot_as_file(str(report_dir / "02_chat.png"))
+        tap_nav(driver, "时刻", 20)
+        wait_desc(driver, "共同照片", 20)
+        time.sleep(1.0)
+        driver.get_screenshot_as_file(str(report_dir / "03_album.png"))
+        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
+        wait_text(driver, "时刻详情", 20)
+        time.sleep(0.8)
+        driver.get_screenshot_as_file(str(report_dir / "04_photo_detail.png"))
+        tap_text(driver, "返回", 15)
+        wait_text(driver, "全部", 10)
+        tap_nav(driver, "我的", 15)
+        wait_text(driver, "加密边界", 15)
+        time.sleep(0.6)
+        driver.get_screenshot_as_file(str(report_dir / "05_settings.png"))
+        adb(["shell", "wm", "size", "reset"])
+        adb(["shell", "wm", "density", "reset"])
+        time.sleep(2)
+        try:
+            driver.quit()
+        except Exception:
+            pass
+        driver = session(appium_url, udid, APK_A)
+        activate(driver, APK_A)
+        report["steps"].append("浅色正常字号展示截图归档（首页/聊天/相册/详情/设置）")
+
         # 深色模式与 200% 字号：重建配置后截图归档，人工复核截断
         adb(["shell", "cmd", "uimode", "night", "yes"])
         adb(["shell", "settings", "put", "system", "font_scale", "2.0"])
@@ -835,6 +885,8 @@ def main() -> int:
         driver = session(appium_url, udid, APK_A)
         activate(driver, APK_A)
         wait_text(driver, "消息", 20)
+        tap_nav(driver, "消息", 15)
+        time.sleep(0.8)
         driver.get_screenshot_as_file(str(report_dir / "dark_font200_chat.png"))
         tap_text(driver, "时刻")
         wait_text(driver, "全部", 15)
@@ -927,22 +979,24 @@ def main() -> int:
         assert first_before, "缺少相册可见位置日志"
         anchor = first_before[-1]
         assert anchor > 0, f"相册没有滚动起来：first_visible={anchor}"
-        photo_elements = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
-        assert photo_elements, "滚动后没有可见照片"
         size = driver.get_window_size()
-        # 滚动后第一张可能只露出一半、中心落在标题栏下：取屏幕中部完整可见的一张
-        target = next(
-            (
-                element
-                for element in photo_elements
-                if int(size["height"] * 0.2)
-                < element.rect["y"] + element.rect["height"] // 2
-                < int(size["height"] * 0.8)
-            ),
-            None,
-        )
-        assert target is not None, "屏幕中部没有完整可见的照片"
-        rect = target.rect
+        # 滚动后第一张可能只露出一半、中心落在标题栏下：取屏幕中部完整可见的一张。
+        # 列表虚拟化会在滚动后回收旧节点，读取 rect 时引用可能失效，因此重新查询并重试。
+        rect = None
+        for _ in range(4):
+            for element in driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]'):
+                try:
+                    candidate = element.rect
+                except Exception:
+                    continue
+                center_y = candidate["y"] + candidate["height"] // 2
+                if int(size["height"] * 0.2) < center_y < int(size["height"] * 0.8):
+                    rect = candidate
+                    break
+            if rect is not None:
+                break
+            time.sleep(0.8)
+        assert rect is not None, "屏幕中部没有完整可见的照片"
         # 用坐标点击：滚动后重查元素引用可能命中偏移后的位置
         adb(["shell", "input", "tap", str(rect["x"] + rect["width"] // 2), str(rect["y"] + rect["height"] // 2)])
         wait_text(driver, "时刻详情", 20)
