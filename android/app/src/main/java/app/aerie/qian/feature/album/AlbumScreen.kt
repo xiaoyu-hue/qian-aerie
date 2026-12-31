@@ -49,6 +49,7 @@ import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
 import app.aerie.qian.domain.usecase.AlbumFilter
 import app.aerie.qian.domain.usecase.albumPageSlice
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -208,6 +209,15 @@ private fun AlbumGrid(
             }
     }
     LaunchedEffect(shownCount) { android.util.Log.i("AeriePerf", "album_shown=$shownCount") }
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            gridState.firstVisibleItemIndex to (gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1)
+        }
+            .distinctUntilChanged()
+            .collect { (first, last) ->
+                android.util.Log.i("AeriePerf", "album_first_visible=$first album_last_visible=$last")
+            }
+    }
     val visible = remember(items, shownCount) { albumPageSlice(items, shownCount) }
     val groups = remember(visible) { container.album.monthGroups(visible) }
     LazyVerticalGrid(

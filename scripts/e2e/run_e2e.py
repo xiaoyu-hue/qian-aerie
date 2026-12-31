@@ -917,29 +917,30 @@ def main() -> int:
         frames = report["gfxinfo_scroll"].get("Total frames rendered")
         assert frames and int(frames) > 0, f"滚动期间没有渲染帧：{report['gfxinfo_scroll']}"
 
-        # 返回原位：滚到比顶部月份更早的月份后进详情，返回后必须仍停在该月份
-        months_before: set[str] = set()
-        for _ in range(60):
-            album_fling(driver)
-            current = visible_months(driver)
-            if not (current and top_month not in current):
-                album_swipe(driver)
-                current = visible_months(driver)
-            if current and top_month not in current:
-                months_before = current
-                break
-        assert months_before, f"未能滚离顶部月份 {top_month}"
+        # 返回原位：滚离顶部（first_visible > 0）后进详情，返回后首个可见项必须相同
+        adb(["logcat", "-c"])
+        for _ in range(12):
+            album_swipe(driver)
+        first_before = [
+            int(value) for value in re.findall(r"album_first_visible=(\d+)", adb(["logcat", "-d", "-s", "AeriePerf:I"]))
+        ]
+        assert first_before, "缺少相册可见位置日志"
+        anchor = first_before[-1]
+        assert anchor > 0, f"相册没有滚动起来：first_visible={anchor}"
         photo_elements = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
         assert photo_elements, "滚动后没有可见照片"
         photo_elements[0].click()
         wait_text(driver, "时刻详情", 20)
         tap_text(driver, "返回", 15)
         wait_desc(driver, "共同照片", 20)
-        months_after = visible_months(driver)
-        assert months_after == months_before, (
-            f"从详情返回后相册位置丢失：进入前月份 {sorted(months_before)}，返回后 {sorted(months_after)}"
+        time.sleep(1)
+        first_after = [
+            int(value) for value in re.findall(r"album_first_visible=(\d+)", adb(["logcat", "-d", "-s", "AeriePerf:I"]))
+        ]
+        assert first_after and first_after[-1] == anchor, (
+            f"从详情返回后相册位置丢失：进入前 first_visible={anchor}，返回后 {first_after[-1] if first_after else '无日志'}"
         )
-        report["album_return_anchor"] = sorted(months_after)
+        report["album_return_anchor"] = {"first_visible": anchor}
         report["steps"].append("相册 2000 张分页加载、滚动有帧渲染、详情返回保持原位")
         report["ok"] = True
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -947,6 +948,12 @@ def main() -> int:
     except Exception as exc:
         report["ok"] = False
         report["error"] = str(exc)
+        try:
+            report["album_log"] = [
+                line for line in adb(["logcat", "-d", "-s", "AeriePerf:I"]).splitlines() if "album_" in line
+            ][-12:]
+        except Exception:
+            pass
         print(json.dumps(report, ensure_ascii=False, indent=2), file=sys.stderr)
         try:
             driver.get_screenshot_as_file(str(report_dir / "failure.png"))
