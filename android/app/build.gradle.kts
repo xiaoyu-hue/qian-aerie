@@ -50,7 +50,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 混淆 + 资源收缩：提高逆向成本、剪除调试死分支；keep 规则见 proguard-rules.pro
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             val releaseSigning = signingConfigs.findByName("release")
             when {
                 releaseSigning != null -> signingConfig = releaseSigning

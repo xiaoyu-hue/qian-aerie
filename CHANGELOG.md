@@ -14,6 +14,13 @@
 - 客户端功能：已读回执按上界标记，批量到达时不再漏标；发件箱 4xx 永久失败标为「发送失败，点击重试」且不阻塞后续消息；相册增加「已隐藏」筛选与取消隐藏（提示仅本机隐藏）；导出到系统相册兼容 Android 8–9 并捕获异常；图片压缩超过 2 MB 时拒绝并提示，补齐 EXIF 镜像方向；
 - 部署：移除未使用的管理后台容器、`/admin/health` 与 `AERIE_ADMIN_*` 配置；Dockerfile 以 uid 1000 运行；Caddy 示例增加请求体上限；Compose 明确单实例运行。
 
+### 加固
+
+- Release 开启 R8 混淆与资源收缩（`isMinifyEnabled` / `isShrinkResources`），keep 规则覆盖 Retrofit、OkHttp 与 Tink 的反射路径，正式包体积与逆向成本同步下降；
+- 抓包拦截器（`NetworkCapture`）、相册种子（`DebugAlbumSeeder`）与测试图片入口全部移入 debug 源集，main 仅保留 `DebugTools` 接缝，Release 字节码中不再存在调试代码；
+- 新增启动完整性自检（`core/security/IntegrityCheck`）：比对安装包签名证书 SHA-256 与内嵌指纹，重打包的假包拒绝启动；
+- Android 单元测试 28 → 33 项（新增指纹归一化与比对逻辑测试）。
+
 ### 变更
 
 - `/v1/health` 仅返回 `{"ok":true}`，不再暴露版本号与迁移数；

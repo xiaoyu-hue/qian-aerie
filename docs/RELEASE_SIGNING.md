@@ -85,7 +85,9 @@ cd android
 | 设置了路径但文件不存在或缺口令 | `assembleRelease` 直接报错并指出缺少的配置 |
 | 配置完整 | 产出 `qian.app.apk`，使用你的 keystore 签名 |
 
-Release 包不包含 debug 源集的测试图片与网络安全配置；`DebugAlbumSeeder`、`DebugTestImageButton` 与 `NetworkCapture` 仍在 main 源集，由 `BuildConfig.DEBUG` 在运行时拦截（不会在 Release 触发；移入 debug 源集与开启混淆列入 1.1）。
+Release 包开启 R8 混淆与资源收缩（`app/proguard-rules.pro`）；抓包拦截器、相册种子与测试图片全部位于 debug 源集，Release 字节码中不存在（可用 `strings classes.dex | grep DebugAlbumSeeder` 抽查）。`MainActivity` 启动时校验签名证书 SHA-256 与第 0 节指纹是否一致，被重打包的假包无法通过校验（校验在本机进行，可被高投入攻击者移除，定位是提高门槛）。
+
+发版时确认混淆后功能正常：R8 规则已覆盖 Retrofit、OkHttp 与 Tink 的反射路径；发布前用签名包完整跑一遍登录、配对、收发与相册。
 
 ## 5. 发版检查清单（每次打 tag 前逐项核对）
 

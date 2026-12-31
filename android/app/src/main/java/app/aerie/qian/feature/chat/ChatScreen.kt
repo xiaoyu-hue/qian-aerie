@@ -8,18 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -106,6 +100,25 @@ fun ChatScreen(container: AppContainer) {
         )
         captureUri = uri
         takePicture.launch(uri)
+    }
+
+    fun sendCurrent() {
+        val text = input.trim()
+        if (text.isEmpty()) return
+        input = ""
+        container.prefs.chatDraft = ""
+        launchOptimisticSend(
+            scope,
+            context,
+            container,
+            text,
+            messages = messages,
+            onError = { error = it },
+            onInputRestore = { restored ->
+                input = restored
+                container.prefs.chatDraft = restored
+            },
+        )
     }
 
     suspend fun refreshMessages() {
@@ -224,49 +237,20 @@ fun ChatScreen(container: AppContainer) {
         if (error.isNotEmpty()) {
             ChatErrorBar(error) { scope.launch { refreshMessages() } }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = { pickImage.launch("image/*") }) { Text("图片") }
-            TextButton(onClick = { launchCamera() }) { Text("拍照") }
-            DebugTestImageButton(context) { handleImageUri(it) }
-            Spacer(Modifier.width(4.dp))
-            OutlinedTextField(
-                value = input,
-                onValueChange = {
-                    input = it
-                    container.prefs.chatDraft = it
-                },
-                placeholder = { Text("说点什么…") },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(999.dp),
-                singleLine = true,
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = {
-                    val text = input.trim()
-                    if (text.isEmpty()) return@Button
-                    input = ""
-                    container.prefs.chatDraft = ""
-                    launchOptimisticSend(
-                        scope,
-                        context,
-                        container,
-                        text,
-                        messages = messages,
-                        onError = { error = it },
-                        onInputRestore = { restored ->
-                            input = restored
-                            container.prefs.chatDraft = restored
-                        },
-                    )
-                },
-                modifier = Modifier.height(48.dp),
-                shape = RoundedCornerShape(999.dp),
-            ) { Text("发送") }
-        }
+        ChatInputRow(
+            input = input,
+            onInput = {
+                input = it
+                container.prefs.chatDraft = it
+            },
+            onPickImage = { pickImage.launch("image/*") },
+            onTakePhoto = { launchCamera() },
+            // Debug 死分支在 Release 被 R8 整体剪除；实现位于 debug 源集
+            onDebugImage = if (app.aerie.qian.BuildConfig.DEBUG) {
+                { container.debugTools.pickDebugImage(context)?.let { handleImageUri(it) } }
+            } else null,
+            onSend = ::sendCurrent,
+        )
     }
 
     val target = selected

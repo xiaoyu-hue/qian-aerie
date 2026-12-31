@@ -79,7 +79,9 @@ android/
         │       │   │                 PairingVerifier / RecoveryCipher / RecoveryPhrase / Bip39Words
         │       │   ├── designsystem/ Color / Type / Shape / Motion / Theme / component/Components.kt
         │       │   ├── media/        ImageCompressor / MediaExporter / MediaMetadata
-        │       │   ├── network/      AerieApi / AerieClient / EventStream / Json / NetworkCapture / Redaction
+        │       │   ├── network/      AerieApi / AerieClient / EventStream / Json / Redaction
+        │       │   ├── debug/       DebugTools 接缝（实现在 debug 源集）
+        │       │   ├── security/    IntegrityCheck（启动签名指纹校验，防重打包）
         │       │   ├── storage/      AlbumStore / EnvelopeStore / MediaStore / Outbox / Preferences
         │       │   └── ErrorMessage.kt
         │       ├── data/OutboxWorker.kt
@@ -87,11 +89,12 @@ android/
         │       │                     MediaMessageUseCase / AlbumUseCase / ChatModels / OutboxProjection
         │       ├── feature/          auth / pairing / home / chat / album / settings
         │       └── ui/AerieShell.kt
-        ├── debug/                   调试资源（占位调试 CA、网络安全配置）
+        ├── debug/                   调试源集：DebugAerieApp / RealDebugTools / NetworkCapture /
+        │                            DebugAlbumSeeder 与调试资源（不进入 Release）
         └── test/                    单元测试（28 项）
 ```
 
-说明：`DebugAlbumSeeder` 与 `NetworkCapture` 仍在 `src/main`（以 `BuildConfig.DEBUG` 拦截），移入 debug 源集与 Release 混淆列入 1.1；无 Glance 小组件、无通知模块、无独立 `domain/model` 与 `di/` 包。
+说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。无 Glance 小组件、无通知模块、无独立 `domain/model` 与 `di/` 包。
 
 **反例对照**：原项目 `MainActivity.java` 1522 行同时负责 WebView、相机、定位、通知、小组件与文件保存；栖安把对应职责拆到 `feature/*` 与 `core/*`，`MainActivity.kt` 预期不超过 60 行。
 

@@ -63,7 +63,7 @@
 | 共享相册 | 按月分组网格、分页加载（每页 60 张，可连续增长）、图片详情与共享元素转场、收藏与收藏筛选、隐藏与「已隐藏」筛选恢复（仅本机隐藏，对方仍可见）、导出到系统相册（Android 8–9 与 10+ 分支）；长按图片消息可「收藏到时刻」；**拍照入口**（系统相机 + FileProvider） |
 | 首页与设置 | 「在一起的第 N 天」、快捷入口、配对与恢复密钥备份状态、重新备份恢复密钥、已读回执开关、跟随系统 / 浅色 / 深色主题（切换即时生效）、版本号、「加密边界」与已隐藏说明、退出登录（带二次确认） |
 | 设计系统 | Material 3 风格的色彩、字体、圆角与动效定义（间距令牌与实际使用未完全统一）、深色模式、共享组件库；对比度已按 WCAG 校准，200% 字号与 TalkBack 走查列为 1.2 项；详见 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
-| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、SPDX 与禁用命名检查、后端 26 项单元测试、Android 28 项单元测试、Android Lint，GitHub Actions 持续集成（详见[测试与质量](#测试与质量)） |
+| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、SPDX 与禁用命名检查、后端 26 项单元测试、Android 33 项单元测试、Android Lint，GitHub Actions 持续集成（详见[测试与质量](#测试与质量)） |
 
 > 首页的「纪念日」区域当前为占位空态；相册「有定位」筛选依赖尚未交付的位置数据源。这两项与下表路线图一致。
 
@@ -71,7 +71,7 @@
 
 | 版本 | 计划内容 |
 |---|---|
-| 1.1 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；3 个 Glance 桌面小组件（天数 / 对方状态 / 快捷心意）；纪念日配置；架构分层回收（UI 不直连网络/存储）、界面文案资源化、发件箱与相册元数据迁移 SQLite、Release 混淆与调试类移入 debug 源集、会话令牌自动刷新 |
+| 1.1 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；3 个 Glance 桌面小组件（天数 / 对方状态 / 快捷心意）；纪念日配置；架构分层回收（UI 不直连网络/存储）、界面文案资源化、发件箱与相册元数据迁移 SQLite、会话令牌自动刷新 |
 | 1.2 | 应用锁（生物识别 + PIN）、最近任务隐私遮罩；数据导出与彻底清除、解除配对；崩溃日志脱敏、版本更新提示；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
 | 暂不计划 | 群聊、陌生人社交、公开动态；iOS / Web 客户端；语音消息与音视频通话（PRD 曾列为延后项，尚未排期）；「一起听 / 一起看」 |
 
@@ -246,7 +246,7 @@ curl http://127.0.0.1:8000/v1/health
 cd android
 ./gradlew assembleDebug                       # Windows: gradlew.bat assembleDebug
 # 产物：app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest                   # 28 项单元测试
+./gradlew testDebugUnitTest                   # 33 项单元测试
 ```
 
 首次打开应用时在登录页填写服务器地址（`https://你的域名`），注册两个账号后按应用内引导完成配对。
@@ -277,10 +277,10 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 |---|---|---|
 | 护栏 | 文件体量、函数长度、权限、明文流量、硬编码凭证、SPDX 头与禁用命名扫描 | `python3 scripts/check_guardrails.py` |
 | 后端单元测试 | 26 项（配对状态机、加密隔离、越权访问、幂等、SSE、上传下载、限流、请求体上限） | `PYTHONPATH=server python3 -m unittest discover -s server/tests` |
-| Android 单元测试 | 28 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合、抓包脱敏、恢复校验顺序、发件箱重试策略） | `cd android && ./gradlew testDebugUnitTest` |
+| Android 单元测试 | 33 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合、抓包脱敏、恢复校验顺序、发件箱重试策略、完整性指纹校验） | `cd android && ./gradlew testDebugUnitTest` |
 | Android Lint | 静态检查（CI 同步执行） | `cd android && ./gradlew lintDebug` |
 
-端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 26 项与 Android 28 项单元测试及 lintDebug，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
+端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 26 项与 Android 33 项单元测试及 lintDebug，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
 
 ## 版本与路线图
 
@@ -288,7 +288,8 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 
 - **1.0.0（2027-01-01）**：首个正式开源版本。配对、端到端加密、换机恢复、聊天、离线收发、共享相册与正式签名。
 - **1.0.1（2027-01-01）**：修复配对唯一性与确认幂等、退出登录清理、主题生效、恢复校验顺序、返回键、已读回执、隐藏恢复、导出兼容与抓包脱敏；服务端补请求体上限、限流、并发保护与部署加固；同步文档。
-- **1.1（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒、3 个桌面小组件、纪念日；架构分层回收、界面文案资源化、存储迁移 SQLite、Release 混淆与会话令牌自动刷新。
+- **1.0.1 加固（2027-01-01）**：Release 开启 R8 混淆与资源收缩，调试代码（抓包、相册种子、测试图片）移入 debug 源集不再进入正式包；启动时校验签名证书指纹防重打包篡改（指纹见 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)）。
+- **1.1（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒、3 个桌面小组件、纪念日；架构分层回收、界面文案资源化、存储迁移 SQLite、会话令牌自动刷新。
 - **1.2（计划中）**：应用锁与最近任务遮罩、数据导出与彻底清除、解除配对、版本更新提示、真机无障碍与厂商 ROM 实测、崩溃日志脱敏。
 
 更细的任务拆分与验收标准见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)。历史变更逐条记录在 [CHANGELOG.md](CHANGELOG.md)。
@@ -305,7 +306,7 @@ qian-aerie/
 │   │   ├── feature/                      auth / pairing / home / chat / album / settings
 │   │   ├── ui/                           应用外壳与导航
 │   │   └── AppContainer.kt               手写依赖容器
-│   ├── app/src/test/                     28 项单元测试
+│   ├── app/src/test/                     33 项单元测试
 │   └── gradle/libs.versions.toml         依赖版本目录
 ├── server/                               自托管后端（FastAPI + SQLite WAL）
 │   ├── aerie/

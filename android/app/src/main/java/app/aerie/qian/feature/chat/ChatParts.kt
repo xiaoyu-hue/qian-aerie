@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -120,17 +124,39 @@ fun MessageActionsSheet(
     }
 }
 
-/** Debug 专用：使用内置测试图走真实压缩加密链路，Release 构建不渲染此入口。 */
+/** 底部输入行：图片/拍照入口、（仅 Debug 的）测试图片入口、草稿输入与发送。 */
 @Composable
-fun DebugTestImageButton(context: android.content.Context, onPick: (android.net.Uri) -> Unit) {
-    if (!app.aerie.qian.BuildConfig.DEBUG) return
-    TextButton(onClick = {
-        val file = java.io.File(context.filesDir, "e2e_test.jpg")
-        if (!file.exists()) {
-            context.assets.open("e2e_test.jpg").use { input ->
-                file.outputStream().use { input.copyTo(it) }
-            }
+fun ChatInputRow(
+    input: String,
+    onInput: (String) -> Unit,
+    onPickImage: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onDebugImage: (() -> Unit)?,
+    onSend: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onPickImage) { Text("图片") }
+        TextButton(onClick = onTakePhoto) { Text("拍照") }
+        if (onDebugImage != null) {
+            TextButton(onClick = onDebugImage) { Text("测试图片") }
         }
-        onPick(android.net.Uri.fromFile(file))
-    }) { Text("测试图片") }
+        Spacer(Modifier.width(4.dp))
+        OutlinedTextField(
+            value = input,
+            onValueChange = onInput,
+            placeholder = { Text("说点什么…") },
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(999.dp),
+            singleLine = true,
+        )
+        Spacer(Modifier.width(8.dp))
+        Button(
+            onClick = onSend,
+            modifier = Modifier.height(48.dp),
+            shape = RoundedCornerShape(999.dp),
+        ) { Text("发送") }
+    }
 }

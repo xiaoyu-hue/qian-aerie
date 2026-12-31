@@ -36,7 +36,6 @@ import app.aerie.qian.AppContainer
 import app.aerie.qian.BuildConfig
 import app.aerie.qian.core.displayMessage
 import app.aerie.qian.core.designsystem.component.AerieSectionTitle
-import app.aerie.qian.feature.album.DebugAlbumSeeder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,7 +60,7 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
                 seedState = "生成中…"
                 scope.launch {
                     val count = withContext(Dispatchers.IO) {
-                        runCatching { DebugAlbumSeeder.seed(context, container) }
+                        runCatching { container.debugTools.seedAlbum(context, container) }
                             .onFailure { android.util.Log.w("AeriePerf", "album_seed_failed", it) }
                             .getOrDefault(0)
                     }
