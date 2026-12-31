@@ -37,6 +37,7 @@ fun AerieShell(container: AppContainer) {
     var paired by remember { mutableStateOf(container.prefs.pairId.isNotEmpty()) }
     var selected by remember { mutableIntStateOf(1) }
     var openPhoto by remember { mutableStateOf<String?>(null) }
+    var albumFilter by remember { mutableStateOf(app.aerie.qian.domain.usecase.AlbumFilter.ALL) }
 
     if (!authenticated) {
         AuthScreen(container) { authenticated = true }
@@ -89,6 +90,8 @@ fun AerieShell(container: AppContainer) {
                             container,
                             sharedScope = this@SharedTransitionLayout,
                             animScope = this@AnimatedContent,
+                            filter = albumFilter,
+                            onFilterChange = { albumFilter = it },
                             onOpenPhoto = { openPhoto = it },
                         )
                         3 -> SettingsScreen(container, onSignedOut = {

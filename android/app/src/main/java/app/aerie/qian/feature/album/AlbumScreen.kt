@@ -56,10 +56,11 @@ fun AlbumScreen(
     container: AppContainer,
     sharedScope: SharedTransitionScope?,
     animScope: AnimatedVisibilityScope?,
+    filter: AlbumFilter,
+    onFilterChange: (AlbumFilter) -> Unit,
     onOpenPhoto: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    var filter by remember { mutableStateOf(AlbumFilter.ALL) }
     var refresh by remember { mutableIntStateOf(0) }
     var shownCount by remember { mutableIntStateOf(ALBUM_PAGE_SIZE) }
     var sendError by remember { mutableStateOf("") }
@@ -93,7 +94,7 @@ fun AlbumScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AlbumHeader(filter) { filter = it }
+        AlbumHeader(filter, onSelect = onFilterChange)
         if (sendError.isNotEmpty()) {
             Text(
                 sendError,

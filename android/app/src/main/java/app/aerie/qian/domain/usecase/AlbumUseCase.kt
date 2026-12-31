@@ -53,7 +53,8 @@ class AlbumUseCase(
     }
 
     fun monthGroups(items: List<AlbumItem>): List<Pair<String, List<AlbumItem>>> =
-        items.groupBy { monthFormatter.format(Date(it.createdAt)) }.toList()
+        // createdAt 是服务端秒级时间戳，Date 需要毫秒
+        items.groupBy { monthFormatter.format(Date(it.createdAt * 1000)) }.toList()
 
     fun isFavorite(mediaId: String): Boolean = mediaId in albumStore.favorites()
 
