@@ -491,6 +491,44 @@ def album_fling(driver, speed: int = 5000, pause: float = 0.5) -> None:
     time.sleep(pause)
 
 
+def open_photo(driver, timeout: int = 20) -> None:
+    """点开相册网格第一张照片：虚拟列表会回收节点，每次重查位置并用坐标点击，未进入详情则重试。"""
+    for attempt in range(4):
+        elements = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
+        if elements:
+            try:
+                rect = elements[0].rect
+            except Exception:
+                time.sleep(0.5)
+                continue
+            adb(["shell", "input", "tap", str(rect["x"] + rect["width"] // 2), str(rect["y"] + rect["height"] // 2)])
+        try:
+            wait_text(driver, "时刻详情", timeout if attempt == 0 else 8)
+            return
+        except AssertionError:
+            time.sleep(1.0)
+    raise AssertionError("点击照片后没有进入时刻详情")
+
+
+def settle_album_position(driver, quiet: float = 1.2, timeout: float = 15) -> list[int]:
+    """等待相册滚动停稳：first_visible 连续 quiet 秒不变再取位置，避免惯性未停时点击被当成止滑。"""
+    deadline = time.time() + timeout
+    values: list[int] = []
+    last: tuple[int, ...] = ()
+    since = time.time()
+    while time.time() < deadline:
+        raw = adb(["logcat", "-d", "-s", "AeriePerf:I"])
+        values = [int(value) for value in re.findall(r"album_first_visible=(\d+)", raw)]
+        current = tuple(values[-2:])
+        if current != last:
+            last = current
+            since = time.time()
+        elif values and time.time() - since >= quiet:
+            return values
+        time.sleep(0.25)
+    return values
+
+
 def gfxinfo_summary(package: str = APK_A) -> dict:
     raw = adb(["shell", "dumpsys", "gfxinfo", package])
     summary = {}
@@ -694,8 +732,7 @@ def main() -> int:
 
         tap_text(driver, "时刻")
         wait_desc(driver, "共同照片", 20)
-        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
-        wait_text(driver, "时刻详情", 20)
+        open_photo(driver)
         tap_text(driver, "返回")
         wait_text(driver, "时刻", 20)
         report["steps"].append("相册网格与详情进出正常")
@@ -832,8 +869,7 @@ def main() -> int:
         wait_desc(driver, "共同照片", 30)
         photos = driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]')
         assert len(photos) >= 2, f"相册应有 2 张照片，实际 {len(photos)}"
-        photos[0].click()
-        wait_text(driver, "时刻详情", 15)
+        open_photo(driver, 15)
         tap_text(driver, "收藏")
         wait_text(driver, "已收藏", 10)
         tap_text(driver, "返回")
@@ -841,8 +877,7 @@ def main() -> int:
         tap_text(driver, "收藏")
         wait_desc(driver, "共同照片", 15)
         report["steps"].append("收藏与「收藏」筛选生效")
-        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
-        wait_text(driver, "时刻详情", 15)
+        open_photo(driver, 15)
         tap_text(driver, "隐藏这张")
         time.sleep(1.5)
         wait_text(driver, "还没有收藏的照片", 15)
@@ -854,8 +889,7 @@ def main() -> int:
         activate(driver, APK_A)
         tap_text(driver, "时刻")
         wait_desc(driver, "共同照片", 30)
-        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
-        wait_text(driver, "时刻详情", 15)
+        open_photo(driver, 15)
         tap_text(driver, "导出到相册")
         wait_text(driver, "已保存到系统相册", 15)
         tap_text(driver, "返回")
@@ -883,8 +917,7 @@ def main() -> int:
         wait_desc(driver, "共同照片", 20)
         time.sleep(1.0)
         driver.get_screenshot_as_file(str(report_dir / "03_album.png"))
-        driver.find_element(By.XPATH, '//*[@content-desc="共同照片"]').click()
-        wait_text(driver, "时刻详情", 20)
+        open_photo(driver)
         time.sleep(0.8)
         driver.get_screenshot_as_file(str(report_dir / "04_photo_detail.png"))
         tap_text(driver, "返回", 15)
@@ -1007,33 +1040,38 @@ def main() -> int:
         adb(["logcat", "-c"])
         for _ in range(12):
             album_swipe(driver)
-        first_before = [
-            int(value) for value in re.findall(r"album_first_visible=(\d+)", adb(["logcat", "-d", "-s", "AeriePerf:I"]))
-        ]
+        first_before = settle_album_position(driver)
         assert first_before, "缺少相册可见位置日志"
         anchor = first_before[-1]
         assert anchor > 0, f"相册没有滚动起来：first_visible={anchor}"
-        size = driver.get_window_size()
         # 滚动后第一张可能只露出一半、中心落在标题栏下：取屏幕中部完整可见的一张。
-        # 列表虚拟化会在滚动后回收旧节点，读取 rect 时引用可能失效，因此重新查询并重试。
-        rect = None
-        for _ in range(4):
-            for element in driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]'):
-                try:
-                    candidate = element.rect
-                except Exception:
-                    continue
-                center_y = candidate["y"] + candidate["height"] // 2
-                if int(size["height"] * 0.2) < center_y < int(size["height"] * 0.8):
-                    rect = candidate
+        # 列表虚拟化会在滚动后回收旧节点，坐标点击未进入详情时等一拍重试。
+        opened = False
+        for _ in range(3):
+            size = driver.get_window_size()
+            rect = None
+            for _ in range(4):
+                for element in driver.find_elements(By.XPATH, '//*[@content-desc="共同照片"]'):
+                    try:
+                        candidate = element.rect
+                    except Exception:
+                        continue
+                    center_y = candidate["y"] + candidate["height"] // 2
+                    if int(size["height"] * 0.2) < center_y < int(size["height"] * 0.8):
+                        rect = candidate
+                        break
+                if rect is not None:
                     break
-            if rect is not None:
+                time.sleep(0.8)
+            assert rect is not None, "屏幕中部没有完整可见的照片"
+            adb(["shell", "input", "tap", str(rect["x"] + rect["width"] // 2), str(rect["y"] + rect["height"] // 2)])
+            try:
+                wait_text(driver, "时刻详情", 8)
+                opened = True
                 break
-            time.sleep(0.8)
-        assert rect is not None, "屏幕中部没有完整可见的照片"
-        # 用坐标点击：滚动后重查元素引用可能命中偏移后的位置
-        adb(["shell", "input", "tap", str(rect["x"] + rect["width"] // 2), str(rect["y"] + rect["height"] // 2)])
-        wait_text(driver, "时刻详情", 20)
+            except AssertionError:
+                time.sleep(1.0)
+        assert opened, "点击照片后没有进入时刻详情"
         tap_text(driver, "返回", 15)
         wait_desc(driver, "共同照片", 20)
         time.sleep(1)
