@@ -655,6 +655,12 @@ def main() -> int:
         adb(["shell", "cmd", "uimode", "night", "yes"])
         adb(["shell", "settings", "put", "system", "font_scale", "2.0"])
         time.sleep(3)
+        # 系统配置变更会让 UiAutomator2 instrumentation 掉线：重建会话再继续
+        try:
+            driver.quit()
+        except Exception:
+            pass
+        driver = session(appium_url, udid, APK_A)
         activate(driver, APK_A)
         wait_text(driver, "消息", 20)
         driver.get_screenshot_as_file(str(report_dir / "dark_font200_chat.png"))
