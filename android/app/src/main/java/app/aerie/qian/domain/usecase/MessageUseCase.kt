@@ -192,7 +192,7 @@ class MessageUseCase(
                         )
                     ),
                 )
-                outbox.remove(item.clientMsgId)
+                outbox.remove(item.clientMsgId, item.kind)
             } else {
                 outbox.markFailure(item.clientMsgId)
                 allDelivered = false
@@ -214,7 +214,6 @@ class MessageUseCase(
         }
         val mediaId = Json.objectOf(upload.body().orEmpty()).getString("id")
         mediaStore.get(item.clientMsgId)?.let { mediaStore.put(mediaId, it) }
-        mediaStore.deleteRaw("c" + item.clientMsgId)
         val metadata = org.json.JSONObject().apply {
             put("media_id", mediaId)
             put("mime", "image/jpeg")
@@ -227,6 +226,7 @@ class MessageUseCase(
         val identity = vault.loadOrCreate()
         val peer = IdentityKey.fromBase64(prefs.peerPublicKeyB64)
         val plain = metadata.toByteArray(Charsets.UTF_8)
+        // 先落队列、再按 kind 精确移除 media_upload，最后清暂存密文；顺序颠倒会丢失信封
         outbox.add(
             OutboxItem(
                 clientMsgId = item.clientMsgId,
@@ -239,7 +239,8 @@ class MessageUseCase(
                 mediaId = mediaId,
             )
         )
-        outbox.remove(item.clientMsgId)
+        outbox.remove(item.clientMsgId, "media_upload")
+        mediaStore.deleteRaw("c" + item.clientMsgId)
     }
 
     suspend fun pull(): List<ChatMessage> {

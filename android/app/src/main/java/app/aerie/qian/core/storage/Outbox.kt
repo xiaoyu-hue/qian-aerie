@@ -44,8 +44,9 @@ class Outbox(context: Context) {
         write(items)
     }
 
-    fun remove(clientMsgId: String) = synchronized(lock) {
-        write(allMutable().filterNot { it.clientMsgId == clientMsgId })
+    /** 按 clientMsgId（可选限定 kind）删除；media_upload 与其转换出的 media 信封共用同一 id，必须按 kind 区分。 */
+    fun remove(clientMsgId: String, kind: String? = null) = synchronized(lock) {
+        write(allMutable().filterNot { it.clientMsgId == clientMsgId && (kind == null || it.kind == kind) })
     }
 
     fun reset(clientMsgId: String) = synchronized(lock) {
