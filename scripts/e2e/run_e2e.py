@@ -82,9 +82,8 @@ def long_press_text(driver, text: str, timeout: int = 25) -> None:
 
 
 def send_photo(driver) -> None:
-    tap_text(driver, "图片")
-    label = wait_any(driver, lambda s: "aerie_test" in s or "test.jpg" in s, "测试图片条目", 20)
-    tap_text(driver, label)
+    # Debug 包内置图片入口，走真实压缩、加密、上传、信封与相册链路，避免系统选择器 UI 波动
+    tap_text(driver, "测试图片")
     wait_desc(driver, "共享照片", 30)
 
 

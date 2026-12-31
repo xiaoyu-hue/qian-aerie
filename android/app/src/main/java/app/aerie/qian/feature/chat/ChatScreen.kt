@@ -58,8 +58,7 @@ fun ChatScreen(container: AppContainer) {
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     val scope = rememberCoroutineScope()
     val signal = remember { Channel<Unit>(Channel.CONFLATED) }
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun handleImageUri(uri: android.net.Uri) {
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -79,6 +78,9 @@ fun ChatScreen(container: AppContainer) {
                 error = it.message.orEmpty()
             }
         }
+    }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) handleImageUri(uri)
     }
 
     suspend fun refreshMessages() {
@@ -207,6 +209,17 @@ fun ChatScreen(container: AppContainer) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = { pickImage.launch("image/*") }) { Text("图片") }
+            if (app.aerie.qian.BuildConfig.DEBUG) {
+                TextButton(onClick = {
+                    val file = java.io.File(context.filesDir, "e2e_test.jpg")
+                    if (!file.exists()) {
+                        context.assets.open("e2e_test.jpg").use { input ->
+                            file.outputStream().use { input.copyTo(it) }
+                        }
+                    }
+                    handleImageUri(android.net.Uri.fromFile(file))
+                }) { Text("测试图片") }
+            }
             Spacer(Modifier.width(4.dp))
             OutlinedTextField(
                 value = input,
