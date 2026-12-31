@@ -2,7 +2,7 @@
 
 应用 ID 为 `app.aerie.qian`，`qian.app` 只用作签名 keystore 文件名与别名。keystore 与口令只保存在维护者的本机与离线备份中，不进仓库、不进对话、不写进任何源码，也不随 Release 分发。
 
-## 0. 签名材料状态（1.0.0）
+## 0. 签名材料状态（自 1.0.0 起沿用）
 
 | 项目 | 值 |
 |---|---|
@@ -13,10 +13,10 @@
 | 有效期 | 2027-01-01 至 2054-05-19 |
 | 证书 SHA-256 指纹 | `90:03:A3:29:2B:16:90:AC:00:A7:65:37:50:25:94:FB:A4:50:F7:08:37:72:9A:7D:B7:C9:5E:22:55:E2:B2:F8` |
 
-`v1.0.0` 的 `qian.app.apk` 由此证书签名（APK Signature Scheme v2），`apksigner verify --print-certs` 校验通过，证书指纹与上表一致。校验方法：
+`v1.0.0` 的 `qian.app.apk` 由此证书签名（APK Signature Scheme v2），`apksigner verify --print-certs` 校验通过，证书指纹与上表一致。`v1.0.1` 沿用同一证书与别名，`versionCode` 由 1 递增为 2，可直接覆盖安装 1.0.0。校验方法：
 
 ```bash
-"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs 下载的 app-release.apk
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs 下载的 qian.app.apk
 ```
 
 如果你 fork 了本项目并自行发布，**不能**使用维护者的证书，需按第 1 节生成你自己的 keystore；签名不同会导致无法覆盖安装维护者发布的版本。
@@ -85,4 +85,15 @@ cd android
 | 设置了路径但文件不存在或缺口令 | `assembleRelease` 直接报错并指出缺少的配置 |
 | 配置完整 | 产出 `qian.app.apk`，使用你的 keystore 签名 |
 
-Release 包不包含 Debug 的测试图片、测试入口、抓包拦截器和只在 Debug 生效的网络安全配置。
+Release 包不包含 debug 源集的测试图片与网络安全配置；`DebugAlbumSeeder`、`DebugTestImageButton` 与 `NetworkCapture` 仍在 main 源集，由 `BuildConfig.DEBUG` 在运行时拦截（不会在 Release 触发；移入 debug 源集与开启混淆列入 1.1）。
+
+## 5. 发版检查清单（每次打 tag 前逐项核对）
+
+1. 版本号：`android/app/build.gradle.kts` 的 `versionName` / `versionCode` 与 `server/aerie/__init__.py` 已递增；
+2. 变更记录：[CHANGELOG.md](../CHANGELOG.md) 有对应版本条目，日期与仓库 tag 一致；
+3. 测试：护栏、后端单元测试、Android 单元测试与 `lintDebug` 全部通过（命令见 [TESTING_AND_ACCEPTANCE.md](TESTING_AND_ACCEPTANCE.md) 文首）；
+4. 文档对账：README 特性表逐项与代码核对；文档死链检查（对 `](docs/` 链接确认目标文件存在）；
+5. 禁用命名检查：除 README 来源说明外，文档、代码、界面与提交信息不出现来源项目中文名（护栏已覆盖文件）；
+6. 签名：`./gradlew assembleRelease` 产出 `qian.app.apk`，`apksigner verify --print-certs` 指纹与第 0 节一致；
+7. 资产：Release 附 `qian.app.apk` 与 `SHA256SUMS.txt`，校验值由 `sha256sum` 现场生成；
+8. Release 说明：写清版本号、主要变更与已知局限，不夸大已交付能力。

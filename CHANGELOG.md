@@ -1,21 +1,32 @@
 # 更新记录
 
-## [Unreleased]
+## [1.0.1] - 2027-01-01
 
-### 新增
-
-- 源文件头部统一添加版权行与 SPDX 许可标识（`SPDX-License-Identifier: Apache-2.0`，覆盖 Android、服务端与脚本共 101 个 Kotlin / Python / Shell / Gradle 文件）。
-
-### 变更
-
-- 按维护者决定移除 README「界面预览」章节与 4 张示例截图（`docs/screenshots/`），待界面完善后再补充展示。
-- 移除模拟器端到端验收：删除 `.github/workflows/e2e.yml`、`scripts/e2e/`、`docs/AUTOMATED_E2E.md`、`docs/E2E_REPORT.md`，并同步清理 README、文档与 NOTICE 中的相关描述；本地调试用证书脚本保留为 `scripts/generate_debug_cert.py`。
-- 正式签名 release 产物改名为 `qian.app.apk`（`androidComponents` 设置输出文件名），GitHub Release `v1.0.0` 附件更名为 `qian.app.apk` 并同步更新 `SHA256SUMS.txt`。
+安全与体验修复版，不改动端到端加密协议与数据格式。后端测试 18 → 26 项，Android 单元测试 13 → 28 项，CI 增加 Android Lint。
 
 ### 修复
 
-- `LICENSE` 附录版权行按 Apache-2.0 规范填写为 `Copyright 2027 xiaoyu-hue`；`NOTICE`、README 与源文件头的版权人统一为 `xiaoyu-hue`。
-- 端到端验收脚本：聊天列表滚动改用 adb 坐标注入，并以页面文本连续两次不变判定到顶或到底，修复恢复流程后滚动查找失效；相册详情点击前重查并重试元素，规避虚拟列表回收导致的偶发引用失效。
+- 服务端配对状态机：同一账号不能同时加入两个配对码（409 `pending_exists`）；已配对账号不能再进入新配对；待确认方不能另建配对码；配对建立后重复确认幂等返回 `active` 与 `pair_id`；`pairs` 增加触发器保证同一账号只有一条 active 配对；
+- 服务端健壮性：统一 `ciphertext` 与 `self_ciphertext` 上限（长文本不再出现「永远发送中」）；请求体超过 8 MB 返回 413；媒体上传流式读取时即拦截超过 2 MB 的请求；注册并发冲突映射 409；媒体幂等命中校验配对归属；登录/注册/刷新/配对接口按 IP 限流（429 `rate_limited`）；
+- 客户端退出登录：调用 `POST /v1/auth/logout` 撤销会话，并清理本机信封、媒体缓存、相册元数据、草稿、发件箱与 Debug 抓包文件；退出前弹出二次确认；
+- 客户端设置与导航：主题切换即时生效；系统返回键在照片详情回到相册、其他 Tab 回到「我们」；Tab、照片详情与分页状态改为可保存状态；
+- 客户端安全：恢复助记词先比对公钥再写入封装文件；身份文件原子写入并在损坏时给出提示；会话令牌与发件箱中的一次性文件密钥改由 AndroidKeyStore AES-GCM 封装落盘；Debug 抓包对 `password` / `token` / `refresh_token` 脱敏；配对表情由 5 个增至 6 个并改用拒绝采样；
+- 客户端功能：已读回执按上界标记，批量到达时不再漏标；发件箱 4xx 永久失败标为「发送失败，点击重试」且不阻塞后续消息；相册增加「已隐藏」筛选与取消隐藏（提示仅本机隐藏）；导出到系统相册兼容 Android 8–9 并捕获异常；图片压缩超过 2 MB 时拒绝并提示，补齐 EXIF 镜像方向；
+- 部署：移除未使用的管理后台容器、`/admin/health` 与 `AERIE_ADMIN_*` 配置；Dockerfile 以 uid 1000 运行；Caddy 示例增加请求体上限；Compose 明确单实例运行。
+
+### 变更
+
+- `/v1/health` 仅返回 `{"ok":true}`，不再暴露版本号与迁移数；
+- Android `versionName` 1.0.1（`versionCode` 2），服务端 `__version__` 1.0.1；配对表情数量变化只影响配对核对展示，不影响已配对关系与历史密文解密；
+- 通道与文档：README、ARCHITECTURE、SECURITY_AND_PRIVACY、DESIGN_SYSTEM、TESTING_AND_ACCEPTANCE、STAGE1_MANUAL_ACCEPTANCE、RELEASE_SIGNING 按 1.0.1 代码逐条对账；对比度按 WCAG 重新校准（浅色主色 `#9F5149`、次要文字 `#6E625C`、深色错误 `#E07A72`）。
+
+### 移除
+
+- 模拟器端到端验收相关文档与脚本（1.0.0 前已按维护者决定移除）：`docs/E2E_REPORT.md` 等历史链接改为文字说明，运行记录保留在 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 附录 A；
+- 源文件版权行与 SPDX 标识统一（该条原本记在 Unreleased，随 1.0.1 归档）；
+- README 界面预览与 `docs/screenshots/` 保持移除状态。
+
+[1.0.1]: https://github.com/xiaoyu-hue/qian-aerie/releases/tag/v1.0.1
 
 ## [1.0.0] - 2027-01-01
 
@@ -39,7 +50,7 @@
 
 ## [0.6.0-stage2-review-gaps] - 2026-12-31
 
-验收清单剩余缺口补齐（签名配置、共享元素返回原位、2000 张分页与滚动、拍照入口、应用层抓包），模拟器自动验收通过（run `52994943825`，提交 `cc5832b`，Android 15 模拟器，14 分 30 秒，24 项断言 `ok: true`，乐观上屏 59 ms），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+验收清单剩余缺口补齐（签名配置、共享元素返回原位、2000 张分页与滚动、拍照入口、应用层抓包），模拟器自动验收通过（run `52994943825`，提交 `cc5832b`，Android 15 模拟器，14 分 30 秒，24 项断言 `ok: true`，乐观上屏 59 ms），（历史 E2E 报告已随流水线移除）。
 
 - 正式签名：`android/app/build.gradle.kts` 的 release 改为从 `~/.gradle/gradle.properties` 或环境变量读取 keystore（`AERIE_KEYSTORE_PATH`/`AERIE_KEYSTORE_PASSWORD`/`AERIE_KEY_ALIAS`，别名默认 `qian.app`）；未配置产出未签名包并提示，配置错误直接报错；应用 ID 仍为 `app.aerie.qian`；新增 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)（keystore 本体尚未生成，需本机生成并离线备份两份）；
 - 修复相册分页在 120 张后停止：`AlbumGrid` 的 `LaunchedEffect` 闭包捕获旧 `shownCount`，改用 `rememberUpdatedState`，分页可连续增长（本轮 60 → 300）；
@@ -52,7 +63,7 @@
 
 ## [0.5.2-acceptance-gaps] - 2026-12-31
 
-阶段 1–2 验收清单缺口补齐，模拟器自动验收通过（run `52970043406`，提交 `72b59f1`，Android 15 模拟器，10 分 42 秒，21 项断言 `ok: true`，乐观上屏 30 ms），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+阶段 1–2 验收清单缺口补齐，模拟器自动验收通过（run `52970043406`，提交 `72b59f1`，Android 15 模拟器，10 分 42 秒，21 项断言 `ok: true`，乐观上屏 30 ms），（历史 E2E 报告已随流水线移除）。
 
 - 修复配对码错误计数：原先输错配对码时服务端查不到对应的码，`attempts` 不会累加，「连错 5 次失效」实际不生效；现改为错误尝试计入当前最新待用配对码，累计 5 次即删除该码，必须重新生成；成功绑定不再累加；
 - 后端测试 13 → 18 项：新增 `server/tests/test_pair_rules.py`（配对码 15 分钟过期、连错 5 次作废且重新生成后可配对、双方确认后才写入 `pairs`、未知 `schema_version` 被拒、篡改对方公钥后派生表情不一致且不配对）；修正阶段 1 一条恒不等、实际无效的公钥替换断言；
@@ -63,7 +74,7 @@
 
 ## [0.5.1-stage2-e2e-passed] - 2026-12-31
 
-阶段 2 收尾的模拟器自动验收通过（run `52956081659`，提交 `3cfe9d8`，Android 15 模拟器，12 分 40 秒，`ok: true`，乐观上屏 51 ms），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+阶段 2 收尾的模拟器自动验收通过（run `52956081659`，提交 `3cfe9d8`，Android 15 模拟器，12 分 40 秒，`ok: true`，乐观上屏 51 ms），（历史 E2E 报告已随流水线移除）。
 
 - 验收断言 20 项：注册与配对、5 表情确认、24 词备份额外复述、空态、双向密文、2 分钟内撤回、图片加密收发、相册网格与详情、断网 10 条文字与 1 张图并带乐观上屏计时、恢复网络后按序送达且无重复、服务端不可达的重试、关闭已读回执后无 `kind=read`、收藏/收藏筛选/隐藏/导出、深色与 200% 字号截图归档、服务端明文零命中、卸载重装 24 词恢复文字与图片、KeyStore 降级路径；
 - 验收过程发现并修复的应用缺陷：发件箱同 `client_msg_id` 清理误删 `media` 信封（改为按类型精确删除）、信封存储读-改-写并发覆盖（改原子写并串行化）、补发跳过退避条目导致乱序（改严格先进先出）、回执被渲染成消息气泡（只渲染 `text` 与 `media`）、每次发送重复解密历史（加明文缓存）、相册月份把秒当毫秒显示「1970年1月」（`createdAt * 1000`）、详情页底部按钮被导航栏遮挡（补系统栏内边距）、新消息不贴底与刷新锚点乱跳（底贴策略）、详情返回丢筛选（状态提升到外壳）；
@@ -84,13 +95,13 @@
 - 收藏到时刻：长按图片消息新增「收藏到时刻」，与相册收藏共用同一份收藏表；
 - 等宽数字：月份标题、日期分隔、首页天数统一使用 `tnum` 字体特性；
 - 自动验收从 10 项扩到 18 项：新增空态、断网 10 条文字与 1 张图按序送达且服务端无重复、乐观上屏计时、服务端不可达的红色重试入口与点击重试、关闭已读回执后不再产生 `kind=read` 信封、收藏/收藏筛选/隐藏/导出、深色模式与 200% 字号截图归档（供人工复核截断）；
-- 验证：后端 13 项、Android 10 项单测、护栏检查通过；模拟器验收结果见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+- 验证：后端 13 项、Android 10 项单测、护栏检查通过；模拟器验收结果见 `docs/E2E_REPORT.md`（已随流水线移除）。
 
 仍未做、归入阶段 3：相册「有定位」筛选（需要阶段 3 的位置数据源，当前压缩链路不保留 EXIF 定位）、2000 张滚动流畅度与厂商 ROM 的真机实测。
 
 ## [0.4.0-stage2] - 2026-12-31
 
-阶段 2「消息与时刻」完成，模拟器端到端验收 10 项断言全部通过（run `52871373369`，Android 15 模拟器，7 分 47 秒，`ok: true`），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+阶段 2「消息与时刻」完成，模拟器端到端验收 10 项断言全部通过（run `52871373369`，Android 15 模拟器，7 分 47 秒，`ok: true`），（历史 E2E 报告已随流水线移除）。
 
 - 后端：`/v1/media` 密文文件上传与下载（2 MB 单文件上限、2 GB 配对配额、幂等键、随机 `.bin` 文件名、仅配对成员可访问、不解析文件内容）；`media_blobs` 增加幂等键；信封支持 `media` / `recall` / `read`；新增 3 项测试（含 HTTP 越权与密文隔离）；
 - Android 图片：长边 ≤1600 px、JPEG 质量 82、EXIF 方向校正；一次性文件密钥 AES-256-GCM 加密文件，密钥与元数据由 HPKE 信封保护；本地明文缓存仅存于应用沙箱，支持导出到系统相册；Coil 2.7.0 加载缩略图；
@@ -103,7 +114,7 @@
 
 ## [0.3.0-stage1-e2e-passed] - 2026-12-30
 
-阶段 1 的 GitHub Actions 模拟器端到端验收全部通过（run `52862792285`，Android 15 模拟器，8 分 31 秒，7 项断言 `ok: true`），报告见 [docs/E2E_REPORT.md](docs/E2E_REPORT.md)。
+阶段 1 的 GitHub Actions 模拟器端到端验收全部通过（run `52862792285`，Android 15 模拟器，8 分 31 秒，7 项断言 `ok: true`），（历史 E2E 报告已随流水线移除）。
 
 模拟器实跑暴露并修复的真实应用问题：
 

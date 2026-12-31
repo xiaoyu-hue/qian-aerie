@@ -10,18 +10,22 @@
 
 正常配对需要两台设备。本仓库提供测试实例构建开关，用同一个源码打出两个不同包名的 APK，可在同一台手机上并存：
 
-| 文件 | 包名 | 桌面名称 |
-|---|---|---|
-| `artifacts/app-a-debug.apk` | `app.aerie.qian` | 栖安 |
-| `artifacts/app-b-debug.apk` | `app.aerie.qian.b` | 栖安 B |
+| 构建参数 | 包名 | 桌面名称 | 输出文件 |
+|---|---|---|---|
+| 默认 | `app.aerie.qian` | 栖安 | `android/app/build/outputs/apk/debug/app-debug.apk` |
+| `-PaerieTestInstance=b` | `app.aerie.qian.b` | 栖安 B | 同上，会覆盖前一份 |
 
-构建方式（正式包不受影响，不传参数即原名）：
+构建方式（正式包不受影响，不传参数即原名；两次构建输出同名文件，需自行复制改名保存）：
 
 ```bash
 cd android
 ./gradlew assembleDebug                        # 栖安
+cp app/build/outputs/apk/debug/app-debug.apk /tmp/aerie-a.apk
 ./gradlew assembleDebug -PaerieTestInstance=b  # 栖安 B
+cp app/build/outputs/apk/debug/app-debug.apk /tmp/aerie-b.apk
 ```
+
+`/tmp` 只是示例目录，仓库的 `artifacts/` 已被 `.gitignore` 忽略，不要提交 APK。
 
 两个实例的数据目录相互隔离（Android 应用沙箱），各自生成独立身份密钥，等效于两台手机。
 
@@ -33,7 +37,7 @@ cd android
 - 自签名证书也会被系统信任链拒绝；
 - 需要一个手机能访问、证书有效的 HTTPS 域名。
 
-最低成本的临时办法：在本机运行 `docker compose up -d`（见 `server/docker-compose.yml`），再用 Cloudflare Tunnel 等内网穿透把 `127.0.0.1:8000` 映射到一个有效的 HTTPS 域名；有现成 VPS 与域名则按 `server/Caddyfile.example` 部署。后端启动必须设置 16 位以上的 `AERIE_ADMIN_PASSWORD`。
+最低成本的临时办法：在本机运行 `docker compose up -d`（见 `server/docker-compose.yml`），再用 Cloudflare Tunnel 等内网穿透把 `127.0.0.1:8000` 映射到一个有效的 HTTPS 域名；有现成 VPS 与域名则按 `server/Caddyfile.example` 部署。后端启动不需要管理口令（1.0.1 已移除管理后台与 `AERIE_ADMIN_*` 配置）。
 
 ## 3. 三项验收步骤
 
@@ -42,25 +46,25 @@ cd android
 1. 手机安装两个 APK：「栖安」与「栖安 B」；
 2. 两者都填入同一个 HTTPS 服务器地址，分别注册两个不同邮箱（如 `a@example.com`、`b@example.com`）；
 3. 在「栖安」点「创建配对码」，记下 6 位数字；
-4. 在「栖安 B」点「输入对方的配对码」，填入后两端都会显示 5 个表情；
-5. **核对两端 5 个表情完全一致**才勾选确认；若不一致，说明公钥被替换，点「不，表情不一致」中止；
+4. 在「栖安 B」点「输入对方的配对码」，填入后 B 端显示 6 个表情；「栖安」的创建配对码页每 2 秒自动轮询对方公钥，随后自动进入核对页显示 6 个表情；
+5. **核对两端 6 个表情完全一致**才勾选「我看到的与对方一致」并确认；若不一致，说明公钥可能被替换：不要勾选，点「取消配对」删除待确认码后重新配对（界面没有「忽略继续」按钮）；
 6. 两端完成 24 词复述校验（第 3、9、17 词）后进入应用；
 7. 「栖安」发「今晚吃面」，「栖安 B」应在 2 秒内收到；反向再发一条；
 8. 在服务器上打开 SQLite，搜索「今晚吃面」应无结果，`envelopes.ciphertext` 与 `self_ciphertext` 均为不可读字节。
 
 ### 3.2 中间人模拟（公钥替换）
 
-在步骤 3.1.4 之后、确认表情之前，手动把服务端数据库 `pair_codes.applicant_public_key` 改成任意另一个 32 字节 Base64 公钥，刷新两端核对页。两端看到的 5 个表情应不一致，且确认流程无法继续。测完恢复该配对码或重新生成配对码。
+在步骤 3.1.4 中 B 端加入之后、A 端轮询到对方公钥之前（约 2 秒窗口），手动把服务端数据库 `pair_codes.applicant_public_key` 改成任意另一个 32 字节 Base64 公钥。A 端轮询到被替换的公钥后进入核对页，与 B 端早先算出的表情应不一致，此时不要勾选确认并取消配对。若没赶上 2 秒窗口，可重新走一遍配对；自动测试 `test_tampered_peer_key_breaks_emoji_agreement` 覆盖了同一性质。
 
 ### 3.3 换机恢复与 KeyStore 路径结论
 
 1. 记下「栖安」配对时那 24 个词（必须离线抄写，不要截图）；
 2. 卸载「栖安」（`allowBackup=false`，本地身份与本地密文会全部清除）；
-3. 重新安装 `artifacts/app-a-debug.apk`，登录同一个邮箱与密码；
+3. 重新安装保存的 A 实例 APK（`aerie-a.apk`），登录同一个邮箱与密码；
 4. 进入「已有 24 词恢复密钥？恢复身份与历史」，输入 24 词；
 5. 应进入消息页，并看到配对前的全部文字历史——包括自己发出去的「今晚吃面」与对方回复；
 6. 再试着发一条新消息，确认恢复后的身份仍能加密通信；
-7. 用错误助记词重复第 4 步，应提示「恢复密钥不正确」或「恢复密钥与云端身份不匹配」，不出现半可读数据。
+7. 用错误助记词重复第 4 步，应提示「恢复密钥与云端身份不匹配，请核对 24 个词」，且本机原身份不被覆盖，不出现半可读数据。
 
 **KeyStore 路径结论**：本版本代码统一走降级路径——Tink X25519 生成密钥对，Android KeyStore 内 AES-256-GCM 密钥封装私钥后写入应用私有目录（见 `SECURITY_AND_PRIVACY.md` 4.2 与 ADR-009）。在这台真机上完成上述步骤且无报错，即可把机型与系统版本记入下方表格，作为实测结论。
 
@@ -68,7 +72,7 @@ cd android
 
 | 项 | 结果 | 机型 / 系统版本 | 备注 |
 |---|---|---|---|
-| 两端 5 表情一致 | 待测 | | |
+| 两端 6 表情一致 | 待测 | | |
 | 互发文字 ≤ 2 秒 | 待测 | | |
 | 服务端明文零命中 | 待测 | | |
 | 公钥替换被拒绝 | 待测 | | |

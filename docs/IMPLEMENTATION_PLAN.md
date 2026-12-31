@@ -2,9 +2,9 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.0 |
-| 日期 | 2026-12-27 |
-| 状态 | 已定稿，按阶段顺序执行 |
+| 文档版本 | 1.0.1 |
+| 日期 | 2027-01-01 |
+| 状态 | 阶段 0–2 已交付；阶段 3/4 顺延为 1.1/1.2 计划，对应章节标题已标注 |
 | 执行原则 | 每次只交付一个可安装、可验证的最小版本；验收通过后再进入下一阶段 |
 
 ---
@@ -49,13 +49,13 @@
 | 0 | 地基与规范 | 1–2 天 | 可安装的空白 Compose 包 + 后端健康检查通过 |
 | 1 | 配对与加密内核 | 3–5 天 | 两台真机配对成功并互发一条服务端不可读的密文 |
 | 2 | 消息与时刻 | 5–8 天 | 可日常使用的加密聊天与共享相册 |
-| 3 | 位置、小组件与通知 | 4–6 天 | 位置共享、暂停开关、3 个小组件、锁屏唤醒通知 |
-| 4 | 加固、无障碍与发布 | 3–5 天 | 通过完整验收清单的正式版 |
+| 3（1.1 计划） | 位置、小组件与通知 | 4–6 天 | 位置共享、暂停开关、3 个小组件、锁屏唤醒通知 |
+| 4（1.2 计划） | 加固、无障碍与发布 | 3–5 天 | 通过完整验收清单的正式版 |
 | **合计** | | **约 16–26 个工作日** | 单人 AI 辅助开发估算，受真机调试与推送审核影响 |
 
 以上为估算区间，不是承诺工期；阶段 1 的 KeyStore 兼容性实测与阶段 3 的厂商推送配置是最容易超期的两项。
 
-**版本路线图对齐（2027-01-01）**：`v1.0.0` 已发布，交付范围为阶段 0–2（配对、端到端加密、换机恢复、消息与共享相册）。原计划中列入 v1.0 的阶段 3（位置、小组件、通知）与阶段 4（加固、无障碍、应用锁、数据导出）顺延至 1.1 与 1.2，详见 README「路线图」。
+**版本路线图对齐（2027-01-01）**：`v1.0.0` 已发布，交付范围为阶段 0–2（配对、端到端加密、换机恢复、消息与共享相册）；`v1.0.1` 为安全与体验修复版，不新增规划功能。原计划中列入 v1.0 的阶段 3（位置、小组件、通知）与阶段 4（加固、无障碍、应用锁、数据导出）顺延至 1.1 与 1.2，详见 README「路线图」。
 
 ## 4. 阶段 0：地基与规范
 
@@ -69,11 +69,11 @@
 - 新建 `qian-aerie` 私有仓库，初始化 `README.md`、`LICENSE`（2027-01-01 开源发布时由 MIT 改为 Apache-2.0）、`.gitignore`（忽略 `.env`、`*.jks`、`keystore.pass`、`data/`、`build/`、`.gradle/`）
 - 建立 `docs/` 下六份文档并建立目录索引
 - 建立 `CONTRIBUTING.md` 精简版：分支命名、提交格式、体量护栏
-- 建立 `.env.example`，列出 `AERIE_ADMIN_USER`、`AERIE_ADMIN_PASSWORD`、`AERIE_DB`、`AERIE_BLOB_DIR`、`AERIE_LOG_DIR`、`AERIE_ENDPOINT`（可选）、`TZ`
+- 建立 `.env.example`，列出 `AERIE_DB`、`AERIE_BLOB_DIR`、`AERIE_LOG_DIR`、`AERIE_ENDPOINT`（可选）、`TZ`（管理口令已在 1.0.1 移除）
 
 **Android 工程**
 - 建立单 Gradle 模块工程，包名 `app.aerie.qian`
-- 建立 `gradle/libs.versions.toml`，实测锁定 Kotlin、Compose、Hilt、Room、WorkManager、Coil、Tink、OkHttp/Retrofit 版本
+- 建立 `gradle/libs.versions.toml`，实测锁定 Kotlin、Compose、WorkManager、Coil、Tink、OkHttp/Retrofit 版本（Hilt、Room 最终未引入，见 ADR-011）
 - 建立 `core/designsystem/`：`Color.kt`、`Type.kt`、`Shape.kt`、`Motion.kt`，按 `DESIGN_SYSTEM.md` 写入明暗两套令牌
 - 建立 `MainActivity.kt`（单 Activity + Navigation 宿主，仅空首页）与 `AerieApp.kt`
 - 生成正式签名 keystore，配置 `signingConfigs`，本地环境变量读取口令
@@ -94,9 +94,9 @@
 | 验收动作 | 通过标准 |
 |---|---|
 | `./gradlew assembleDebug` | 产出 APK，安装到真机后能打开空白首页，不闪退 |
-| `docker compose config` | 无报错；不设 `AERIE_ADMIN_PASSWORD` 时启动明确失败并提示 |
+| `docker compose config` | 无报错；不设管理口令也能启动（1.0.1：管理后台已移除） |
 | `curl http://127.0.0.1:8000/v1/health` | 返回 `{"ok":true,...}` |
-| 管理后台端口 | 只监听 `127.0.0.1:8001`，局域网其他设备访问不通 |
+| 管理后台 | 1.0.1 已移除管理后台容器与 `/admin/*` 路由，无管理端口 |
 | 检查 `git status` | `.env`、`*.jks`、`data/` 均不出现在待提交列表 |
 | CI 体量检查 | 故意写一个 310 行文件能被拦下 |
 
@@ -118,7 +118,7 @@
 - `KeyStoreProvider.kt`：先实测 X25519 原生支持，按 ADR-009 选择优先或降级路径，结论写入阶段验收记录
 - `HpkeCipher.kt`：基于 Tink 的 HPKE 模板实现封装与解封
 - `EnvelopeCodec.kt`：按架构文档 6.3 构造信封与 AAD，带 `schema_version`
-- `PairingVerifier.kt`：从双方公钥派生 5 个表情，纯函数便于单元测试
+- `PairingVerifier.kt`：从双方公钥派生 6 个表情，纯函数便于单元测试
 - `RecoveryPhrase.kt`：24 词助记词生成、KDF 派生与私钥封装/解封
 
 **后端接口**
@@ -130,8 +130,8 @@
 
 **客户端**
 - `domain/usecase/PairDeviceUseCase.kt`、`SendMessageUseCase.kt`（仅纯文本）
-- `data/MessageRepositoryImpl.kt` + `core/storage/` Room 表与 DAO（先只建 envelopes 与 sync_cursors）
-- `feature/pairing/`：配对引导页、配对码页、5 表情确认页、恢复密钥备份与复述校验页
+- `core/storage/` 本地文件存储（`EnvelopeStore`、`Outbox`、`AlbumStore`）与 `data/OutboxWorker.kt`（未引入 Room）
+- `feature/pairing/`：配对引导页、配对码页、6 表情确认页、恢复密钥备份与复述校验页
 - `feature/chat/`：最小文字气泡界面（先无图片、无相册、无动效打磨）
 - `core/network/`：OkHttp、AuthInterceptor、EventStream（SSE 断线重连）
 - `data/OutboxWorker.kt`：WorkManager 待发队列与指数退避
@@ -145,7 +145,7 @@
 
 | 验收动作 | 通过标准 |
 |---|---|
-| 两台真机配对 | A 生成配对码，B 加入，两端显示一致的 5 个表情；勾选后进入已配对状态 |
+| 两台真机配对 | A 生成配对码，B 加入，两端显示一致的 6 个表情；勾选后进入已配对状态 |
 | 中间人模拟 | 手动改服务端返回的 `public_key` 字段，两端表情不一致且无法完成配对 |
 | 互发文字 | A 发「今晚吃面」，B 在 2 秒内收到原文 |
 | 服务端明文检索 | 直接打开 SQLite 与 `/data/blob/`，搜「今晚吃面」无结果；`ciphertext` 为不可读字节 |
@@ -168,7 +168,7 @@
 ### 6.2 任务清单
 
 **消息模块（`feature/chat/`）**
-- 完整气泡样式、时间分隔、已送达/已读回执、2 分钟内撤回
+- 完整气泡样式、时间分隔、已读回执（无送达回执）、2 分钟内撤回
 - 图片压缩（长边 ≤1600 px、质量 82）、一次性文件密钥加密、密文文件上传与消息信封关联
 - 长按菜单：复制、撤回、收藏到时刻
 - 滚动锚定：顶部加载历史时不跳位；返回列表恢复滚动位置与草稿
@@ -194,7 +194,7 @@
 |---|---|
 | 发图片 | A 拍照发送，B 收到清晰图片；服务端目录中是密文文件，无法用看图软件打开 |
 | 空态与错误态 | 清空对话与相册后各自有明确文案和按钮；断网进入相册读本地缓存不报错 |
-| 乐观更新 | 发送后 100 ms 内气泡上屏；弱网模拟下先显示「发送中」后变「已送达」 |
+| 乐观更新 | 发送后 100 ms 内气泡上屏；弱网模拟下先显示「发送中」，成功后按已读回执显示「已读」 |
 | 撤回 | 2 分钟内撤回成功，两端替换为撤回提示；服务端不存原文 |
 | 相册详情 | 点缩略图平滑放大，返回回到原网格位置 |
 | 换机恢复 | 新设备凭助记词恢复后，文字与图片都能打开 |
@@ -206,7 +206,7 @@
 
 相册与消息共用信封表，新增 `kind` 值不破坏已存数据；若 UI 改动出问题，回退到阶段 1 的 tag 即可恢复可发文字的版本。
 
-## 7. 阶段 3：位置、小组件与通知
+## 7. 阶段 3（顺延至 1.1 计划）：位置、小组件与通知
 
 ### 7.1 目标
 
@@ -224,7 +224,7 @@
 - `DaysWidget.kt`：在一起天数与最近纪念日
 - `PresenceWidget.kt`：对方状态摘要与最后更新时间
 - `TouchWidget.kt`：一键发心意
-- 只读本地 Room 缓存，不联网；WorkManager 在主页活跃或收到唤醒时刷新
+- 只读本地缓存（计划以本地文件/SQLite 存储），不联网；WorkManager 在主页活跃或收到唤醒时刷新
 
 **通知**
 - 注册极光推送并配置华为/小米/OPPO/vivo 厂商通道（实名与包名配置由部署者完成）
@@ -248,7 +248,7 @@
 
 推送与小组件均为可独立开关的能力；若厂商通道配置受阻，先关闭推送、保留前台轮询继续验证其他功能，不阻塞阶段 4。
 
-## 8. 阶段 4：加固、无障碍与发布
+## 8. 阶段 4（顺延至 1.2 计划）：加固、无障碍与发布
 
 ### 8.1 目标
 
@@ -280,14 +280,13 @@
 
 ### 9.2 代码护栏（CI 自动执行）
 
-| 检查 | 阈值 |
+| 检查 | 阈值 / 现状（1.0.1） |
 |---|---|
-| 单文件行数 | ≤ 300 行 |
-| 单函数行数 | ≤ 60 行 |
-| 单 Composable 行数 | ≤ 80 行 |
-| 禁止项 | 无 `usesCleartextTraffic`、无 `addJavascriptInterface`、无 `REQUEST_INSTALL_PACKAGES`、无硬编码密钥与服务器地址 |
+| 单文件行数 | ≤ 300 行（Python 与 Kotlin 均检查） |
+| 单函数行数 | ≤ 60 行（仅 Python 检查；Kotlin 函数与 Composable 长度尚未纳入） |
+| 禁止项 | 无 `usesCleartextTraffic`、无 `addJavascriptInterface`、无 `REQUEST_INSTALL_PACKAGES`、无硬编码密钥与固定域名、无来源项目禁用命名、源文件带 SPDX 头 |
 | 依赖 | 只能引用 `libs.versions.toml` / `requirements.lock` 中的锁定版本 |
-| 测试 | 加密与配对单元测试必须全部通过 |
+| 测试 | 后端与 Android 单元测试全部通过，Android 执行 `lintDebug` |
 
 ## 10. 决策检查点（需你拍板的位置）
 

@@ -11,7 +11,7 @@
 
 **栖安 · Aerie** 是一个面向两个人的、端到端加密、自托管的私密空间 Android 应用：消息与照片在手机上加密后才上传，服务器只保存密文，不持有解密密钥，也不提供官方托管服务。它适合希望「自己掌握服务器和数据」的两个人，而不是一个公开社交产品。
 
-当前版本 **v1.0.0**（2027-01-01）是首个正式开源版本，交付了配对、端到端加密、换机恢复、加密聊天、离线收发与共享相册。位置共享、桌面小组件、无内容推送、应用锁等能力尚未实现，列在[路线图](#版本与路线图)中，请以实际代码与测试为准。
+当前版本 **v1.0.1**（2027-01-01）是 1.0 系列的安全与体验修复版，交付了配对、端到端加密、换机恢复、加密聊天、离线收发与共享相册。位置共享、桌面小组件、无内容推送、应用锁等能力尚未实现，列在[路线图](#版本与路线图)中，请以实际代码与测试为准。
 
 ---
 
@@ -45,25 +45,25 @@
 
 服务器能够看到的只有账号邮箱、密码哈希、配对关系、密文字节、文件大小与连接时间；看不到消息正文、照片内容。这一边界在[安全与加密模型](#安全与加密模型)与应用内「加密边界」提示中如实写明，不隐藏、不弱化。
 
-**明确不做的事**：不做公开动态、陌生人社交、群聊与评论区；不做官方托管服务；不收集分析数据、不内置广告与第三方统计；v1.0.0 不提供 iOS / Web 客户端。
+**明确不做的事**：不做公开动态、陌生人社交、群聊与评论区；不做官方托管服务；不收集分析数据、不内置广告与第三方统计；1.0.x 不提供 iOS / Web 客户端。
 
 ## 核心特性
 
-### 已实现（v1.0.0 已验收）
+### 已实现（1.0.1）
 
 | 模块 | 能力 |
 |---|---|
-| 账号 | 邮箱注册 / 登录、会话刷新与退出；密码经 PBKDF2-HMAC-SHA256 加盐哈希存储，服务端只保存会话令牌哈希 |
-| 配对 | 6 位配对码（15 分钟有效，连续输错 5 次作废）；双方交换身份公钥后各自派生 **5 个表情**做带外确认；两端都确认后才写入配对关系，防止服务端替换公钥 |
-| 端到端加密 | Google Tink HPKE（`DHKEM_X25519_HKDF_SHA256_HKDF_SHA256_AES_256_GCM`）；AAD 绑定 `pair_id / sender_id / kind / schema_version / client_msg_id`；设备私钥由 Android KeyStore 的 AES-256-GCM 密钥封装为 `identity.sealed`，私钥明文不落普通文件 |
+| 账号 | 邮箱注册 / 登录 / 退出登录（退出时调用服务端撤销会话并清理本机消息与照片缓存）；密码经 PBKDF2-HMAC-SHA256 加盐哈希存储，服务端只保存会话令牌哈希；每个账号最多保留 2 个有效会话，客户端暂不自动刷新令牌（1.1 计划） |
+| 配对 | 6 位配对码（15 分钟有效，连续输错 5 次作废，错误计数作用于该账号最近生成的待用码）；双方交换身份公钥后各自派生 **6 个表情**做带外确认；两端都确认后才写入配对关系，防止服务端替换公钥 |
+| 端到端加密 | Google Tink HPKE（`DHKEM_X25519_HKDF_SHA256_HKDF_SHA256_AES_256_GCM`）；AAD 绑定 `v1|pair_id|sender_id|kind|client_msg_id`（不含 `schema_version`）；设备私钥由 Android KeyStore 的 AES-256-GCM 密钥封装为 `identity.sealed`，私钥明文不落普通文件 |
 | 换机恢复 | BIP-39 **24 词恢复密钥**；私钥封装副本可备份到服务端（仅本人可取）；重装后输入助记词恢复身份、拉取历史密文并解密；错误助记词明确提示不匹配 |
-| 聊天 | 加密文字与图片、时间分隔、已送达 / 已读回执（可在设置关闭）、2 分钟内撤回、长按复制与撤回、失败重试；草稿保存、离线横幅 |
+| 聊天 | 加密文字与图片、时间分隔、已读回执（可在设置关闭；不提供送达回执）、2 分钟内撤回、长按复制与撤回、失败重试；草稿保存、离线横幅 |
 | 离线与弱网 | 文字与图片先本地加密入发件箱并乐观上屏，网络恢复后严格按序补传；图片密文按 `client_msg_id` 幂等上传，不产生重复文件 |
-| 图片 | 长边 ≤ 1600 px、JPEG 质量 82、EXIF 方向校正；每张图片使用一次性 AES-256-GCM 文件密钥，文件密钥由 HPKE 信封保护；本地缓存仅存应用沙箱，可导出到系统相册 |
-| 共享相册 | 按月分组网格、分页加载（每页 60 张，可连续增长）、图片详情与共享元素转场、收藏与收藏筛选、隐藏、导出到系统相册；长按图片消息可「收藏到时刻」；**拍照入口**（系统相机 + FileProvider） |
-| 首页与设置 | 「在一起的第 N 天」、快捷入口、配对与恢复密钥备份状态、已读回执开关、跟随系统 / 浅色 / 深色主题、「加密边界」说明、退出登录 |
-| 设计系统 | Material 3 风格的三层设计令牌（色彩、字体、间距、圆角、动效）、深色模式、200% 字号布局、共享组件库（深色与 200% 字号截图已归档，人工复核列为 1.2 项）；详见 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
-| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、后端 18 项单元测试、Android 13 项单元测试，GitHub Actions 持续集成（详见[测试与质量](#测试与质量)） |
+| 图片 | 长边 ≤ 1600 px、JPEG 质量 82（超 2 MB 时逐级降至 40，仍超限则拒绝发送）、EXIF 方向与镜像校正；每张图片使用一次性 AES-256-GCM 文件密钥，文件密钥由 HPKE 信封保护；本地缓存仅存应用沙箱，可导出到系统相册 |
+| 共享相册 | 按月分组网格、分页加载（每页 60 张，可连续增长）、图片详情与共享元素转场、收藏与收藏筛选、隐藏与「已隐藏」筛选恢复（仅本机隐藏，对方仍可见）、导出到系统相册（Android 8–9 与 10+ 分支）；长按图片消息可「收藏到时刻」；**拍照入口**（系统相机 + FileProvider） |
+| 首页与设置 | 「在一起的第 N 天」、快捷入口、配对与恢复密钥备份状态、重新备份恢复密钥、已读回执开关、跟随系统 / 浅色 / 深色主题（切换即时生效）、版本号、「加密边界」与已隐藏说明、退出登录（带二次确认） |
+| 设计系统 | Material 3 风格的色彩、字体、圆角与动效定义（间距令牌与实际使用未完全统一）、深色模式、共享组件库；对比度已按 WCAG 校准，200% 字号与 TalkBack 走查列为 1.2 项；详见 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
+| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、SPDX 与禁用命名检查、后端 26 项单元测试、Android 28 项单元测试、Android Lint，GitHub Actions 持续集成（详见[测试与质量](#测试与质量)） |
 
 > 首页的「纪念日」区域当前为占位空态；相册「有定位」筛选依赖尚未交付的位置数据源。这两项与下表路线图一致。
 
@@ -71,7 +71,7 @@
 
 | 版本 | 计划内容 |
 |---|---|
-| 1.1 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；3 个 Glance 桌面小组件（天数 / 对方状态 / 快捷心意）；纪念日配置 |
+| 1.1 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；3 个 Glance 桌面小组件（天数 / 对方状态 / 快捷心意）；纪念日配置；架构分层回收（UI 不直连网络/存储）、界面文案资源化、发件箱与相册元数据迁移 SQLite、Release 混淆与调试类移入 debug 源集、会话令牌自动刷新 |
 | 1.2 | 应用锁（生物识别 + PIN）、最近任务隐私遮罩；数据导出与彻底清除、解除配对；崩溃日志脱敏、版本更新提示；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
 | 暂不计划 | 群聊、陌生人社交、公开动态；iOS / Web 客户端；语音消息与音视频通话（PRD 曾列为延后项，尚未排期）；「一起听 / 一起看」 |
 
@@ -81,7 +81,7 @@
 
 | 角色 | 能看到 | 看不到 |
 |---|---|---|
-| 服务端 | 邮箱、密码哈希、配对关系、信封大小与时间戳、文件大小、登录 IP 与审计日志、密文信封与密文文件 | 消息正文、照片内容、解密密钥、助记词 |
+| 服务端 | 邮箱、密码哈希、配对关系、信封大小与时间戳、文件大小、密文信封与密文文件（不记录登录 IP，审计日志表未启用） | 消息正文、照片内容、解密密钥、助记词 |
 | 推送服务（启用后） | 设备 token、一条「有新消息」的无内容唤醒指令 | 消息正文与发送者内容 |
 | 地图服务（启用后） | 瓦片请求（可用自建瓦片规避） | 位置信封中的密文坐标 |
 | 另一方手机 | 双方共享的内容 | 对方未发送的内容、对方私钥、对方助记词 |
@@ -93,7 +93,7 @@
 - **自留密文**：发送时同时用自己公钥加密一份 `self_ciphertext`，服务端只回传给发送者本人，用于换机后重建完整双边时间线。
 - **服务端零解密**：服务端只校验 `schema_version`、配对归属、发送者身份、AAD 长度与大小配额，不解析 `ciphertext`，日志不记录正文与密钥。
 - **恢复**：24 词助记词（256 bit 熵）派生解封密钥，解密备份副本中的设备私钥；助记词只由用户离线保管，服务端不存明文。
-- **传输**：业务接口只走 HTTPS（Release 包禁止明文流量；Debug 包仅对回环/测试证书放行，用于本地验收）。
+- **传输**：业务接口只走 HTTPS（Release 包禁止明文流量；Debug 包仅额外信任 `debug_cas.pem` 中的测试 CA，仍只允许 HTTPS）。
 
 ### 已知局限（如实声明）
 
@@ -130,10 +130,10 @@ flowchart LR
   NET_B <-->|"HTTPS · Bearer · 仅密文"| API
 ```
 
-- **客户端分层**：`feature`（Compose 界面）→ `domain`（纯 Kotlin 用例）→ `core`（`crypto` / `storage` / `network` / `media` / `designsystem`）与 `data`（WorkManager 发件箱补传）。UI 不直接触达网络或加解密细节。
+- **客户端分层**：`feature`（Compose 界面）→ `domain`（纯 Kotlin 用例）→ `core`（`crypto` / `storage` / `network` / `media` / `designsystem`）与 `data`（WorkManager 发件箱补传）。界面层目前仍直接调用部分用例与存储（分层回收列为 1.1 计划）。
 - **后端分层**：`interfaces`（FastAPI 路由与鉴权）→ `application`（业务服务）→ `domain`（规则）← `infrastructure`（SQLite、事件总线、安全工具）。单进程即可运行，不依赖 Redis 或消息队列。
-- **投递机制**：客户端优先保持 `/v1/events` 的 SSE 长连接（只推送 `{"type":"new_envelope","id":N}`）；断线后以 `since` 游标增量拉取补齐，SSE 不可用时退化为 10 秒轮询。
-- **数据目录**：所有运行数据集中在 `/data`（SQLite 数据库、密文文件、日志），备份即打包该目录；管理后台只监听 `127.0.0.1:8001`，不反代到公网。
+- **投递机制**：客户端优先保持 `/v1/events` 的 SSE 长连接（只推送 `{"type":"new_envelope","id":N}`）；断线后以 `since` 游标增量拉取补齐，SSE 不可用时退化为 30 秒轮询。
+- **数据目录**：所有运行数据集中在 `/data`（SQLite 数据库、密文文件、日志），备份即打包该目录；1.0.1 未提供管理后台，仅保留 `/v1/health` 健康检查。
 
 接口契约、数据表结构、信封格式与架构决策记录见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，产品规格见 [docs/PRD.md](docs/PRD.md)。本仓库只有 `interfaces` 层提供 HTTP 入口，其余层不感知 HTTP。
 
@@ -145,8 +145,8 @@ flowchart LR
 | 端上加密 | Google Tink Android 1.24.0（HPKE / AEAD）、Android KeyStore、BIP-39 助记词 |
 | 网络 | Retrofit 3.0.0 + OkHttp 5.5.1 + 手写 SSE 读取 |
 | 后端 | Python 3.12、FastAPI 0.169.1、Uvicorn 0.58.0、SQLite（WAL 模式） |
-| 部署 | Docker Compose（API 容器 + 管理后台容器）、Caddy 反向代理示例；可选 Tailscale / Headscale 组网 |
-| 构建与质量 | Gradle 9.8.2、AGP 9.5.3、Kotlin Compose 插件、Python 标准库 `unittest`、GitHub Actions（Ubuntu 上运行护栏、后端测试与 Android 构建单测） |
+| 部署 | Docker Compose（单 API 容器，非 root 运行）、Caddy 反向代理示例；可选 Tailscale / Headscale 组网 |
+| 构建与质量 | Gradle 9.8.2、AGP 9.5.3、Kotlin Compose 插件、Python 标准库 `unittest`、GitHub Actions（Ubuntu 上运行护栏、后端测试、Android 构建单测与 Lint） |
 
 依赖版本集中锁定在 `android/gradle/libs.versions.toml` 与 `server/requirements.lock`，不在源码中散落版本号。
 
@@ -159,7 +159,7 @@ flowchart LR
 | 构建 Android | JDK 21；Android SDK（compileSdk 37，build-tools 36.0.0 及以上）；macOS / Linux / Windows 均可；首次构建需联网拉取依赖 |
 | 运行后端（本地） | Python 3.12（3.11 也可运行测试，依赖版本按 `requirements.lock` 安装） |
 | 部署后端 | Docker 与 Docker Compose；一台常在线主机（低配 VPS / NAS / 闲置电脑）；一个可达的 HTTPS 域名或 Caddy 自动签发 |
-| 运行设备 | 两台 Android 8.0+ 手机（若要双实例模拟验收，也可用一台手机安装第二个实例） |
+| 运行设备 | 两台 Android 8.0+ 手机（若要双实例真机验收，也可用一台手机安装第二个实例） |
 
 > 栖安不提供公共服务器。使用前需要自备后端并完成 HTTPS 配置，否则客户端没有可连接的地址。
 
@@ -178,7 +178,7 @@ python3 scripts/check_guardrails.py
 
 ```bash
 PYTHONPATH=server python3 -m unittest discover -s server/tests -v
-# 期望：18 项全部通过
+# 期望：26 项全部通过
 ```
 
 Python 依赖只在启动服务时需要安装：
@@ -193,7 +193,6 @@ pip install -r requirements.lock
 
 ```bash
 cd server
-export AERIE_ADMIN_PASSWORD='至少16位的随机强口令'
 export AERIE_DB="$PWD/data/aerie.db"
 export AERIE_BLOB_DIR="$PWD/data/blob"
 export AERIE_LOG_DIR="$PWD/data/logs"
@@ -205,7 +204,7 @@ uvicorn aerie.main:app --host 127.0.0.1 --port 8000
 
 ```bash
 curl http://127.0.0.1:8000/v1/health
-# {"ok":true,"version":"1.0.0","schema_migrations":3}
+# {"ok":true}
 ```
 
 客户端只接受 `https://` 地址。本地联调有两种方式：
@@ -217,12 +216,12 @@ Debug 包只额外信任 `debug_cas.pem` 中的测试 CA（仓库内为占位证
 
 ## 部署后端
 
-正式使用必须为后端配置 HTTPS。仓库提供 Docker 镜像构建文件、双服务 Compose 配置与 Caddy 反代示例：
+正式使用必须为后端配置 HTTPS。仓库提供 Docker 镜像构建文件、单服务 Compose 配置与 Caddy 反代示例：
 
 ```bash
 cd server
 cp .env.example .env
-# 编辑 .env，至少设置 AERIE_ADMIN_PASSWORD（≥16 位随机强口令）
+# 编辑 .env（通常保持默认即可，AERIE_ENDPOINT 可选）
 docker compose up -d --build
 curl http://127.0.0.1:8000/v1/health
 ```
@@ -231,8 +230,9 @@ curl http://127.0.0.1:8000/v1/health
 
 | 服务 | 端口 | 说明 |
 |---|---|---|
-| `aerie-api` | 8000 | 对外业务接口，经 Caddy 反代暴露 HTTPS |
-| `aerie-admin` | 127.0.0.1:8001 | 管理后台与审计日志，仅绑定回环地址，不反代到公网；远程访问请走 SSH 隧道 |
+| `aerie-api` | 8000 | 对外业务接口，经 Caddy 反代暴露 HTTPS；容器内以 uid 1000 运行 |
+
+> 事件总线在进程内存中，只支持单实例运行，不要用多副本共享同一个 SQLite 文件。
 
 反向代理示例见 `server/Caddyfile.example`（替换域名后放到 Caddy 配置目录，自动申请证书并添加 HSTS 等安全响应头）。
 
@@ -246,7 +246,7 @@ curl http://127.0.0.1:8000/v1/health
 cd android
 ./gradlew assembleDebug                       # Windows: gradlew.bat assembleDebug
 # 产物：app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest                   # 13 项单元测试
+./gradlew testDebugUnitTest                   # 28 项单元测试
 ```
 
 首次打开应用时在登录页填写服务器地址（`https://你的域名`），注册两个账号后按应用内引导完成配对。
@@ -275,18 +275,20 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 
 | 检查 | 规模 | 命令 / 位置 |
 |---|---|---|
-| 护栏 | 文件体量、函数长度、权限、明文流量、硬编码凭证扫描 | `python3 scripts/check_guardrails.py` |
-| 后端单元测试 | 18 项（配对规则、加密隔离、越权访问、幂等、SSE、上传下载） | `PYTHONPATH=server python3 -m unittest discover -s server/tests` |
-| Android 单元测试 | 13 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页） | `cd android && ./gradlew testDebugUnitTest` |
+| 护栏 | 文件体量、函数长度、权限、明文流量、硬编码凭证、SPDX 头与禁用命名扫描 | `python3 scripts/check_guardrails.py` |
+| 后端单元测试 | 26 项（配对状态机、加密隔离、越权访问、幂等、SSE、上传下载、限流、请求体上限） | `PYTHONPATH=server python3 -m unittest discover -s server/tests` |
+| Android 单元测试 | 28 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合、抓包脱敏、恢复校验顺序、发件箱重试策略） | `cd android && ./gradlew testDebugUnitTest` |
+| Android Lint | 静态检查（CI 同步执行） | `cd android && ./gradlew lintDebug` |
 
-端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 18 项与 Android 13 项单元测试，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
+端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 26 项与 Android 28 项单元测试及 lintDebug，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
 
 ## 版本与路线图
 
-版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。本版本 **1.0.0** 的交付范围是阶段 1–2 已验收能力；原 PRD 与实施计划中列为 v1.0 的计划（位置、小组件、通知、应用锁、数据导出）顺延到 1.1 与 1.2，文档中已加注说明，不对已交付内容作夸大。
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0.0 的交付范围是阶段 1–2 已验收能力；原 PRD 与实施计划中列为 v1.0 的计划（位置、小组件、通知、应用锁、数据导出）顺延到 1.1 与 1.2，文档中已加注说明，不对已交付内容作夸大。
 
 - **1.0.0（2027-01-01）**：首个正式开源版本。配对、端到端加密、换机恢复、聊天、离线收发、共享相册与正式签名。
-- **1.1（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒、3 个桌面小组件、纪念日。
+- **1.0.1（2027-01-01）**：修复配对唯一性与确认幂等、退出登录清理、主题生效、恢复校验顺序、返回键、已读回执、隐藏恢复、导出兼容与抓包脱敏；服务端补请求体上限、限流、并发保护与部署加固；同步文档。
+- **1.1（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒、3 个桌面小组件、纪念日；架构分层回收、界面文案资源化、存储迁移 SQLite、Release 混淆与会话令牌自动刷新。
 - **1.2（计划中）**：应用锁与最近任务遮罩、数据导出与彻底清除、解除配对、版本更新提示、真机无障碍与厂商 ROM 实测、崩溃日志脱敏。
 
 更细的任务拆分与验收标准见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)。历史变更逐条记录在 [CHANGELOG.md](CHANGELOG.md)。
@@ -303,7 +305,7 @@ qian-aerie/
 │   │   ├── feature/                      auth / pairing / home / chat / album / settings
 │   │   ├── ui/                           应用外壳与导航
 │   │   └── AppContainer.kt               手写依赖容器
-│   ├── app/src/test/                     13 项单元测试
+│   ├── app/src/test/                     28 项单元测试
 │   └── gradle/libs.versions.toml         依赖版本目录
 ├── server/                               自托管后端（FastAPI + SQLite WAL）
 │   ├── aerie/
@@ -311,7 +313,7 @@ qian-aerie/
 │   │   ├── application/                  账号、配对、信封、媒体、恢复服务
 │   │   ├── domain/                       业务规则
 │   │   └── infrastructure/               SQLite、迁移、事件总线、安全工具
-│   ├── tests/                            18 项单元测试
+│   ├── tests/                            26 项单元测试
 │   ├── Dockerfile / docker-compose.yml
 │   ├── Caddyfile.example
 │   └── requirements.lock
@@ -335,7 +337,7 @@ qian-aerie/
 | [docs/SECURITY_AND_PRIVACY.md](docs/SECURITY_AND_PRIVACY.md) | 威胁模型、密钥生命周期、配对协议、元数据边界、备份与已知局限 |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 三层设计令牌、色彩、字体、间距、圆角、动效、组件与无障碍规范 |
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | 分阶段任务、交付物、验收步骤、工时估算与回退策略 |
-| [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) | 单元、协议、接口、端到端、无障碍与性能验收清单 |
+| [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) | 单元、协议、接口、手工验收、无障碍与性能清单（历史端到端记录见附录） |
 | [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) | 只有一台手机时的双实例真机验收指引 |
 | [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) | 正式签名证书信息、keystore 生成、离线备份与打包验证 |
 | [SECURITY.md](SECURITY.md) | 漏洞报告渠道、范围与披露原则 |
