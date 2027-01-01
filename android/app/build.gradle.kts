@@ -101,5 +101,6 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.coil.compose)
     implementation(libs.androidx.glance.appwidget)
+    testImplementation(libs.json.jvm)
     testImplementation(libs.junit)
 }
