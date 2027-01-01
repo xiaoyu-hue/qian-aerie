@@ -19,11 +19,12 @@ RULES: tuple[tuple[str, int, int], ...] = (
 
 
 def _client_ip(scope) -> str:
-    for name, value in scope.get("headers") or []:
-        if name.lower() == b"x-forwarded-for":
-            parts = [part.strip() for part in value.decode("latin-1").split(",") if part.strip()]
-            if parts:
-                return parts[-1]
+    """只用连接层客户端地址，绝不自行解析 X-Forwarded-For。
+
+    uvicorn 在 --proxy-headers 且来源命中 --forwarded-allow-ips（默认 127.0.0.1）
+    时才会按受信任代理链重写 scope["client"]；直连请求里的伪造代理头会被忽略，
+    因此客户端无法伪造 IP 绕过限流。
+    """
     client = scope.get("client")
     return client[0] if client else "unknown"
 

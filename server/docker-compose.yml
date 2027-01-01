@@ -7,9 +7,11 @@ services:
     image: aerie:latest
     container_name: aerie-api
     restart: unless-stopped
+    # 仅信任 loopback 与 Docker 默认网桥作为反向代理来源；
+    # 其余来源的 X-Forwarded-For 会被 uvicorn 完全忽略，无法伪造 IP 绕过限流。
     command: >
       uvicorn aerie.main:app --host 0.0.0.0 --port 8000
-      --proxy-headers
+      --proxy-headers --forwarded-allow-ips=127.0.0.1,172.16.0.0/12
     ports:
       - "127.0.0.1:8000:8000"
     environment:

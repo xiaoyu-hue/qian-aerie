@@ -36,8 +36,8 @@ class RateLimitTest(unittest.TestCase):
             "type": "http",
             "method": "POST",
             "path": path,
-            "headers": [(b"x-forwarded-for", ip.encode("ascii"))],
-            "client": ("127.0.0.1", 1234),
+            "headers": [(b"x-forwarded-for", b"10.9.9.9")],  # 伪造头应被忽略
+            "client": (ip, 1234),
         }
 
         async def run() -> None:
@@ -78,8 +78,8 @@ class RateLimitTest(unittest.TestCase):
             "type": "http",
             "method": "POST",
             "path": "/v1/pair/join",
-            "headers": [(b"x-forwarded-for", b"198.51.100.7")],
-            "client": ("127.0.0.1", 1234),
+            "headers": [(b"x-forwarded-for", b"198.51.100.99")],
+            "client": ("198.51.100.7", 1234),
         }
 
         async def run() -> None:
@@ -92,6 +92,42 @@ class RateLimitTest(unittest.TestCase):
         self.assertEqual(len(rejected), 1)
         body = json.loads(rejected[0]["body"].decode("utf-8"))
         self.assertEqual(body["code"], "rate_limited")
+
+    def test_forged_x_forwarded_for_cannot_bypass(self) -> None:
+        """同一真实 IP 不断伪造代理头，仍必须触发 429。"""
+        middleware = RateLimitMiddleware(None)
+        called = 0
+        statuses: list[int] = []
+
+        async def app(scope, receive, send) -> None:
+            nonlocal called
+            called += 1
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"{}"})
+
+        middleware.app = app
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message) -> None:
+            if message["type"] == "http.response.start":
+                statuses.append(message["status"])
+
+        async def run() -> None:
+            for i in range(12):
+                scope = {
+                    "type": "http",
+                    "method": "POST",
+                    "path": "/v1/auth/login",
+                    "headers": [(b"x-forwarded-for", f"10.9.9.{i}".encode("ascii"))],
+                    "client": ("203.0.113.55", 4321),
+                }
+                await middleware(scope, receive, send)
+
+        asyncio.run(run())
+        self.assertEqual(called, 10)
+        self.assertEqual(statuses[-1], 429)
 
 
 if __name__ == "__main__":
