@@ -13,6 +13,7 @@ import app.aerie.qian.core.debug.DebugTools
 import app.aerie.qian.core.debug.DisabledDebugTools
 import app.aerie.qian.core.network.AerieClient
 import app.aerie.qian.core.storage.AlbumStore
+import app.aerie.qian.core.storage.AnniversaryStore
 import app.aerie.qian.core.storage.EnvelopeStore
 import app.aerie.qian.core.storage.MediaStore
 import app.aerie.qian.core.storage.Outbox
@@ -32,6 +33,7 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
     val store = EnvelopeStore(appContext)
     val outbox = Outbox(appContext, vault)
     val albumStore = AlbumStore(appContext)
+    val anniversaryStore = AnniversaryStore(appContext)
     val mediaStore = MediaStore(appContext)
     // Debug 构建记录应用层 HTTP 报文供自动验收检索；拦截器实现在 debug 源集，Release 不包含
     val client = AerieClient(

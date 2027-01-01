@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.displayMessage
-import app.aerie.qian.core.designsystem.component.AerieEmptyState
 import app.aerie.qian.core.designsystem.component.AeriePill
 import app.aerie.qian.core.designsystem.component.AerieSectionTitle
 import app.aerie.qian.data.OutboxWorker
@@ -132,6 +131,6 @@ fun HomeScreen(
             Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
         }
         AerieSectionTitle("即将到来的纪念日")
-        AerieEmptyState("还没有纪念日", "纪念日与桌面小组件将在后续版本补齐")
+        AnniversarySection(container.anniversaryStore)
     }
 }
