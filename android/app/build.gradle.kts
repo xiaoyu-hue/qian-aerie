@@ -100,5 +100,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.exifinterface)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.glance.appwidget)
     testImplementation(libs.junit)
 }

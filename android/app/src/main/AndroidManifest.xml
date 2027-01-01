@@ -25,6 +25,42 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".feature.widgets.DaysTogetherReceiver"
+            android:exported="false"
+            android:label="在一起天数">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_days_together" />
+        </receiver>
+
+        <receiver
+            android:name=".feature.widgets.PeerStatusReceiver"
+            android:exported="false"
+            android:label="对方状态">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_peer_status" />
+        </receiver>
+
+        <receiver
+            android:name=".feature.widgets.QuickHeartReceiver"
+            android:exported="false"
+            android:label="快捷心意">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_heart" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
