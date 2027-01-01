@@ -28,6 +28,16 @@ def _authenticate(request: Request, token: str) -> str:
         return account["id"]
 
 
+def _session_alive(request: Request, token: str) -> bool:
+    """长连接期间的会话有效性复查：登出、刷新轮换或账号停用后应断流。"""
+    with request.app.state.db.connect() as conn:
+        session = accounts.find_session(conn, token)
+        if session is None:
+            return False
+        account = accounts.find_account_by_id(conn, session["account_id"])
+        return account is not None and account["status"] == "active"
+
+
 @router.get("/events")
 async def events(
     request: Request,
@@ -46,9 +56,15 @@ async def events(
                     break
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=20)
-                    yield f"data: {json.dumps(event)}\n\n"
                 except asyncio.TimeoutError:
+                    event = None
+                # 会话被撤销（登出 / 刷新轮换 / 账号停用）后主动断开长连接
+                if not await asyncio.to_thread(_session_alive, request, token):
+                    break
+                if event is None:
                     yield ": keepalive\n\n"
+                else:
+                    yield f"data: {json.dumps(event)}\n\n"
         finally:
             bus.unsubscribe(account_id, entry)
 

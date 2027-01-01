@@ -128,6 +128,19 @@ def check_hardcoded() -> list[str]:
     return errors
 
 
+def check_compose(errors: list[str]) -> None:
+    """compose 的代理信任网段必须默认 loopback，只能由环境变量显式放开。"""
+    path = ROOT / "server/docker-compose.yml"
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            continue
+        if "--forwarded-allow-ips=" in stripped and "${AERIE_TRUSTED_PROXY_IPS:-127.0.0.1}" not in stripped:
+            errors.append(f"{path}: forwarded-allow-ips 必须默认 127.0.0.1，仅允许 AERIE_TRUSTED_PROXY_IPS 显式放开")
+
+
 def main() -> int:
     errors: list[str] = []
     for path in sorted((ROOT / "server/aerie").rglob("*.py")):
@@ -137,6 +150,7 @@ def main() -> int:
     for path in sorted((ROOT / "android").rglob("*.kt")) + sorted((ROOT / "android").rglob("*.kts")):
         check_kotlin(path, errors)
     check_manifest(errors)
+    check_compose(errors)
     check_forbidden_name(errors)
     check_spdx(errors)
     check_tokens(errors)

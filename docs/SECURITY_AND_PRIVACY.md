@@ -172,3 +172,13 @@ A、B: 各自在界面勾选「看到的 6 个表情与对方一致」
 | `AERIE_POW_SECRET` | 空 | 开启 PoW 时必填，至少 16 位（HMAC 签名密钥） |
 
 开启 PoW 的客户端兼容性：客户端（1.1.1+）先 `GET /v1/auth/challenge`，200 则求解并随注册/登录提交 `altcha`；404（旧服务端/未开启）自动降级不带该字段。**开启 PoW 前请先让客户端升级到支持版本**，否则旧客户端被 403 `pow_required` 拒绝。选择依据与候选方案对比（ALTCHA / Cap / mCaptcha / Anubis）见 ADR-019。
+
+
+### 代理信任边界（1.1.1 收紧）
+
+| 部署形态 | `AERIE_TRUSTED_PROXY_IPS` | 行为 |
+|---|---|---|
+| 裸 Docker（默认只绑 `127.0.0.1:8000`，或自行暴露 8000） | 不设置（默认 `127.0.0.1`） | 忽略所有 `X-Forwarded-For`：伪造代理头无效，限流按连接地址计，所有客户端共用一个桶（安全但粒度粗） |
+| 同机 Caddy / Nginx 反代 | `127.0.0.1,172.16.0.0/12` | uvicorn 取反向代理追加的最右地址（真实客户端 IP）分桶；**反向代理须覆盖或追加 `X-Forwarded-For`**（`Caddyfile.example` 用 `header_up X-Forwarded-For {remote_host}` 覆盖） |
+
+注意：不要同时「把 8000 端口直接暴露对外」又设置 `AERIE_TRUSTED_PROXY_IPS` 为网桥网段——那等于信任客户端自带的代理头，限流会被伪造 IP 绕过。

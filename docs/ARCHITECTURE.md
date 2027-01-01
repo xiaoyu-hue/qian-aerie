@@ -377,6 +377,7 @@ SSE 新信封 ID / 30 秒轮询 → 拉取密文信封 → 写入本地信封文
 
 | ADR-019 | 防滥用三件套：注册门禁 + PoW 人机验证（1.1.1） | 调研 ALTCHA/Cap/mCaptcha/Anubis 后选型：原生 Android 客户端无浏览器，纯 Web widget 方案不适用；采用 ALTCHA v2 协议（MIT、无第三方追踪、HMAC 签名挑战无状态）自托管，`altcha` Python 库服务端 + 纯 Kotlin 求解器客户端；注册门禁（open/invite/closed）补齐批量注册缺口；默认全关向后兼容，开启 PoW 需先升级客户端 |
 
+| ADR-020 | 代理信任边界默认收紧与 SSE 会话复查（1.1.1） | 第三轮攻击发现：`--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 下 Docker 端口映射让所有请求源落入网桥网段，uvicorn 会信任任意 XFF，裸暴露 8000 时可逐 IP 分桶绕过限流；改为默认信任 `127.0.0.1`（忽略 XFF，安全优先），反代部署用 `AERIE_TRUSTED_PROXY_IPS` 显式放开并由护栏锁定默认值；SSE 长连接补会话复查（登出/轮换后断流） |
 ## 11. 与旧项目的对照
 
 | 维度 | haoche-eonest | 栖安 · Aerie |
