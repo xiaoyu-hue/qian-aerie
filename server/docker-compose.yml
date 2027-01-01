@@ -19,6 +19,11 @@ services:
       AERIE_BLOB_DIR: /data/blob
       AERIE_LOG_DIR: /data/logs
       AERIE_ENDPOINT: ${AERIE_ENDPOINT:-}
+      # 防滥用三档开关（默认全关，保持向后兼容；部署时按需开启）
+      AERIE_REGISTRATION_MODE: ${AERIE_REGISTRATION_MODE:-open}
+      AERIE_INVITE_CODE: ${AERIE_INVITE_CODE:-}
+      AERIE_POW_ENABLED: ${AERIE_POW_ENABLED:-0}
+      AERIE_POW_SECRET: ${AERIE_POW_SECRET:-}
       TZ: Asia/Shanghai
     volumes:
       - ./data:/data

@@ -27,6 +27,9 @@ interface AerieApi {
     @POST("v1/auth/logout")
     suspend fun logout(): Response<String>
 
+    @GET("v1/auth/challenge")
+    suspend fun powChallenge(): Response<String>
+
     @POST("v1/pair/code")
     suspend fun createCode(@Body body: RequestBody): Response<String>
 

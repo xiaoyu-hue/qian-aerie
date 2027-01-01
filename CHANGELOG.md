@@ -1,5 +1,22 @@
 # 更新记录
 
+## [未发布]（1.1.1 候选，Android versionName 1.1.1 / versionCode 4，服务端 `__version__` 1.1.1）
+
+### 新增
+
+- **注册门禁**（服务端，默认全关向后兼容）：
+  - `AERIE_REGISTRATION_MODE=open|invite|closed`——开放 / 需邀请码 / 关闭注册；invite 模式校验 `AERIE_INVITE_CODE`（至少 8 位，常数时间比较）；
+  - 客户端注册页增加「邀请码」输入框（服务器未开启时留空即可，不发送该字段）；
+- **人机验证 PoW**（服务端 + 客户端，ALTCHA v2 协议，MIT 开源、无第三方追踪）：
+  - `AERIE_POW_ENABLED=1` + `AERIE_POW_SECRET`（至少 16 位）开启后，注册与登录需携带 `altcha` 字段：`GET /v1/auth/challenge` 发放 HMAC 签名挑战（SHA-256 迭代派生、5 分钟过期），客户端穷举 counter 求解后提交 base64 payload，服务端验签 + 验解 + nonce 单次消费防重放；
+  - Android 端 `PowSolver`（纯 Kotlin 实现，与 Python `altcha` 库逐字节对拍）；客户端先取挑战求解再提交，老服务端（404）自动降级为不带 `altcha` 正常登录；
+  - 单次求解约 p50 数百毫秒（SHA-256 cost 5000），对正常用户无感；
+- 后端单元测试 58 → 72 项（新增认证围栏 14 项），Android 单元测试 60 → 63 项（新增 PowSolver 对拍 3 项）。
+
+### 部署注意
+
+- 默认 `open` + `pow=0`，升级后行为不变；开启 PoW 前请先让客户端升级到 1.1.1（旧版客户端不带 `altcha` 会 403 `pow_required`）；邀请码/关闭注册只影响注册，不影响登录。
+
 ## [1.1.0] - 2027-01-01
 
 Android `versionName` 1.1.0（`versionCode` 3），服务端 `__version__` 1.1.0（含安全加固）。

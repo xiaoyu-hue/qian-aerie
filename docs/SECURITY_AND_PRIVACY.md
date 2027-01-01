@@ -156,3 +156,19 @@ A、B: 各自在界面勾选「看到的 6 个表情与对方一致」
 8. 检查全部日志输出中无正文、密钥与助记词；Debug 抓包文件（若存在）不含 `password` 与 `token` 明文；
 9. 检查 `.gitignore` 覆盖 `.env`、`*.jks`、`keystore.pass`、`data/`；
 10. 用错误恢复密钥尝试恢复，确认提示明确且不会产生半可读数据。
+
+
+---
+
+## 10. 防滥用可选开关（1.1.1）
+
+以下均为服务端环境变量，默认关闭（保持向后兼容）；自托管按需开启，无需改动协议。
+
+| 开关 | 默认 | 说明 |
+|---|---|---|
+| `AERIE_REGISTRATION_MODE` | `open` | `open` 开放注册 / `invite` 需邀请码 / `closed` 关闭注册 |
+| `AERIE_INVITE_CODE` | 空 | invite 模式下必填，至少 8 位；校验用常数时间比较，不泄露长度差异 |
+| `AERIE_POW_ENABLED` | `0` | `1` 时注册与登录需先解一道工作量证明（ALTCHA v2 协议：HMAC 签名挑战 + SHA-256 迭代派生 + nonce 单次消费防重放，5 分钟过期） |
+| `AERIE_POW_SECRET` | 空 | 开启 PoW 时必填，至少 16 位（HMAC 签名密钥） |
+
+开启 PoW 的客户端兼容性：客户端（1.1.1+）先 `GET /v1/auth/challenge`，200 则求解并随注册/登录提交 `altcha`；404（旧服务端/未开启）自动降级不带该字段。**开启 PoW 前请先让客户端升级到支持版本**，否则旧客户端被 403 `pow_required` 拒绝。选择依据与候选方案对比（ALTCHA / Cap / mCaptcha / Anubis）见 ADR-019。

@@ -45,6 +45,7 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var isRegister by rememberSaveable { mutableStateOf(false) }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -57,7 +58,7 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
         keyboard?.hide()
         scope.launch {
             runCatching {
-                if (isRegister) container.auth.register(server, email, password)
+                if (isRegister) container.auth.register(server, email, password, inviteCode)
                 else container.auth.login(server, email, password)
             }.onSuccess { onAuthenticated() }
                 .onFailure { error = it.displayMessage() }
@@ -124,6 +125,18 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (!busy && !mismatch) submit() }),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            )
+        }
+        if (isRegister) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = inviteCode,
+                onValueChange = { inviteCode = it },
+                label = { Text("邀请码（服务器开启邀请制时填写）") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
             )

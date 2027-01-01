@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from aerie import __version__
 from aerie.config import load_settings
+from aerie.application.pow_service import PowGuard
 from aerie.domain.rules import MAX_REQUEST_BODY_BYTES
 from aerie.infrastructure.event_bus import EventBus
 from aerie.infrastructure.sqlite.connection import Database
@@ -48,6 +49,8 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.db = db
     app.state.bus = EventBus()
+    if settings.pow_enabled:
+        app.state.pow_guard = PowGuard(settings.pow_secret)
     yield
 
 

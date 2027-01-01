@@ -375,6 +375,8 @@ SSE 新信封 ID / 30 秒轮询 → 拉取密文信封 → 写入本地信封文
 | ADR-017 | 移除管理后台容器与 `/admin/*`（1.0.1） | `AERIE_ADMIN_*` 从未被校验，管理后台、审计日志与数据导出均未实现，保留只会造成「文档承诺多于实现」并额外暴露健康检查路由 | 未来如需管理能力需重新设计鉴权与审计写入 |
 | ADR-018 | 限流与请求体上限的信任边界修正（1.1.0） | 授权攻击测试发现：限流器自行解析 `X-Forwarded-For` 导致伪造 IP 绕过；`MaxBodySizeMiddleware` 只查 `Content-Length` 可被 chunked 绕过 | 限流键只取 `scope["client"]`（由 uvicorn 在 `--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 内按可信代理链重写），`Caddyfile.example` 用 `header_up X-Forwarded-For {remote_host}` 覆盖；请求体中间件按流式累计字节实时回 413（FastAPI 会截获 body 解析期的 Exception 并转 400，故必须在中间件内直接响应）；直连部署需确保 8000 端口仅绑定本机 |
 
+| ADR-019 | 防滥用三件套：注册门禁 + PoW 人机验证（1.1.1） | 调研 ALTCHA/Cap/mCaptcha/Anubis 后选型：原生 Android 客户端无浏览器，纯 Web widget 方案不适用；采用 ALTCHA v2 协议（MIT、无第三方追踪、HMAC 签名挑战无状态）自托管，`altcha` Python 库服务端 + 纯 Kotlin 求解器客户端；注册门禁（open/invite/closed）补齐批量注册缺口；默认全关向后兼容，开启 PoW 需先升级客户端 |
+
 ## 11. 与旧项目的对照
 
 | 维度 | haoche-eonest | 栖安 · Aerie |
