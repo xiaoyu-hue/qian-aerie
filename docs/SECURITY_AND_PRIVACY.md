@@ -152,7 +152,7 @@ A、B: 各自在界面勾选「看到的 6 个表情与对方一致」
 4. 篡改已保存信封的 `ciphertext` 或 `aad` 任一字节，确认客户端解密失败且不崩溃；
 5. 重放一条旧信封，确认 AAD 与幂等键拦截重复；
 6. 检查 `AndroidManifest.xml` 无 `usesCleartextTraffic`、无 `REQUEST_INSTALL_PACKAGES`、无 `PACKAGE_USAGE_STATS`；
-7. 检查不存在管理后台路由，`/v1/health` 不返回版本号；确认 `/v1/auth/*` 与 `/v1/pair/*` 有限流（伪造 `X-Forwarded-For` 不能绕过）、超大请求体（含 chunked 无 Content-Length）返回 413；
+7. 检查不存在管理后台路由，`/v1/health` 不返回版本号；确认 `/v1/auth/*` 与 `/v1/pair/*` 有限流（伪造 `X-Forwarded-For` 不能绕过）、超大请求体（含 chunked 无 Content-Length）返回 413、深嵌套 JSON 返回统一 422 且不回显输入；
 8. 检查全部日志输出中无正文、密钥与助记词；Debug 抓包文件（若存在）不含 `password` 与 `token` 明文；
 9. 检查 `.gitignore` 覆盖 `.env`、`*.jks`、`keystore.pass`、`data/`；
 10. 用错误恢复密钥尝试恢复，确认提示明确且不会产生半可读数据。

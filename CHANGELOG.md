@@ -7,7 +7,8 @@ Android `versionName` 1.1.0（`versionCode` 3），服务端 `__version__` 1.1.0
 ### 安全加固
 
 - 修复限流被伪造 `X-Forwarded-For` 绕过：限流键只取连接层客户端地址，uvicorn 仅在受信任代理白名单（loopback + Docker 网桥）内重写，Caddy 显式覆盖 XFF 为 `{remote_host}`；
-- 修复请求体上限可被 chunked 传输绕过：中间件按实际接收字节流式计数，超限直接返回 413 并屏蔽应用后续响应；后端单元测试 26 → 31 项。
+- 修复请求体上限可被 chunked 传输绕过：中间件按实际接收字节流式计数，超限直接返回 413 并屏蔽应用后续响应；
+- 修复深嵌套 JSON 触发 500 与校验错误响应回显原始输入：统一 422 `invalid_request` 格式，不再展开请求体；顺带修复 `verify_password` 对畸形哈希串抛异常；后端单元测试 26 → 58 项，Android 单元测试 55 → 60 项。
 
 ### 新增
 

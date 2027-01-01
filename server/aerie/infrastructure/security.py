@@ -26,6 +26,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored: str) -> bool:
+    if not isinstance(password, str) or not isinstance(stored, str):
+        return False
     parts = stored.split("$")
     if len(parts) != 4 or parts[0] != "pbkdf2_sha256":
         return False
@@ -35,7 +37,11 @@ def verify_password(password: str, stored: str) -> bool:
         expected = base64.b64decode(parts[3], validate=True)
     except (ValueError, TypeError):
         return False
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    try:
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    except (ValueError, OverflowError, TypeError):
+        # 畸形迭代数（负数、超大值）或非字节盐：一律拒绝而非抛 500
+        return False
     return hmac.compare_digest(dk, expected)
 
 
