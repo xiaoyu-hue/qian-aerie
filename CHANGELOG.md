@@ -1,6 +1,8 @@
 # 更新记录
 
-## [未发布]（1.1.0 候选，Android versionName 1.1.0 / versionCode 3，服务端版本不变）
+## [1.1.0] - 2027-01-01
+
+Android `versionName` 1.1.0（`versionCode` 3），服务端 `__version__` 1.1.0（含安全加固）。
 
 ### 安全加固
 
