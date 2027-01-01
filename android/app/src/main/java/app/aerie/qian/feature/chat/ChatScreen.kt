@@ -57,7 +57,8 @@ fun ChatScreen(container: AppContainer) {
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     val scope = rememberCoroutineScope()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    rememberChatBottomStick(listState)
+    ChatBottomStick(listState)
+    var sseOnline by remember { mutableStateOf(false) }
     // 首帧在后台线程解密本地历史，避免主线程一次性解密全部信封
     LaunchedEffect(Unit) {
         val initial = withContext(Dispatchers.IO) {
@@ -77,7 +78,10 @@ fun ChatScreen(container: AppContainer) {
                     container.message.cached()
                 }
             }
-            result.onSuccess { replaceMessages(it) }.onFailure {
+            result.onSuccess {
+                app.aerie.qian.core.media.Capture.clearTemps(context)
+                replaceMessages(it)
+            }.onFailure {
                 offline = true
                 error = it.displayMessage()
             }
@@ -88,16 +92,10 @@ fun ChatScreen(container: AppContainer) {
     }
     var captureUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) captureUri?.let { handleImageUri(it) }
+        if (ok) captureUri?.let { handleImageUri(it) } else app.aerie.qian.core.media.Capture.clearTemps(context)
     }
     fun launchCamera() {
-        val dir = java.io.File(context.filesDir, "captures").apply { mkdirs() }
-        val file = java.io.File(dir, "capture_${System.currentTimeMillis()}.jpg")
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            context,
-            context.packageName + ".files",
-            file,
-        )
+        val uri = app.aerie.qian.core.media.Capture.newUri(context)
         captureUri = uri
         takePicture.launch(uri)
     }
@@ -132,16 +130,16 @@ fun ChatScreen(container: AppContainer) {
                         try {
                             container.media.ensureMedia(item.mediaId)
                         } catch (_: Exception) {
-                            android.util.Log.w("Aerie", "media load failed: ${item.mediaId}")
+                            // 单张图片下载失败不阻断其余消息刷新；冷却由 MediaMessageUseCase 负责
                         }
                     }
                 val lastIncoming = list.lastOrNull { !it.outgoing && !it.recalled && it.kind == "text" }
                 if (container.prefs.readReceipts && lastIncoming != null &&
-                    lastIncoming.key != container.prefs.lastReadMsgId
+                    lastIncoming.clientMsgId != container.prefs.lastReadMsgId
                 ) {
-                    container.message.sendRead(lastIncoming.key)
+                    container.message.sendRead(lastIncoming.clientMsgId)
                     container.message.flushOutbox()
-                    container.prefs.lastReadMsgId = lastIncoming.key
+                    container.prefs.lastReadMsgId = lastIncoming.clientMsgId
                 }
                 list
             }
@@ -151,7 +149,7 @@ fun ChatScreen(container: AppContainer) {
             replaceMessages(list)
             // 原地刷新后 LazyColumn 锚点可能停在上一条，底部用户继续保持贴底
             if (stick) scrollToLatest(scope, listState, list)
-            android.util.Log.i("AerieList", "refresh size=${list.size}")
+            runCatching { app.aerie.qian.feature.widgets.refreshWidgets(context) }
         }.onFailure {
             offline = true
             error = it.displayMessage()
@@ -159,7 +157,11 @@ fun ChatScreen(container: AppContainer) {
     }
 
     LaunchedEffect(Unit) {
-        val stream = EventStream(container.client) { signal.trySend(Unit) }
+        val stream = EventStream(
+            container.client,
+            onData = { signal.trySend(Unit) },
+            onConnected = { connected -> scope.launch { sseOnline = connected } },
+        )
         stream.start(this)
         signal.send(Unit)
         launch {
@@ -169,8 +171,9 @@ fun ChatScreen(container: AppContainer) {
             }
         }
         launch {
+            // SSE 在线时降频兜底（5 分钟），断线时才按 30 秒轮询补拉
             while (isActive) {
-                delay(30_000)
+                delay(if (sseOnline) 300_000L else 30_000L)
                 signal.trySend(Unit)
             }
         }
@@ -224,7 +227,7 @@ fun ChatScreen(container: AppContainer) {
                             onLongClick = { selected = it },
                             onRetry = { retry ->
                                 scope.launch {
-                                    container.outbox.reset(retry.key)
+                                    container.outbox.reset(retry.clientMsgId)
                                     refreshMessages()
                                 }
                             },
@@ -272,7 +275,7 @@ fun ChatScreen(container: AppContainer) {
             selected = null
             if (target != null) scope.launch {
                 withContext(Dispatchers.IO) {
-                    container.message.sendRecall(target.key)
+                    container.message.sendRecall(target.clientMsgId)
                     container.message.flushOutbox()
                 }
                 refreshMessages()

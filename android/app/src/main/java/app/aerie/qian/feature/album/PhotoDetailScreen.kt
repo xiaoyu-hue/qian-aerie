@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.media.MediaExporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -48,13 +52,19 @@ fun PhotoDetailScreen(
     var hidden by remember(mediaId) { mutableStateOf(container.album.isHidden(mediaId)) }
     var message by remember { mutableStateOf("") }
     val file = container.album.file(mediaId)
+    val scope = rememberCoroutineScope()
 
     fun doExport() {
         val target = container.album.file(mediaId)
-        message = if (target != null && MediaExporter.export(context, target)) {
-            "已保存到系统相册"
-        } else {
-            "保存失败：请检查存储权限或剩余空间"
+        if (target == null) {
+            message = "保存失败：请检查存储权限或剩余空间"
+            return
+        }
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                kotlin.runCatching { MediaExporter.export(context, target) }.getOrDefault(false)
+            }
+            message = if (ok) "已保存到系统相册" else "保存失败：请检查存储权限或剩余空间"
         }
     }
 

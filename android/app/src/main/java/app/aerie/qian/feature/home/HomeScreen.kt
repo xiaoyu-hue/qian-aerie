@@ -36,11 +36,11 @@ import app.aerie.qian.core.displayMessage
 import app.aerie.qian.core.designsystem.component.AeriePill
 import app.aerie.qian.core.designsystem.component.AerieSectionTitle
 import app.aerie.qian.data.OutboxWorker
+import app.aerie.qian.feature.widgets.daysTogether
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.concurrent.TimeUnit
+import java.time.ZoneId
 
 @Composable
 fun HomeScreen(
@@ -58,29 +58,24 @@ fun HomeScreen(
                 runCatching {
                     withContext(Dispatchers.IO) {
                         container.media.sendImage(uri)
+                        app.aerie.qian.core.media.Capture.clearTemps(context)
                         val delivered = container.message.flushOutbox()
                         if (!delivered) OutboxWorker.schedule(context)
                     }
                 }.onSuccess { onOpenChat() }.onFailure { message = it.displayMessage() }
             }
+        } else {
+            app.aerie.qian.core.media.Capture.clearTemps(context)
         }
     }
     fun launchCamera() {
-        val dir = File(context.filesDir, "captures").apply { mkdirs() }
-        val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            context,
-            context.packageName + ".files",
-            file,
-        )
+        val uri = app.aerie.qian.core.media.Capture.newUri(context)
         captureUri = uri
         takePicture.launch(uri)
     }
 
-    val days = if (container.prefs.pairedSince > 0) {
-        (TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - container.prefs.pairedSince) + 1)
-            .coerceAtLeast(1)
-    } else 1L
+    // 与桌面小组件共用同一自然日口径（按当地日期），避免跨午夜/时区两处差一天
+    val days = daysTogether(container.prefs.pairedSince, System.currentTimeMillis(), ZoneId.systemDefault())
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),

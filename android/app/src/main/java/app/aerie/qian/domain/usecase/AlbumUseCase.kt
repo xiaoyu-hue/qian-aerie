@@ -9,9 +9,8 @@ import app.aerie.qian.core.storage.AlbumStore
 import app.aerie.qian.core.storage.EnvelopeStore
 import app.aerie.qian.core.storage.MediaStore
 import app.aerie.qian.core.storage.Preferences
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
 
 enum class AlbumFilter { ALL, FAVORITE, HIDDEN }
 
@@ -35,8 +34,6 @@ class AlbumUseCase(
     private val mediaStore: MediaStore,
     private val albumStore: AlbumStore,
 ) {
-    private val monthFormatter = SimpleDateFormat("yyyy年M月", Locale.CHINA)
-
     private data class CacheKey(
         val filter: AlbumFilter,
         val envelopeCount: Int,
@@ -85,8 +82,8 @@ class AlbumUseCase(
     }
 
     fun monthGroups(items: List<AlbumItem>): List<Pair<String, List<AlbumItem>>> =
-        // createdAt 是服务端秒级时间戳，Date 需要毫秒
-        items.groupBy { monthFormatter.format(Date(it.createdAt * 1000)) }.toList()
+        // createdAt 是服务端秒级时间戳，java.time 需要毫秒
+        items.groupBy { monthLabel(it.createdAt * 1000) }.toList()
 
     fun isFavorite(mediaId: String): Boolean = mediaId in albumStore.favorites()
 
@@ -100,5 +97,12 @@ class AlbumUseCase(
         albumStore.toggleHidden(mediaId)
     }
 
-    fun file(mediaId: String) = mediaStore.file(mediaId).takeIf { it.isFile }
+    fun file(mediaId: String) =
+        if (!mediaStore.isValidId(mediaId)) null else mediaStore.file(mediaId).takeIf { it.isFile }
+
+    /** 月份分组标题：线程安全（java.time），不共享 SimpleDateFormat。 */
+    private fun monthLabel(timeMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+        val date = Instant.ofEpochMilli(timeMs).atZone(zone).toLocalDate()
+        return "${date.year}年${date.monthValue}月"
+    }
 }

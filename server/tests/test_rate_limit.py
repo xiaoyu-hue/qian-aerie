@@ -129,6 +129,62 @@ class RateLimitTest(unittest.TestCase):
         self.assertEqual(called, 10)
         self.assertEqual(statuses[-1], 429)
 
+    def test_write_endpoints_are_limited_per_account(self) -> None:
+        middleware = RateLimitMiddleware(None)
+        code, statuses = self._raw_call(
+            middleware, "POST", "/v1/envelopes", "203.0.113.20", "token-a", 121,
+        )
+        self.assertEqual(code, 120)
+        self.assertEqual(statuses[-1], 429)
+        # 同一 IP 的另一账号不受影响
+        code_b, _ = self._raw_call(
+            middleware, "POST", "/v1/envelopes", "203.0.113.20", "token-b", 1,
+        )
+        self.assertEqual(code_b, 1)
+
+    def test_challenge_get_is_limited(self) -> None:
+        middleware = RateLimitMiddleware(None)
+        code, statuses = self._raw_call(
+            middleware, "GET", "/v1/auth/challenge", "203.0.113.21", None, 61,
+        )
+        self.assertEqual(code, 60)
+        self.assertEqual(statuses[-1], 429)
+
+    def _raw_call(
+        self, middleware: RateLimitMiddleware, method: str, path: str,
+        ip: str, token: str | None, times: int,
+    ) -> tuple[int, list[int]]:
+        called = 0
+        statuses: list[int] = []
+        headers = [(b"authorization", f"Bearer {token}".encode("ascii"))] if token else []
+
+        async def app(scope, receive, send) -> None:
+            nonlocal called
+            called += 1
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"{}"})
+
+        middleware.app = app
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message) -> None:
+            if message["type"] == "http.response.start":
+                statuses.append(message["status"])
+
+        scope = {
+            "type": "http", "method": method, "path": path,
+            "headers": headers, "client": (ip, 1234),
+        }
+
+        async def run() -> None:
+            for _ in range(times):
+                await middleware(scope, receive, send)
+
+        asyncio.run(run())
+        return called, statuses
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -51,22 +51,26 @@ class _SseReader(threading.Thread):
         self.error: Exception | None = None
 
     def run(self) -> None:
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
         try:
-            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
             conn.request("GET", "/v1/events", headers={"Authorization": f"Bearer {self.token}"})
             resp = conn.getresponse()
-            while True:
-                line = resp.readline()
-                if not line:
-                    break
-                text = line.decode("utf-8", "replace").strip()
-                if text:
-                    self.connected.set()
-                if text.startswith("data:"):
-                    self.events.append(text)
+            try:
+                while True:
+                    line = resp.readline()
+                    if not line:
+                        break
+                    text = line.decode("utf-8", "replace").strip()
+                    if text:
+                        self.connected.set()
+                    if text.startswith("data:"):
+                        self.events.append(text)
+            finally:
+                resp.close()
         except Exception as exc:  # noqa: BLE001 - 记录到断言里
             self.error = exc
         finally:
+            conn.close()
             self.finished.set()
 
 

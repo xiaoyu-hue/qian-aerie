@@ -62,6 +62,7 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
     suspend fun logout() {
         runCatching { client.api().logout() }
         clearLocalAccount()
+        runCatching { app.aerie.qian.feature.widgets.refreshWidgets(appContext) }
     }
 
     fun clearLocalAccount() {
@@ -69,7 +70,9 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
         store.clear()
         outbox.clear()
         albumStore.clear()
+        anniversaryStore.clear()
         mediaStore.clearAll()
+        message.clearCache()
         runCatching {
             File(appContext.filesDir, "captures").listFiles()?.forEach { it.delete() }
         }

@@ -2,23 +2,24 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.5 |
+| 文档版本 | 1.6 |
 | 日期 | 2027-01-01 |
 | 用途 | 版本发布前逐项核对与手工验收指引 |
-| 记号 | `[ ]` 未验 / `[x]` 通过（1.0.1 已复验或由可复现的自动化检查覆盖） |
+| 记号 | `[ ]` 未验 / `[x]` 通过（1.1.1 已复核或由可复现的自动化检查覆盖） |
 
 本清单不写「体验良好」这类主观结论。每条都给执行方式与可判定的通过条件。
 
-> 说明：模拟器端到端验收（E2E）已按维护者决定停止维护并从仓库移除，其 v1.0.0 历史结果仅作参考，集中记录在[附录 A](#附录-a历史模拟器端到端验收记录已移除)。1.0.1 未重跑端到端与真机流程，相关条目保持 `[ ]`，发布前需按本清单手工复核。
+> 说明：模拟器端到端验收（E2E）已按维护者决定停止维护并从仓库移除，其 v1.0.0 历史结果仅作参考，集中记录在[附录 A](#附录-a历史模拟器端到端验收记录已移除)。1.1.x 未重跑真机流程，相关条目保持 `[ ]`，发布前需按本清单手工复核；自动化回归在 1.1.1 已全部重跑。
 
-**1.0.1 自动化实跑结果（2027-01-01，本机）**
+**1.1.1 自动化实跑结果（2027-01-01，本机）**
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
 | 护栏 | `python3 scripts/check_guardrails.py` | 通过 |
-| 后端单元测试 | `PYTHONPATH=server python3 -m unittest discover -s server/tests` | 26 项全部通过 |
-| Android 单元测试 | `cd android && ./gradlew testDebugUnitTest` | 28 项全部通过 |
-| Android Lint | `cd android && ./gradlew lintDebug` | 通过（无 error） |
+| 后端单元测试 | `PYTHONPATH=server python3 -m unittest discover -s server/tests` | 83 项全部通过（覆盖率约 90%，CI 门槛 ≥ 85%） |
+| Android 单元测试 | `cd android && ./gradlew testDebugUnitTest` | 83 项全部通过 |
+| Android Lint | `cd android && ./gradlew lintDebug` | 0 error，4 warning（OldTargetApi / ObsoleteSdkInt / DataExtractionRules / AndroidGradlePluginVersion，均为工具链版本提示） |
+| Docker 冒烟 | `.github/workflows/ci.yml` 的 `docker` 作业（Compose 校验 + 镜像构建 + 健康检查） | CI 执行；本机未复跑 |
 
 ---
 
@@ -31,28 +32,29 @@
 | L1 单元 | 单个类/函数（含持久化层、事件总线、密码原语、加密原语） | 边界、畸形输入、异常路径、并发竞态 | `unittest discover` / `testDebugUnitTest` | 每次提交（CI） |
 | L2 集成 | API 合约与业务规则（路由→服务→SQLite 全链路） | 请求校验、状态机、越权、限流、错误码 | `test_stage1_e2e`、`test_contract` 等 | 每次提交（CI） |
 | L3 验收 | 部署形态（Docker 生产路径）+ 真机手工验收 | 配置正确性、代理链、真实加密互发 | `docker compose up` + 本清单第 7/9 节 | 发版前 |
-| L4 攻击 | 被测系统的对抗面（授权红队） | 绕过、注入、竞态利用、密文/协议滥用 | 攻击脚本（见附录 B） | 大版本发版前 |
+| L4 攻击 | 被测系统的对抗面（授权红队） | 绕过、注入、竞态利用、密文/协议滥用 | 攻击记录见附录 B（脚本为一次性执行，不随仓库分发） | 大版本发版前 |
 
 **准出规则**：L1/L2 不过不进 L3；L3 手工清单未全 `[x]` 不打 tag；L4 发现 P1/P2 修复后必须先跑 L1–L3 回归再发版。
 
-**2027-01-01 自动化实跑结果（本机）**
+**2027-01-01 自动化实跑结果（1.1.1 修复后，本机）**
 
 | 检查 | 结果 |
 |---|---|
 | 护栏 `python3 scripts/check_guardrails.py` | 通过 |
-| 后端单元测试 73 项（72 → 73：新增 SSE 会话撤销断流 1 项） | 全部通过 |
-| Android 单元测试 63 项（60 → 63：新增 PowSolver 向量对拍 3 项） | 全部通过 |
+| 后端单元测试 83 项（73 → 83：新增统一错误体/refresh 轮换/禁用账号/登录同形 6 项、SSE 连接上限 1 项、按账号限流 2 项、全局媒体配额 1 项） | 全部通过 |
+| Android 单元测试 83 项（63 → 83：新增明文缓存 LRU 6 项、已读/撤回方向与复合键 4 项、小组件信封元数据解析 4 项、JSON 错误解析 4 项、媒体 id 校验 2 项） | 全部通过 |
+| 后端覆盖率 | 约 90%（`coverage report --fail-under=85`） |
 
 ---
 
 ## 1. 阶段 0：地基验收
 
-- [x] `./gradlew assembleDebug` 编译通过，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`（1.0.1 已编译通过；真机打开未复验）
+- [x] `./gradlew assembleDebug` 编译通过，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`（1.1.1 已编译通过；真机打开未复验）
 - [x] `gradle/libs.versions.toml` 存在全部依赖版本，构建脚本只引用 `libs.*`
-- [x] `server/requirements.lock` 存在，Docker 镜像按锁文件安装
-- [x] 不设置 `AERIE_ADMIN_PASSWORD` 也能启动（`test_health.test_settings_load_without_admin_password`；1.0.1 已移除管理后台与必填管理口令）
+- [x] `server/requirements.lock` 存在，Docker 镜像按锁文件安装；基础镜像固定到多架构索引 digest
+- [x] 不设置 `AERIE_ADMIN_PASSWORD` 也能启动（`test_health.test_settings_load_without_admin_password`；已移除管理后台与必填管理口令）
 - [x] `/v1/health` 返回 `{"ok":true}`，`/admin/health` 返回 404（`test_health.test_health_endpoints`）
-- [x] 单服务 Compose 配置：仅 `aerie-api` 一个容器，端口绑定 `127.0.0.1:8000`，容器以 uid 1000 运行（`server/docker-compose.yml`、`server/Dockerfile`；`docker compose up` 未在本轮重跑）
+- [x] 单服务 Compose 配置：仅 `aerie-api` 一个容器，端口绑定 `127.0.0.1:8000`，容器以 uid 1000 运行，并配置只读根文件系统、丢弃 capability、`no-new-privileges`、内存/CPU/PID 上限与日志轮转（`server/docker-compose.yml`、`server/Dockerfile`；`docker compose up` 本机未重跑，CI 的 `docker` 作业做构建与健康检查冒烟）
 - [x] `.gitignore` 覆盖 `.env`、`*.jks`、`keystore.pass`、`data/`、`build/`、`.gradle/`
 - [x] 护栏可拦下超 300 行的测试文件，并覆盖 Python/Kotlin 文件体量、SPDX 头、禁用命名、明文凭证与固定域名（`scripts/check_guardrails.py`）
 - [ ] 正式签名 keystore 已生成并离线备份两份，口令不在仓库中（仓库的 release 签名配置已就绪；keystore 本体需按 [RELEASE_SIGNING.md](RELEASE_SIGNING.md) 在本机生成并离线备份两份）
@@ -69,7 +71,13 @@
 - [x] 24 词助记词生成与恢复往返；错一个词解封失败（`recovery_phrase_and_private_key_wrap`）
 - [x] 密文信封带 `schema_version`，未知版本被拒（`envelope_service.submit`；`test_unknown_schema_version_rejected_and_response_fields_bounded`）
 - [x] 恢复助记词先校验公钥再写盘：公钥不匹配/格式损坏时不写入（`RecoveryPublicTest`）
-- [x] 已读回执按上界标记、撤回清空正文、对方消息不标已读（`ReceiptTest`）
+- [x] 已读回执按上界标记、撤回清空正文、对方消息不标已读（`ReceiptTest`，含自己的回执不标记、回执只命中我方键、撤回只命中发送方、同 `client_msg_id` 不同发送者键不同）
+- [x] 解密明文缓存按 `aad|sha256(ciphertext)` 为键的线程安全 LRU，超条目/字符上限淘汰，`clear()` 清空（`PlainCacheTest`）
+- [x] 小组件信封元数据解析：`serializeEnvelope`→`parseEnvelope` 往返、snake_case 解析与秒→毫秒换算、驱动对方状态摘要、畸形 JSON 返回空列表（`WidgetEnvelopeMetaTest`）
+- [x] 错误响应解析优先 `message`，缺失时兼容 `detail`（`JsonErrorTest`）
+- [x] 媒体 id 路径校验：非法 id（`../`、空、超长、非法字符）被拒（`MediaIdValidationTest`）
+- [x] PoW 求解器与 Python `altcha` 逐字节对拍（`PowSolverTest`）
+- [x] 纪念日按年循环、2 月 29 日平年回落、最近 3 个排序（`AnniversaryLogicTest`）
 - [x] 抓包脱敏去掉 `password / token / refresh_token`（`RedactionTest`）
 - [x] 发件箱永久失败判定与退避上限（`OutboxPolicyTest`）
 - [x] KeyStore 路径采用 AES-GCM 封装降级为 `identity.sealed`（ADR-009；真实 KeyStore 行为需真机复核，未纳入 JVM 单测）
@@ -78,18 +86,21 @@
 
 - [x] 注册：密码 < 8 位被拒；重复邮箱被拒；数据库存 PBKDF2 哈希而非明文（`test_contract.test_auth_flow`）
 - [x] 登录：错密码 401；成功返回会话令牌；服务端只存令牌哈希；每个账号最多 2 个会话（`test_auth_flow`）
-- [x] 配对码：15 分钟过期；连续 5 次错误后失效；只有双方 `confirmed=true` 才写入 `pairs`（`test_pair_rules`）
+- [x] 配对码：15 分钟过期；连续 5 次错误按请求账号计数并锁定该账号 15 分钟（429 `too_many_attempts`），受害者的待用码仍可被第三位账号加入；只有双方 `confirmed=true` 才写入 `pairs`（`test_pair_rules`）
 - [x] 同一账号不能同时加入两个配对码（`test_account_cannot_join_two_codes`）；已配对账号不能加入新配对（`test_paired_account_cannot_enter_another_pair`）
 - [x] 待确认方不能新建配对码（`test_waiting_applicant_cannot_create_new_code`）
 - [x] 配对建立后重复确认幂等返回 active 与 `pair_id`（`test_confirm_retry_is_idempotent_after_pair_created`）
 - [x] 信封提交幂等：相同 `(sender_id, client_msg_id)` 只落一条（`test_stage1_e2e.test_retry_idempotent`）
 - [x] 增量拉取：`since=N` 只返回 `id > N` 的信封，按升序（`test_pair_and_envelopes`）
 - [x] 越权访问：非配对成员提交信封 409 `not_paired`；下载他人媒体 403（`test_media`）
-- [x] 媒体配额与单文件 2 MB 上限；跨配对复用 `client_msg_id` 报 `id_conflict`（`test_media`）
+- [x] 媒体配额与单文件 2 MB 上限；跨配对复用 `client_msg_id` 报 `id_conflict`；全局媒体总量超 `AERIE_MAX_TOTAL_MEDIA_BYTES` 或磁盘剩余不足 512 MB 返回 507 `storage_full`（`test_media`）
 - [x] 长 `self_ciphertext`（约 20 KB 明文）可发送；超过 8 MB 请求体返回 413 `request_too_large`（`test_pair_state_fixes.test_long_self_ciphertext_accepted_and_big_body_rejected`）
-- [x] 登录 10 次/分限流返回 429 `rate_limited` 且响应为 JSON（`test_rate_limit`）
-- [x] SSE：新信封写入后订阅端只收到 `type` 与 `id`；并发订阅不占用数据库连接（`test_stage1_e2e`）
-- [x] 异常响应统一为 `{"code": "...", "message": "..."}`，无堆栈
+- [x] 登录 10 次/分限流返回 429 `rate_limited` 且响应为 JSON；信封/媒体写接口按账号（Bearer 令牌哈希）限流、`GET /v1/auth/challenge` 按 IP 限流（`test_rate_limit`）
+- [x] 统一错误体：401 `unauthorized`、404 `not_found`、405 `method_not_allowed` 均为 `{code,message}` 且不含 `detail`；响应不含堆栈（`test_api_contract`）
+- [x] 会话刷新：`/v1/auth/refresh` 轮换出新令牌，旧令牌立即 401；禁用账号访问业务接口返回 403（`test_api_contract`）
+- [x] 登录防枚举：未知邮箱与已知邮箱错误口令的响应状态与错误体同形，且均执行一次口令哈希（`test_api_contract`）
+- [x] SSE：新信封写入后订阅端只收到 `type` 与 `id`；并发订阅不占用数据库连接；单账号超过 3 条连接时最旧一条收到 `EVICT` 并被断开（`test_stage1_e2e`、`test_event_bus`）
+- [x] 注册门禁（invite/closed）与 PoW 挑战校验（`test_auth_hardening`）
 - [x] 不存在 `/admin/*` 路由（`test_health.test_health_endpoints` 断言 404）
 
 ## 4. 手工验收（阶段 1–3，1.0.1 未重跑）
@@ -123,16 +134,16 @@
 - [ ] 空相册显示「还没有共同照片」与「拍第一张」按钮
 - [ ] 注入 2000 张照片（Debug 设置页）后按月分页，滚动无整图同时解码
 
-### 4.4 位置、小组件与通知（1.1/1.2 计划，未实现）
+### 4.4 小组件（1.1.0 已交付，待真机复核）与位置、通知（1.2 计划，未实现）
 
-- [ ] 开启共享后约 1 分钟内对方首页显示文字摘要与最后更新时间
-- [ ] 保存常用地点后，在家 / 公司显示对应摘要
-- [ ] 一键暂停后对方显示「已暂停共享」，服务端不再收到该设备位置信封
-- [ ] 免打扰时段内自动暂停，时段结束后恢复
-- [ ] 定位权限被系统收回时首页出现开启提示，不连续弹权限框
-- [ ] 三个 Glance 小组件添加到桌面后数据与首页一致，快捷心意可发出
-- [ ] 锁屏状态收到新消息唤醒，通知栏不出现消息正文、发送者昵称或缩略图
-- [ ] 未配置推送时设置页显示「前台轮询模式」，前台收发不受影响
+- [ ] 三个 Glance 小组件添加到桌面后数据与首页一致（「在一起天数」自然日口径、「对方状态」最近往来与今日条数、「快捷心意」点按预填草稿且不自动发送）；收发消息、退出登录后主动刷新
+- [ ] 开启共享后约 1 分钟内对方首页显示文字摘要与最后更新时间（1.2 计划）
+- [ ] 保存常用地点后，在家 / 公司显示对应摘要（1.2 计划）
+- [ ] 一键暂停后对方显示「已暂停共享」，服务端不再收到该设备位置信封（1.2 计划）
+- [ ] 免打扰时段内自动暂停，时段结束后恢复（1.2 计划）
+- [ ] 定位权限被系统收回时首页出现开启提示，不连续弹权限框（1.2 计划）
+- [ ] 锁屏状态收到新消息唤醒，通知栏不出现消息正文、发送者昵称或缩略图（1.2 计划）
+- [ ] 未配置推送时设置页显示「前台轮询模式」，前台收发不受影响（1.2 计划）
 
 ## 5. 服务端明文核验（硬性门槛，发布前复验）
 
@@ -180,7 +191,7 @@
 | 阶段 1 → 2 | 第 2、3 节全通过，第 4.1 与 4.2 的文字部分通过，第 5 节核验通过 |
 | 阶段 2 → 3 | 第 4.2、4.3 节全通过 |
 | 阶段 3 → 4 | 第 4.4 节全通过；若推送未达标，记录原因并按降级方案放行 |
-| 发布版本 | 第 1–8 节全通过，或已书面确认的降级项附说明。`1.0.0`（2027-01-01）以阶段 1–2 已验收项为依据；`1.0.1`（2027-01-01）为安全与体验修复版，自动化检查见文首，第 4、5、6 节的真机与明文复验在发布前由维护者手工完成；第 4.4 节与数据主权项留待 1.1 / 1.2 |
+| 发布版本 | 第 1–8 节全通过，或已书面确认的降级项附说明。`1.0.0`（2027-01-01）以阶段 1–2 已验收项为依据；`1.0.1` 为安全与体验修复版；`1.1.0` 交付小组件、纪念日与令牌自动刷新；`1.1.1` 为注册门禁/PoW 和安全加固版，自动化检查见文首，第 4、5、6 节的真机与明文复验在发布前由维护者手工完成；位置、推送、应用锁与数据主权项留待 1.2 |
 
 未通过项写入阶段报告，标明原因、影响与下次处理计划，不静默跳过。
 

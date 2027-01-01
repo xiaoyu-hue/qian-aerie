@@ -5,6 +5,7 @@ package app.aerie.qian.feature.widgets
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.edit
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,15 +82,19 @@ private fun PresetButton(index: Int, label: String) {
     }
 }
 
-/** 点击预设：先写聊天草稿（保留用户已有草稿不被覆盖），再打开应用进入聊天页。 */
+/** 点击预设：追加到聊天草稿末尾（不覆盖用户已输入内容），再打开应用进入聊天页。 */
 class SendPresetAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val index = parameters[PresetIndexKey] ?: 0
         val preset = QuickHeartPresets.getOrElse(index) { QuickHeartPresets.first() }
         val prefs = context.getSharedPreferences("aerie", Context.MODE_PRIVATE)
-        if (prefs.getString("chat_draft", "").isNullOrEmpty()) {
-            prefs.edit().putString("chat_draft", preset).apply()
+        val existing = prefs.getString("chat_draft", "").orEmpty()
+        val next = when {
+            existing.isBlank() -> preset
+            existing == preset -> existing
+            else -> "$existing\n$preset"
         }
+        prefs.edit { putString("chat_draft", next) }
         context.startActivity(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )

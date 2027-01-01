@@ -2,10 +2,10 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.0.1 |
+| 文档版本 | 1.1.1 |
 | 日期 | 2027-01-01 |
-| 状态 | 已按 1.0.1 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
-| 适用范围 | Android 客户端 v1.0.1、单进程后端 v1.0.1、构建与部署 |
+| 状态 | 已按 1.1.1 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
+| 适用范围 | Android 客户端 v1.1.1、单进程后端 v1.1.1、构建与部署 |
 
 ---
 
@@ -15,7 +15,7 @@
 
 由此产生四条硬约束，实施时不得突破：
 
-1. **分层单向依赖**：目标是展示层不直接碰数据库与网络，数据层不反向引用界面；1.0.1 仍有部分页面直接调用用例与存储，回收列入 1.1。
+1. **分层单向依赖**：目标是展示层不直接碰数据库与网络，数据层不反向引用界面；当前仍有部分页面直接调用用例与存储，回收列入 1.2。
 2. **模块化但不碎片化**：Android 使用单个 Gradle 应用模块，内部按功能分包；后端使用单个 FastAPI 进程，内部按职责分包。不拆多模块、不拆微服务。
 3. **文件体量护栏**：单个源码文件 ≤ 300 行，Python 函数 ≤ 60 行；Kotlin 函数长度暂未纳入自动检查。单个 SQL 迁移文件只做一件事。CI 中执行体量检查，超限即失败。
 4. **不做超出两人规模的基础设施**：不引入消息队列、Redis、Kubernetes、服务网格、CRDT 引擎、完整 Signal 协议栈、服务端搜索或内容审核。
@@ -26,7 +26,7 @@
 
 ```
 ┌──────────────────────────────┐        ┌────────────────────────────────┐
-│ Android 客户端（Kotlin）      │        │ 推送服务（1.1 计划，尚未接入）    │
+│ Android 客户端（Kotlin）      │        │ 推送服务（1.2 计划，尚未接入）    │
 │  Compose feature/*           │        └────────────────────────────────┘
 │  domain/* 用例 + core/*       │
 │  crypto / network / storage   │   HTTPS / Bearer（仅密文）
@@ -51,15 +51,15 @@
 
 ### 3.1 分层职责
 
-| 层 | 当前职责（1.0.1） | 允许依赖 | 与设计目标的差异 |
+| 层 | 当前职责（1.1.1） | 允许依赖 | 与设计目标的差异 |
 |---|---|---|---|
-| `feature/*` | Compose 页面、导航、交互反馈 | `domain`、`core` | 部分页面仍直接调用 `container.client` / `outbox` / `album`（分层回收列入 1.1） |
+| `feature/*` | Compose 页面、导航、交互反馈；`feature/widgets` 为 Glance 小组件与刷新工具 | `domain`、`core` | 部分页面仍直接调用 `container.client` / `outbox` / `album`（分层回收列入 1.2） |
 | `domain/usecase` | 用例与业务规则 | `core`、`kotlinx.coroutines` | 直接依赖 Android 存储与网络封装，不是纯 Kotlin |
 | `data` | WorkManager 发件箱补传 | `core`、`domain` | 目前仅 `OutboxWorker` |
 | `core` | 加密、网络、存储、媒体、设计系统 | 同层内部有限互引 | 无反向依赖 `feature` |
 | `ui` | 应用外壳、底部导航与返回键处理 | `feature`、`domain` | — |
 
-依赖注入使用手写 `AppContainer`，未引入 Hilt 与 Room（见 ADR-011）；界面文案目前为中文硬编码，资源化（`strings.xml`）列入 1.1。
+依赖注入使用手写 `AppContainer`，未引入 Hilt 与 Room（见 ADR-011）；界面文案目前为中文硬编码，资源化（`strings.xml`）列入 1.2。
 
 ### 3.2 目录结构
 
@@ -78,23 +78,24 @@ android/
         │       │   ├── crypto/       HpkeCipher / IdentityKey / KeyStoreVault / MediaCipher /
         │       │   │                 PairingVerifier / RecoveryCipher / RecoveryPhrase / Bip39Words
         │       │   ├── designsystem/ Color / Type / Shape / Motion / Theme / component/Components.kt
-        │       │   ├── media/        ImageCompressor / MediaExporter / MediaMetadata
+        │       │   ├── media/        Capture / ImageCompressor / MediaExporter / MediaMetadata
         │       │   ├── network/      AerieApi / AerieClient / EventStream / Json / Redaction
         │       │   ├── debug/       DebugTools 接缝（实现在 debug 源集）
-        │       │   ├── security/    IntegrityCheck（启动签名指纹校验，防重打包）
-        │       │   ├── storage/      AlbumStore / EnvelopeStore / MediaStore / Outbox / Preferences
+        │       │   ├── security/    IntegrityCheck（启动签名指纹校验，防重打包）/ PowSolver
+        │       │   ├── storage/      AlbumStore / AnniversaryStore / EnvelopeStore / MediaStore / Outbox / Preferences
         │       │   └── ErrorMessage.kt
         │       ├── data/OutboxWorker.kt
         │       ├── domain/usecase/   AuthUseCase / PairUseCase / RecoveryUseCase / MessageUseCase /
-        │       │                     MediaMessageUseCase / AlbumUseCase / ChatModels / OutboxProjection
-        │       ├── feature/          auth / pairing / home / chat / album / settings
+        │       │                     MediaMessageUseCase / AlbumUseCase / ChatModels / OutboxProjection /
+        │       │                     PlainCache
+        │       ├── feature/          auth / pairing / home / chat / album / settings / widgets
         │       └── ui/AerieShell.kt
         ├── debug/                   调试源集：DebugAerieApp / RealDebugTools / NetworkCapture /
         │                            DebugAlbumSeeder 与调试资源（不进入 Release）
-        └── test/                    单元测试（28 项）
+        └── test/                    单元测试（83 项）
 ```
 
-说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。无 Glance 小组件、无通知模块、无独立 `domain/model` 与 `di/` 包。
+说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。无通知模块、无独立 `domain/model` 与 `di/` 包。
 
 **反例对照**：原项目 `MainActivity.java` 1522 行同时负责 WebView、相机、定位、通知、小组件与文件保存；栖安把对应职责拆到 `feature/*` 与 `core/*`，`MainActivity.kt` 预期不超过 60 行。
 
@@ -107,8 +108,8 @@ android/
 | `interfaces` | HTTP 路由、请求参数校验、状态码映射 | 不含业务判断，只做输入边界 |
 | `application` | 用例服务（注册、配对、投递、同步） | 编排领域对象与端口 |
 | `domain` | 实体与不变量（配对只能两人、信封幂等键唯一） | 纯 Python，不导入 FastAPI 或 sqlite3 |
-| `infrastructure` | SQLite 实现、密文文件存储、安全工具、内存事件总线 | 无 JPush 客户端（1.1 计划） |
-| `config` | 环境变量解析 | 仅数据库、密文文件、日志目录与可选 `AERIE_ENDPOINT`；无必填管理口令 |
+| `infrastructure` | SQLite 实现、密文文件存储、安全工具、内存事件总线 | 无 JPush 客户端（1.2 计划） |
+| `config` | 环境变量解析与启动校验 | 数据库/密文/日志路径、`AERIE_ENDPOINT`、限流开关、媒体总量上限、注册门禁（`AERIE_REGISTRATION_MODE`/`AERIE_INVITE_CODE`）、PoW（`AERIE_POW_ENABLED`/`AERIE_POW_SECRET`）；无必填管理口令 |
 
 这是轻量分层，不是完整 DDD：不引入聚合根、领域事件总线、CQRS 等重型概念。两人规模下，一个 6–10 张表的 SQLite 库不需要这些。
 
@@ -116,10 +117,10 @@ android/
 
 ```
 server/
-├── Dockerfile                       # 非 root（uid 1000）；基础镜像标签待发布前替换为固定 digest
+├── Dockerfile                       # 非 root（uid 1000）；基础镜像固定到多架构索引 digest
 ├── requirements.lock                # 精确版本锁定
-├── docker-compose.yml               # 单 API 容器，仅绑定 127.0.0.1:8000
-├── .env.example                     # 环境变量模板
+├── docker-compose.yml               # 单 API 容器，127.0.0.1:8000，资源/权限/日志加固
+├── .env.example                     # 环境变量模板（含限流、注册门禁、PoW、配额、代理信任）
 ├── Caddyfile.example                # HTTPS 反代、安全响应头与请求体上限
 └── aerie/
     ├── main.py / config.py / __init__.py
@@ -130,23 +131,23 @@ server/
     │   └── health_routes.py
     ├── application/
     │   ├── auth_service.py / pair_service.py / envelope_service.py
-    │   ├── media_service.py / recovery_service.py
+    │   ├── media_service.py / recovery_service.py / pow_service.py
     ├── domain/rules.py
     └── infrastructure/
         ├── event_bus.py / security.py
         └── sqlite/
             ├── connection.py / accounts.py / pairs.py / envelopes.py
             ├── media_blobs.py / recovery_backups.py
-            └── migrations/0001_init.sql … 0004_pair_uniqueness.sql
+            └── migrations/0001_init.sql … 0005_pair_join_attempts.sql
 ```
 
-`data/` 运行期目录包含 `aerie.db`、`blob/`、`logs/`，整体打包即完整备份。所有上传内容在服务端只按不透明字节处理，不判断文件类型、不生成缩略图、不做图片转码。
+`data/` 运行期目录包含 `aerie.db`、`blob/`、`logs/`，整体打包即完整备份。所有上传内容在服务端只按不透明字节处理，不判断文件类型、不生成缩略图、不做图片转码。`tests/` 含 83 项后端单元测试（`envpatch.py` 负责测试环境变量快照与恢复）。
 
 ## 5. 数据模型
 
-### 5.1 SQLite 表结构（0001–0004 迁移摘要）
+### 5.1 SQLite 表结构（0001–0005 迁移摘要）
 
-迁移按顺序执行：`0001_init.sql` 建表，`0002_pair_pending.sql` 为 `pair_codes` 增加申请人与确认标记，`0003_recovery_backup.sql` 增加恢复备份表与 `envelopes.self_ciphertext`，`0004_pair_uniqueness.sql` 增加触发器保证同一账号同时只有一条 active 配对。
+迁移按顺序执行：`0001_init.sql` 建表，`0002_pair_pending.sql` 为 `pair_codes` 增加申请人与确认标记，`0003_recovery_backup.sql` 增加恢复备份表与 `envelopes.self_ciphertext`，`0004_pair_uniqueness.sql` 增加触发器保证同一账号同时只有一条 active 配对，`0005_pair_join_attempts.sql` 增加按账号计数的配对码错误表（5 次锁定 15 分钟）。
 
 ```sql
 CREATE TABLE accounts (
@@ -231,6 +232,12 @@ CREATE TABLE media_blobs (
   UNIQUE (owner_id, client_msg_id)
 );
 
+CREATE TABLE pair_join_attempts (          -- 0005
+  account_id   TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  failures     INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0
+);
+
 -- 0004：同一账号同时只能有一条 active 配对（插入/更新前触发器）
 CREATE TRIGGER trg_pairs_active_member_insert BEFORE INSERT ON pairs
 WHEN NEW.status = 'active' AND EXISTS (
@@ -270,7 +277,7 @@ WHEN NEW.status = 'active' AND EXISTS (
 2. 配对阶段：双方经服务端交换身份公钥；各自用「本地私钥 + 对方公钥」独立派生 6 个表情做带外确认；
 3. 确认通过后：每条消息使用 HPKE 封装一次性对称密钥加密正文；照片先用随机文件密钥 AES-256-GCM 加密，再用对方公钥 HPKE 封装文件密钥；
 4. 恢复密钥：用户显式生成 24 词助记词，用于派生一个备份封装密钥，把设备身份私钥的加密副本导出到服务端或本地文件；换机时输入助记词解封私钥，再拉取历史密文；
-5. 密钥轮换：当前不支持手动重新协商会话密钥，也不做自动 Double Ratchet（列入 1.1 评估）；边界见 `SECURITY_AND_PRIVACY.md`。
+5. 密钥轮换：当前不支持手动重新协商会话密钥，也不做自动 Double Ratchet（列入 1.2 评估）；边界见 `SECURITY_AND_PRIVACY.md`。
 
 ### 6.3 密文信封格式
 
@@ -292,33 +299,34 @@ envelope {
 
 ## 7. 接口契约
 
-统一前缀 `/v1`，HTTPS，错误使用 RFC 7807 风格 `{"code": "...", "message": "..."}`，不含堆栈。鉴权为 `Authorization: Bearer <session_token>`。
+统一前缀 `/v1`，HTTPS。**所有**错误响应统一为 `{"code": "...", "message": "..."}`：业务错误、422 校验错误（`invalid_request`）、以及框架层 404/405 等 `HTTPException` 均经同一处理器输出（不保留 `detail` 字段，不含堆栈）。鉴权为 `Authorization: Bearer <session_token>`。
 
 | 方法 | 路径 | 用途 | 载荷要点 |
 |---|---|---|---|
-| POST | `/v1/auth/register` | 注册 | `email`, `password`(≥8), `device_id` → `token`, `account` |
-| POST | `/v1/auth/login` | 登录 | `email`, `password`, `device_id` → `token`, `account` |
-| POST | `/v1/auth/refresh` | 刷新会话 | `device_id` + Bearer → 新 `token`（客户端暂未调用，1.1 计划接线） |
-| POST | `/v1/auth/logout` | 退出 | Bearer 撤销当前会话 |
+| POST | `/v1/auth/register` | 注册 | `email`, `password`(≥8), `device_id`；可选 `invite_code`（服务端 invite 模式时必填）、`altcha`（开启 PoW 时必填）→ `token`, `account` |
+| POST | `/v1/auth/login` | 登录 | `email`, `password`, `device_id`；开启 PoW 时附 `altcha` → `token`, `account`；未知邮箱同样执行一次口令哈希校验（消除时序枚举） |
+| GET | `/v1/auth/challenge` | 领取 PoW 挑战 | 返回 ALTCHA v2 挑战（HMAC 签名、5 分钟过期、SHA-256 cost 5000）；未开启 PoW 亦可用，单次 nonce 防重放 |
+| POST | `/v1/auth/refresh` | 刷新会话 | `device_id` + Bearer → 新 `token`（旧令牌立即失效）；客户端在请求撞 401 时自动调用并重试一次 |
+| POST | `/v1/auth/logout` | 退出 | Bearer 撤销当前会话；已建立的 SSE 流随即断开 |
 | POST | `/v1/pair/code` | 生成 6 位配对码 | `device_id`, `public_key` → `code`, `expires_at`；15 分钟有效，同一账号只保留一个待用码 |
-| POST | `/v1/pair/join` | 用配对码申请加入 | `code`, `device_id`, `public_key` → `{"status":"awaiting_confirmation"}`；已有待确认配对返回 409 |
+| POST | `/v1/pair/join` | 用配对码申请加入 | `code`, `device_id`, `public_key` → `{"status":"awaiting_confirmation"}`；已有待确认配对返回 409；**按请求账号**计错，连续 5 次错误锁定该账号 15 分钟（429 `too_many_attempts`），不使他人待用码作废 |
 | GET | `/v1/pair/peer-key` | 取对方公钥 | 待确认阶段返回 `public_key`, `expires_at` |
 | POST | `/v1/pair/confirm` | 确认 6 表情一致 | `confirmed: true`；两端都确认后才写 `pairs`；已建立配对时幂等返回 active |
 | GET | `/v1/pair/state` | 查询配对状态 | `unpaired` / `pending` / `active`（active 附 `pair_id` 与 `peer_public_key`） |
-| PUT | `/v1/keys/backup` | 上传恢复密钥封装副本 | `public_key`, `wrapped_private_key`, `kdf_params`, `schema_version`；公钥冲突返回 409 |
+| PUT | `/v1/keys/backup` | 上传恢复密钥封装副本 | `public_key`, `wrapped_private_key`, `kdf_params`, `schema_version`；公钥冲突返回 409（Base64 解码后按字节比较） |
 | GET | `/v1/keys/backup` | 拉取恢复密钥封装副本 | 同结构；无备份时返回 404 `no_backup` |
-| GET | `/v1/events` | SSE 新信封提醒 | 只推 `{"type":"new_envelope","id":N}`，20 秒心跳；流开始前短连接鉴权 |
+| GET | `/v1/events` | SSE 新信封提醒 | 只推 `{"type":"new_envelope","id":N}`，20 秒心跳；流开始前短连接鉴权；**单账号最多 3 条连接**，超限时服务端断开最旧一条（`EVICT` 哨兵） |
 | POST | `/v1/envelopes` | 提交一条密文信封 | `client_msg_id`, `kind`, `schema_version`, `ciphertext`, `self_ciphertext`, `aad`；返回 `id` 等 |
 | GET | `/v1/envelopes?since=N&limit=100` | 增量拉取 | 按 `id` 升序，`limit` 1–200 |
-| POST | `/v1/media` | 上传密文文件 | 二进制流 + `X-Client-Msg-Id` 头，≤ 2 MB；返回 `id` |
+| POST | `/v1/media` | 上传密文文件 | 二进制流 + `X-Client-Msg-Id` 头，≤ 2 MB；返回 `id`；超配对配额 413 `quota_exceeded`，超全局配额或磁盘剩余不足 512 MB 返回 507 `storage_full` |
 | GET | `/v1/media/{id}` | 下载密文文件 | 仅配对成员可读，返回不透明字节 |
 | GET | `/v1/health` | 健康检查 | `{"ok":true}`（不返回版本号） |
 
 已移除：`/admin/health` 与 `PUT /v1/device/push-token` 不存在；推送与审计日志未实现。
 
-**投递机制**：客户端优先保持 SSE 长连接（服务端单进程内存事件总线广播新信封 ID）；网络代理断连或 SSE 不可用时，退化为 30 秒间隔的 `GET /v1/envelopes?since=N` 轮询（`ChatScreen` 定时刷新）。两者共用同一 `since` 游标，重连后自动补齐遗漏，不需要 Redis 或消息队列。
+**投递机制**：客户端优先保持 SSE 长连接（服务端单进程内存事件总线广播新信封 ID）；网络代理断连或 SSE 不可用时，退化为 30 秒间隔的 `GET /v1/envelopes?since=N` 轮询；SSE 在线时保留 300 秒兜底轮询。两者共用同一 `since` 游标，重连后自动补齐遗漏，不需要 Redis 或消息队列。
 
-**限流**：1.0.1 已实现按客户端 IP 的内存滑动窗口限流（登录与注册 10 次/分、刷新 30 次/分、配对接口 30 次/分，超限返回 429 `rate_limited`）；单进程内存实现，重启后清零。
+**限流**：内存滑动窗口，按路由分组配置（`interfaces/rate_limit.py` 的 `RULES`）：登录 10 次/分/IP；注册 10 次/分/IP；`GET /v1/auth/challenge` 60 次/分/IP；refresh 30 次/分/IP；配对接口 30 次/分/IP；logout 30 次/分（按账号）；信封写/读 120 次/分（按账号）；媒体上传 60 次/分、下载 180 次/分（按账号）；SSE 建连 30 次/分（按账号）。「按账号」以 Bearer 令牌的 SHA-256 分桶，无令牌时回退 IP；超限返回 429 `rate_limited`。`AERIE_RATE_LIMIT_ENABLED=0` 可关闭；单进程内存计数，重启清零。
 
 ## 8. 客户端状态流
 
@@ -338,8 +346,8 @@ flushOutbox（聊天页/相册触发 + OutboxWorker 联网补传）
       └─ 永久失败（4xx，401/408/429 除外）→ 标记「发送失败，点击重试」，不阻塞后续消息
 
 [接收方向]
-SSE 新信封 ID / 30 秒轮询 → 拉取密文信封 → 写入本地信封文件 → 解密 → UI 渲染
-      └─► 拉取后发送已读回执信封（可在设置关闭）
+SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 拉取密文信封 → 写入本地信封文件 → 解密 → UI 渲染
+      └─► 拉取后发送已读回执信封（可在设置关闭）；消息落盘后刷新桌面小组件
 ```
 
 发送态在代码中为字符串：`sending`（发件箱中的待发/重试条目）、`failed`（永久失败，等待手动重试）；无独立 `delivered` 送达态与送达回执，已读通过 `read` 回执信封按上界标记。所有队列条目带幂等键 `client_msg_id`，进程被杀后从 `outbox.json` 恢复，不依赖内存队列。
@@ -347,8 +355,8 @@ SSE 新信封 ID / 30 秒轮询 → 拉取密文信封 → 写入本地信封文
 ## 9. 构建、签名与发布
 
 - **依赖版本**：全部集中在 `gradle/libs.versions.toml` 与 `requirements.lock`，禁止在源码中散落版本号；
-- **CI**：GitHub Actions 执行护栏检查、Android 编译、单元测试与 `lintDebug`、后端单元测试；签名 Release APK 由维护者在本地用正式 keystore 构建（产物 `qian.app.apk`）并附到 GitHub Release；
-- **签名**：正式 keystore 路径与口令只保存在本机 `~/.gradle/gradle.properties` 或环境变量中，不进仓库、不进日志；Android 版本号定义在 `android/app/build.gradle.kts`，服务端 `/v1/health` 返回的版本号定义在 `server/aerie/__init__.py`；
+- **CI**：GitHub Actions 执行护栏检查、Android 编译/单元测试/`lintDebug`、后端单元测试与 `coverage` 覆盖率门槛（≥ 85%）、Compose 配置校验与 Docker 镜像构建 + 健康检查冒烟；签名 Release APK 由维护者在本地用正式 keystore 构建（产物 `qian.app.apk`）并附到 GitHub Release；
+- **签名**：正式 keystore 路径与口令只保存在本机 `~/.gradle/gradle.properties` 或环境变量中，不进仓库、不进日志；Android 版本号定义在 `android/app/build.gradle.kts`，服务端版本号定义在 `server/aerie/__init__.py`（`/v1/health` 不返回）；
 - **更新**：客户端尚未实现版本更新提示（1.2 计划）；`/v1/health` 只返回 `{"ok":true}`，不暴露版本号；
 - **管理后台**：1.0.1 已移除管理后台容器与 `/admin/health` 路由；账号封禁、审计日志与数据导出功能未实现（审计日志与数据导出在 1.2 规划中）。
 
@@ -370,21 +378,21 @@ SSE 新信封 ID / 30 秒轮询 → 拉取密文信封 → 写入本地信封文
 | ADR-012 | 后端写用例在返回前显式 `conn.commit()` | FastAPI 生成器依赖退出发生在响应发送之后，客户端紧随其后的请求可能读到未提交数据；提交必须在响应构造前完成，SSE 事件也必须在提交后发布 | 每个写用例多一行显式提交，但根除了读写竞态 |
 | ADR-013 | 信封附 `self_ciphertext` 自留密文 | HPKE 用对方公钥加密，发送方自身无法解开已发密文；若不同时保存一份自己可解的同文副本，卸载换机后己方历史无法还原 | 单条信封密文体积约翻倍，两人体量可忽略；服务端仍不可读 |
 | ADR-014 | SSE 端点在流开始前短连接鉴权 | 若沿用 `get_db` 生成器依赖，长连接会一直占用 SQLite 句柄；并发订阅会耗尽连接并引发跨线程使用错误 | 鉴权逻辑与常规依赖重复数行，统一封装为 `_authenticate` |
-| ADR-015 | 配对状态机加唯一约束与幂等确认（1.0.1） | 一个账号可同时加入多个配对码，且先确认方超时重试会因「无待确认码」报 400；用事务内复查、待确认检查与 `pairs` 触发器保证同一账号同时只有一条 active 配对，`confirm` 命中已有配对时幂等返回 | 配对码错误计数仍作用于账号最近生成的待用码（可被恶意输错作废），依赖 IP 限流缓解 |
+| ADR-015 | 配对状态机加唯一约束与幂等确认（1.0.1） | 一个账号可同时加入多个配对码，且先确认方超时重试会因「无待确认码」报 400；用事务内复查、待确认检查与 `pairs` 触发器保证同一账号同时只有一条 active 配对，`confirm` 命中已有配对时幂等返回 | 初版错误计数作用于账号最近生成的待用码（可被恶意输错作废）；1.1.1 已改为按请求账号计数并短时锁定（见 ADR-021），不再影响任何待用码 |
 | ADR-016 | 请求体上限与限流放在应用中间件（1.0.1） | 反向代理不一定配置请求体限制；应用层统一返回 413 `request_too_large` 与 429 `rate_limited`，避免大请求先在内存展开 | 单进程内存计数，重启清零，不支持多副本 |
 | ADR-017 | 移除管理后台容器与 `/admin/*`（1.0.1） | `AERIE_ADMIN_*` 从未被校验，管理后台、审计日志与数据导出均未实现，保留只会造成「文档承诺多于实现」并额外暴露健康检查路由 | 未来如需管理能力需重新设计鉴权与审计写入 |
-| ADR-018 | 限流与请求体上限的信任边界修正（1.1.0） | 授权攻击测试发现：限流器自行解析 `X-Forwarded-For` 导致伪造 IP 绕过；`MaxBodySizeMiddleware` 只查 `Content-Length` 可被 chunked 绕过 | 限流键只取 `scope["client"]`（由 uvicorn 在 `--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 内按可信代理链重写），`Caddyfile.example` 用 `header_up X-Forwarded-For {remote_host}` 覆盖；请求体中间件按流式累计字节实时回 413（FastAPI 会截获 body 解析期的 Exception 并转 400，故必须在中间件内直接响应）；直连部署需确保 8000 端口仅绑定本机 |
-
+| ADR-018 | 限流与请求体上限的信任边界修正（1.1.0） | 授权攻击测试发现：限流器自行解析 `X-Forwarded-For` 导致伪造 IP 绕过；`MaxBodySizeMiddleware` 只查 `Content-Length` 可被 chunked 绕过 | 限流键只取 `scope["client"]`（由 uvicorn 仅在受信任代理链内按可信代理重写），`Caddyfile.example` 用 `header_up X-Forwarded-For {remote_host}` 覆盖；请求体中间件按流式累计字节实时回 413（FastAPI 会截获 body 解析期的 Exception 并转 400，故必须在中间件内直接响应）。**注：1.1.0 初版默认信任 `127.0.0.1,172.16.0.0/12` 已被 ADR-020 修正为默认仅 `127.0.0.1`，本条的信任范围以 ADR-020 为准** |
 | ADR-019 | 防滥用三件套：注册门禁 + PoW 人机验证（1.1.1） | 调研 ALTCHA/Cap/mCaptcha/Anubis 后选型：原生 Android 客户端无浏览器，纯 Web widget 方案不适用；采用 ALTCHA v2 协议（MIT、无第三方追踪、HMAC 签名挑战无状态）自托管，`altcha` Python 库服务端 + 纯 Kotlin 求解器客户端；注册门禁（open/invite/closed）补齐批量注册缺口；默认全关向后兼容，开启 PoW 需先升级客户端 |
+| ADR-020 | 代理信任边界默认收紧、SSE 会话复查与单账号连接上限（1.1.1） | 第三轮攻击发现：`--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 下 Docker 端口映射让所有请求源落入网桥网段，uvicorn 会信任任意 XFF，裸暴露 8000 时可逐 IP 分桶绕过限流；改为默认信任 `127.0.0.1`（忽略 XFF，安全优先），反代部署用 `AERIE_TRUSTED_PROXY_IPS` 显式放开并由护栏锁定默认值；SSE 长连接补会话复查（登出/轮换后断流），单账号最多 3 条连接并断开最旧 |
+| ADR-021 | 账号级配对码计错、写接口按账号限流、统一错误体与存储水位（1.1.1） | 代码审查发现：配对码错误会作废他人的待用码（可被恶意利用）；写接口只有 IP 限流且可被多连接绕过；`HTTPException`/404 返回 `{detail}` 与业务错误 `{code,message}` 不一致；媒体无全局上限可被拖满磁盘 | 配对错误按请求账号计并在 5 次后锁定 15 分钟（`pair_join_attempts` 表，不触碰任何待用码）；信封与媒体的写/读按 Bearer 令牌 SHA-256 分桶限流；所有错误统一 `{code,message}`（客户端兼容读取 `detail` 过渡）；新增全局媒体配额（默认 10 GB）与 512 MB 磁盘剩余保护（507 `storage_full`） |
 
-| ADR-020 | 代理信任边界默认收紧与 SSE 会话复查（1.1.1） | 第三轮攻击发现：`--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 下 Docker 端口映射让所有请求源落入网桥网段，uvicorn 会信任任意 XFF，裸暴露 8000 时可逐 IP 分桶绕过限流；改为默认信任 `127.0.0.1`（忽略 XFF，安全优先），反代部署用 `AERIE_TRUSTED_PROXY_IPS` 显式放开并由护栏锁定默认值；SSE 长连接补会话复查（登出/轮换后断流） |
 ## 11. 与旧项目的对照
 
 | 维度 | haoche-eonest | 栖安 · Aerie |
 |---|---|---|
 | Android 端 | Java + WebView + JS 桥 | Kotlin + Jetpack Compose，无 WebView |
 | 内容可见性 | 服务端明文存消息与图片路径 | 服务端只存密文信封与密文文件 |
-| 明文传输默认值 | `usesCleartextTraffic=true`、混合内容常开 | 仅允许 HTTPS（客户端校验 `https://` 前缀，未限制固定域名），只申请 `INTERNET` 与相机能力 |
+| 明文传输默认值 | `usesCleartextTraffic=true`、混合内容常开 | 仅允许 HTTPS（客户端校验 `https://` 前缀，未限制固定域名），权限仅 `INTERNET` 与 Android 8–9 导出所需的 `WRITE_EXTERNAL_STORAGE(maxSdkVersion=28)`，未声明 `CAMERA`（拍照走系统相机 Intent） |
 | 发布包 | 后台改包重签 APK | Gradle 标准签名 + CI 产出 |
 | 文件组织 | 单文件 1500–1900 行 | 分层分包，单文件 ≤ 300 行护栏 |
 | 工程基线 | 缺 `.gitignore` / `.env.example` / 测试 | 三者齐备，含契约测试与真机验收清单 |

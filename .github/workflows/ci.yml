@@ -25,11 +25,41 @@ jobs:
         with:
           python-version: "3.12"
       - name: 安装锁定依赖
-        run: pip install -r server/requirements.lock
-      - name: 运行后端测试
+        run: pip install -r server/requirements.lock coverage
+      - name: 运行后端测试并检查覆盖率
+        working-directory: server
         env:
-          PYTHONPATH: server
-        run: python -m unittest discover -s server/tests -v
+          PYTHONPATH: .
+        run: |
+          python -m coverage run --source=aerie -m unittest discover -s tests -v
+          python -m coverage report --fail-under=85
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 校验 Compose 配置
+        working-directory: server
+        run: docker compose config > /dev/null
+      - name: 构建镜像并冒烟健康检查
+        working-directory: server
+        run: |
+          docker build -t aerie:ci .
+          mkdir -p data && sudo chown -R 1000:1000 data
+          docker run -d --name aerie-ci -p 127.0.0.1:18000:8000 \
+            -e AERIE_DB=/data/aerie.db \
+            -e AERIE_BLOB_DIR=/data/blob \
+            -e AERIE_LOG_DIR=/data/logs \
+            -v "$PWD/data:/data" \
+            aerie:ci
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18000/v1/health; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs aerie-ci
+          docker rm -f aerie-ci
+          [ "$ok" = "1" ]
 
   android:
     runs-on: ubuntu-latest

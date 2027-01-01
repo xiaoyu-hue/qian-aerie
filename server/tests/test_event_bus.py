@@ -18,7 +18,11 @@ from aerie.infrastructure.event_bus import EventBus
 
 class EventBusTests(unittest.TestCase):
     def _run(self, coro):
-        return asyncio.new_event_loop().run_until_complete(coro)
+        loop = asyncio.new_event_loop()
+        try:
+            return loop.run_until_complete(coro)
+        finally:
+            loop.close()
 
     def test_publish_reaches_subscriber(self) -> None:
         bus = EventBus()
@@ -103,9 +107,29 @@ class EventBusTests(unittest.TestCase):
         # 手工塞入一个已关闭 loop 的订阅者，验证发布时静默清理
         dead_loop = asyncio.new_event_loop()
         dead_loop.close()
-        bus._subscribers["a"].add((asyncio.Queue(maxsize=64), dead_loop))
+        bus._subscribers["a"].append((asyncio.Queue(maxsize=64), dead_loop))
         bus.publish("a", {"id": "x"})  # 不应抛异常
-        self.assertEqual(bus._subscribers.get("a", set()), set())  # 闭 loop 订阅条目已清理
+        self.assertNotIn("a", bus._subscribers)  # 闭 loop 订阅条目已清理
+
+    def test_oldest_connection_evicted_when_account_limit_reached(self) -> None:
+        bus = EventBus(max_per_account=2)
+
+        async def scenario():
+            q1, _ = bus.subscribe("a")
+            q2, _ = bus.subscribe("a")
+            q3, _ = bus.subscribe("a")
+            evicted = await asyncio.wait_for(q1.get(), timeout=1)
+            bus.publish("a", {"id": "after"})
+            got = (
+                await asyncio.wait_for(q2.get(), timeout=1),
+                await asyncio.wait_for(q3.get(), timeout=1),
+            )
+            return evicted, got
+
+        from aerie.infrastructure.event_bus import EVICT
+        evicted, got = self._run(scenario())
+        self.assertIs(evicted, EVICT)
+        self.assertEqual(got, ({"id": "after"}, {"id": "after"}))
 
     def test_publish_without_subscribers_is_noop(self) -> None:
         bus = EventBus()

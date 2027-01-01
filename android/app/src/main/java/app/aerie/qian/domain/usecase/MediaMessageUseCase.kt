@@ -74,7 +74,19 @@ class MediaMessageUseCase(
 
     /** 若本地没有该图片明文缓存，从服务端取密文并用信封里的密钥解密。 */
     suspend fun ensureMedia(mediaId: String) {
-        if (mediaId.isEmpty() || mediaStore.has(mediaId)) return
+        if (mediaId.isEmpty() || !mediaStore.isValidId(mediaId) || mediaStore.has(mediaId)) return
+        val now = System.currentTimeMillis()
+        if ((retryAfter[mediaId] ?: 0L) > now) throw IllegalStateException("图片暂时无法加载，请稍后重试")
+        try {
+            downloadAndStore(mediaId)
+            retryAfter.remove(mediaId)
+        } catch (exc: Exception) {
+            retryAfter[mediaId] = now + FAILURE_COOLDOWN_MS
+            throw exc
+        }
+    }
+
+    private suspend fun downloadAndStore(mediaId: String) {
         val metadata = metadataOf(mediaId)
             ?: throw IllegalStateException("找不到图片密钥元数据")
         val response = client.api().downloadMedia(mediaId)
@@ -91,16 +103,35 @@ class MediaMessageUseCase(
         mediaStore.put(mediaId, plain)
     }
 
-    private fun metadataOf(mediaId: String): JSONObject? {
+    /** media_id -> 元数据索引：按信封游标缓存，避免每张缺图都全量 HPKE 扫描（O(n²)）。 */
+    private fun metadataIndex(): Map<String, JSONObject> {
+        val cursor = store.lastCursor()
+        metadataCache?.let { (cachedCursor, map) -> if (cachedCursor == cursor) return map }
         val identity = vault.loadOrCreate()
+        val map = mutableMapOf<String, JSONObject>()
         for (item in store.load().filter { it.kind == "media" }) {
             val encoded = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
             val plain = MediaMetadata.decrypt(encoded, item.aad, identity) ?: continue
             val obj = runCatching { JSONObject(plain) }.getOrNull() ?: continue
-            if (obj.optString("media_id") == mediaId) return obj
+            val id = obj.optString("media_id")
+            if (id.isNotEmpty()) map[id] = obj
         }
-        return null
+        metadataCache = cursor to map
+        return map
     }
 
-    fun cachedFile(mediaId: String) = mediaStore.file(mediaId).takeIf { it.isFile }
+    private fun metadataOf(mediaId: String): JSONObject? = metadataIndex()[mediaId]
+
+    fun cachedFile(mediaId: String) =
+        if (!mediaStore.isValidId(mediaId)) null else mediaStore.file(mediaId).takeIf { it.isFile }
+
+    @Volatile
+    private var metadataCache: Pair<Long, Map<String, JSONObject>>? = null
+
+    /** 下载失败后的短暂冷却，避免每次轮询对同一张不可用图片反复请求。 */
+    private val retryAfter = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private companion object {
+        const val FAILURE_COOLDOWN_MS = 60_000L
+    }
 }

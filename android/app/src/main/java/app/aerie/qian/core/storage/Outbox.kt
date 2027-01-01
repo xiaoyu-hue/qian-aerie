@@ -47,7 +47,9 @@ class Outbox(context: Context, private val vault: KeyStoreVault) {
             file.renameTo(File(file.parentFile, "outbox.json.bad"))
             return@synchronized emptyList()
         }
-        (0 until array.length()).map { i -> parse(array.getJSONObject(i)) }
+        (0 until array.length()).mapNotNull { i ->
+            runCatching { parse(array.getJSONObject(i)) }.getOrNull()
+        }
     }
 
     fun add(item: OutboxItem) = synchronized(lock) {

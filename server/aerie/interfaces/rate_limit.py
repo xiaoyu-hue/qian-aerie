@@ -1,20 +1,28 @@
 # Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
-"""按客户端 IP 的轻量内存限流：保护登录、注册与配对接口。"""
+"""轻量内存限流：登录/注册/配对按 IP，已认证读写接口按账号（无令牌回退 IP）。"""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from collections import defaultdict, deque
 
-# prefix -> (窗口秒数, 窗口内最大请求数)
-RULES: tuple[tuple[str, int, int], ...] = (
-    ("/v1/auth/login", 60, 10),
-    ("/v1/auth/register", 60, 10),
-    ("/v1/auth/refresh", 60, 30),
-    ("/v1/pair/", 60, 30),
+# (方法, 路径前缀, 窗口秒数, 窗口内最大请求数, 是否按账号)
+RULES: tuple[tuple[str, str, int, int, bool], ...] = (
+    ("POST", "/v1/auth/login", 60, 10, False),
+    ("POST", "/v1/auth/register", 60, 10, False),
+    ("POST", "/v1/auth/refresh", 60, 30, False),
+    ("POST", "/v1/auth/logout", 60, 30, True),
+    ("GET", "/v1/auth/challenge", 60, 60, False),
+    ("POST", "/v1/pair/", 60, 30, False),
+    ("POST", "/v1/envelopes", 60, 120, True),
+    ("GET", "/v1/envelopes", 60, 120, True),
+    ("POST", "/v1/media", 60, 60, True),
+    ("GET", "/v1/media", 60, 180, True),
+    ("GET", "/v1/events", 60, 30, True),
 )
 
 
@@ -29,28 +37,45 @@ def _client_ip(scope) -> str:
     return client[0] if client else "unknown"
 
 
+def _account_key(scope) -> str | None:
+    """从 Authorization 头取令牌哈希作为账号维度限流键（不落原文）。"""
+    for name, value in scope.get("headers", ()):
+        if name.lower() != b"authorization":
+            continue
+        text = value.decode("latin-1", "ignore").strip()
+        if not text.startswith("Bearer "):
+            return None
+        token = text[7:].strip()
+        if not token:
+            return None
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return None
+
+
 class RateLimitMiddleware:
     def __init__(self, app) -> None:
         self.app = app
         self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
-    def _limit_for(self, path: str) -> tuple[str, int, int] | None:
-        for prefix, window, limit in RULES:
-            if path.startswith(prefix):
-                return prefix, window, limit
+    def _limit_for(self, method: str, path: str) -> tuple[str, int, int, bool] | None:
+        for rule_method, prefix, window, limit, by_account in RULES:
+            if method == rule_method and path.startswith(prefix):
+                return prefix, window, limit, by_account
         return None
 
     async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] != "http" or scope.get("method") != "POST":
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        rule = self._limit_for(scope.get("path", ""))
+        rule = self._limit_for(scope.get("method", ""), scope.get("path", ""))
         if rule is None:
             await self.app(scope, receive, send)
             return
-        prefix, window, limit = rule
+        prefix, window, limit, by_account = rule
+        account = _account_key(scope) if by_account else None
+        bucket = f"acct:{account}" if account else f"ip:{_client_ip(scope)}"
         now = time.monotonic()
-        key = (_client_ip(scope), prefix)
+        key = (bucket, prefix)
         hits = self._hits[key]
         while hits and hits[0] <= now - window:
             hits.popleft()

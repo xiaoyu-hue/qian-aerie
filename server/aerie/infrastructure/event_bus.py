@@ -8,31 +8,52 @@ from __future__ import annotations
 import asyncio
 from collections import defaultdict
 
+MAX_SSE_CONNECTIONS_PER_ACCOUNT = 3
+EVICT = object()
+
 
 class EventBus:
-    def __init__(self) -> None:
-        self._subscribers: dict[str, set[tuple[asyncio.Queue, asyncio.AbstractEventLoop]]] = defaultdict(set)
+    def __init__(self, max_per_account: int = MAX_SSE_CONNECTIONS_PER_ACCOUNT) -> None:
+        self._subscribers: dict[
+            str, list[tuple[asyncio.Queue, asyncio.AbstractEventLoop]]
+        ] = defaultdict(list)
+        self._max_per_account = max_per_account
 
     def subscribe(self, account_id: str) -> tuple[asyncio.Queue, asyncio.AbstractEventLoop]:
         queue: asyncio.Queue = asyncio.Queue(maxsize=64)
         loop = asyncio.get_running_loop()
-        self._subscribers[account_id].add((queue, loop))
+        entries = self._subscribers[account_id]
+        # 单账号并发连接超限时断开最旧的连接，防止长连接无限堆积
+        while len(entries) >= self._max_per_account:
+            old_queue, old_loop = entries.pop(0)
+            if not old_loop.is_closed():
+                old_loop.call_soon_threadsafe(self._put, old_queue, EVICT)
+        entries.append((queue, loop))
         return queue, loop
 
     def unsubscribe(self, account_id: str, entry: tuple[asyncio.Queue, asyncio.AbstractEventLoop]) -> None:
-        self._subscribers[account_id].discard(entry)
-        if not self._subscribers[account_id]:
+        entries = self._subscribers.get(account_id)
+        if entries is None:
+            return
+        if entry in entries:
+            entries.remove(entry)
+        if not entries:
             self._subscribers.pop(account_id, None)
 
     def publish(self, account_id: str, event: dict) -> None:
+        kept = []
         for queue, loop in list(self._subscribers.get(account_id, ())):
             if loop.is_closed():
-                self._subscribers[account_id].discard((queue, loop))
                 continue
+            kept.append((queue, loop))
             loop.call_soon_threadsafe(self._put, queue, event)
+        if kept:
+            self._subscribers[account_id] = kept
+        elif account_id in self._subscribers:
+            self._subscribers.pop(account_id, None)
 
     @staticmethod
-    def _put(queue: asyncio.Queue, event: dict) -> None:
+    def _put(queue: asyncio.Queue, event) -> None:
         if queue.full():
             queue.get_nowait()
         queue.put_nowait(event)

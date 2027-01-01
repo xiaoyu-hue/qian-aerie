@@ -22,6 +22,7 @@ from pathlib import Path
 import uvicorn
 
 from aerie.main import create_app
+from tests.envpatch import apply_env, restore_env
 from tests.x25519 import derive_emojis, public_from_private
 
 SECRET = "今晚吃面"
@@ -87,7 +88,7 @@ class PairRulesTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         base = Path(cls.tmp.name)
         cls.db_path = base / "aerie.db"
-        os.environ.update(
+        cls._env = apply_env(
             {
                 "AERIE_DB": str(cls.db_path),
                 "AERIE_BLOB_DIR": str(base / "blob"),
@@ -115,8 +116,10 @@ class PairRulesTest(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(timeout=5)
         cls.tmp.cleanup()
+        restore_env(cls._env)
 
     def setUp(self) -> None:
+        self.sql("DELETE FROM pair_join_attempts")
         self.sql("DELETE FROM recovery_backups")
         self.sql("DELETE FROM envelopes")
         self.sql("DELETE FROM pairs")
@@ -167,9 +170,12 @@ class PairRulesTest(unittest.TestCase):
         status, body = self.join(b, code, b_pub)
         self.assertEqual((status, body.get("code")), (400, "invalid_code"))
 
-    def test_five_wrong_codes_invalidate_pair_code(self) -> None:
+    def test_five_wrong_codes_lock_attacker_not_victim_code(self) -> None:
         a, b = self.accounts()
+        c = Client(self.base)
+        c.register(f"rules-c-{self.tag}@example.com", "dev-c")
         _, _, a_pub, b_pub = self.keys()
+        c_pub = public_from_private(secrets.token_bytes(32))
         code = self.create_code(a, a_pub)
         base = int(code)
         wrongs = [f"{(base + step) % 1000000:06d}" for step in range(1, 6)]
@@ -177,11 +183,12 @@ class PairRulesTest(unittest.TestCase):
         for wrong in wrongs:
             status, body = self.join(b, wrong, b_pub)
             self.assertEqual((status, body.get("code")), (400, "invalid_code"))
+        # 攻击账号被短时锁定（即使随后提交正确码）
         status, body = self.join(b, code, b_pub)
-        self.assertEqual((status, body.get("code")), (400, "invalid_code"))
-        self.assertEqual(self.sql("SELECT COUNT(*) FROM pair_codes")[0][0], 0)
-        fresh = self.create_code(a, a_pub)
-        status, body = self.join(b, fresh, b_pub)
+        self.assertEqual((status, body.get("code")), (429, "too_many_attempts"))
+        # 受害者的待用码不受他人错误影响，仍未被删除且可正常加入
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM pair_codes")[0][0], 1)
+        status, body = self.join(c, code, c_pub)
         self.assertEqual(status, 200, body)
 
     def test_pair_created_only_after_both_confirm(self) -> None:

@@ -3,6 +3,7 @@
 
 package app.aerie.qian.feature.pairing
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,16 +41,34 @@ private enum class Step { CHOOSE, CREATE, JOIN, EMOJI, RECOVERY, RESTORE }
 
 @Composable
 fun PairingScreen(container: AppContainer, onPaired: () -> Unit) {
-    var step by remember { mutableStateOf(Step.CHOOSE) }
-    var code by remember { mutableStateOf("") }
+    var step by rememberSaveable { mutableStateOf(Step.CHOOSE) }
+    var code by rememberSaveable { mutableStateOf("") }
     var emojis by remember { mutableStateOf(emptyList<String>()) }
     var phrase by remember { mutableStateOf("") }
-    var agree by remember { mutableStateOf(false) }
-    var checkWords by remember { mutableStateOf("") }
+    var agree by rememberSaveable { mutableStateOf(false) }
+    var checkWords by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var timedOut by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // 系统返回键回到上一步，而不是直接退出应用；已进入恢复密钥页（已配对）不响应返回
+    BackHandler(enabled = step != Step.CHOOSE && step != Step.RECOVERY) {
+        when (step) {
+            Step.JOIN, Step.RESTORE -> {
+                step = Step.CHOOSE
+                error = ""
+            }
+            Step.CREATE, Step.EMOJI -> {
+                scope.launch { runCatching { container.pair.cancelPending() } }
+                agree = false
+                emojis = emptyList()
+                step = Step.CHOOSE
+                error = ""
+            }
+            else -> Unit
+        }
+    }
 
     fun run(block: suspend () -> Unit) {
         if (busy) return

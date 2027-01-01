@@ -32,11 +32,13 @@ AndroidX Compose BOM（ui、foundation、
   material3 等）                          2026.12.00    Apache-2.0
 AndroidX Navigation Compose               2.10.2        Apache-2.0
 AndroidX WorkManager Runtime KTX          2.12.0        Apache-2.0
+AndroidX Glance AppWidget                 1.2.0         Apache-2.0
 AndroidX ExifInterface                    1.4.2         Apache-2.0
 Google Tink Android（HPKE / AEAD）        1.24.0        Apache-2.0
 Retrofit 与 converter-scalars             3.0.0         Apache-2.0
 OkHttp                                    5.5.1         Apache-2.0
 Coil Compose                              2.7.0         Apache-2.0
+org.json:json（仅单元测试）               20261213      Public Domain
 （以上库的传递依赖，如 Okio、AndroidX Annotation 等，均为 Apache-2.0 或兼容许可）
 
 JUnit 4                                   4.13.2        Eclipse Public License 1.0
@@ -64,6 +66,7 @@ Sean Bowe）所有。本产品仅将该词表用于 24 词恢复密钥的显示�
 --------------------------------  ----------  ------------------------------
 Python                             3.12        PSF-2.0
 SQLite（Python 标准库内置）          —          公有领域（Public Domain）
+altcha                             2.6.0       MIT
 fastapi                            0.169.1     MIT
 starlette                          1.11.2      BSD-3-Clause
 pydantic                           2.14.4      MIT

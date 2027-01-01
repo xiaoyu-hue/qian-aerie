@@ -54,7 +54,6 @@ import app.aerie.qian.domain.usecase.AlbumFilter
 import app.aerie.qian.domain.usecase.AlbumItem
 import app.aerie.qian.domain.usecase.albumPageSlice
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -77,12 +76,9 @@ fun AlbumScreen(
     // 相册条目（含 2000 张时的元数据解密）放到后台线程；筛选切换时保留旧列表，避免整屏闪烁
     var items by remember { mutableStateOf<List<AlbumItem>?>(null) }
     LaunchedEffect(filter, refresh) {
-        val started = android.os.SystemClock.elapsedRealtime()
-        val loaded = withContext(Dispatchers.IO) { container.album.items(filter) }
-        android.util.Log.i(
-            "AeriePerf",
-            "album_items count=${loaded.size} cost=${android.os.SystemClock.elapsedRealtime() - started}ms",
-        )
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching { container.album.items(filter) }.getOrDefault(emptyList())
+        }
         items = loaded
     }
     // 进入相册主动补拉新信封并下载缺失媒体的明文缓存
@@ -105,22 +101,19 @@ fun AlbumScreen(
                 runCatching {
                     withContext(Dispatchers.IO) {
                         container.media.sendImage(uri)
+                        app.aerie.qian.core.media.Capture.clearTemps(context)
                         val delivered = container.message.flushOutbox()
                         if (!delivered) OutboxWorker.schedule(context)
                     }
                 }.onFailure { sendError = it.displayMessage() }
                 refresh++
             }
+        } else {
+            app.aerie.qian.core.media.Capture.clearTemps(context)
         }
     }
     fun launchCamera() {
-        val dir = java.io.File(context.filesDir, "captures").apply { mkdirs() }
-        val file = java.io.File(dir, "capture_${System.currentTimeMillis()}.jpg")
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            context,
-            context.packageName + ".files",
-            file,
-        )
+        val uri = app.aerie.qian.core.media.Capture.newUri(context)
         captureUri = uri
         takePicture.launch(uri)
     }
@@ -230,16 +223,6 @@ private fun AlbumGrid(
                 if (last != null && last >= currentShownCount - 8 && currentShownCount < items.size) {
                     currentLoadMore()
                 }
-            }
-    }
-    LaunchedEffect(shownCount) { android.util.Log.i("AeriePerf", "album_shown=$shownCount") }
-    LaunchedEffect(gridState) {
-        snapshotFlow {
-            gridState.firstVisibleItemIndex to (gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1)
-        }
-            .distinctUntilChanged()
-            .collect { (first, last) ->
-                android.util.Log.i("AeriePerf", "album_first_visible=$first album_last_visible=$last")
             }
     }
     val visible = remember(items, shownCount) { albumPageSlice(items, shownCount) }

@@ -5,6 +5,8 @@ package app.aerie.qian.domain.usecase
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,5 +64,47 @@ class ReceiptTest {
         val result = applyReceipts(messages, emptySet(), setOf("a"))
         assertTrue(result[0].read)
         assertFalse(result[1].read)
+    }
+
+    @Test
+    fun my_own_read_receipt_never_marks_my_messages_read() {
+        assertNull(receiptKey(receiptSenderId = "me", myAccountId = "me", upToId = "peer-1"))
+    }
+
+    @Test
+    fun peer_read_receipt_matches_my_message_key_only() {
+        val myKey = receiptKey(receiptSenderId = "peer", myAccountId = "me", upToId = "m1")
+        assertEquals(messageKey("me", "m1"), myKey)
+        val result = applyReceipts(
+            listOf(
+                ChatMessage(messageKey("me", "m1"), "hi", true, 100),
+                ChatMessage(messageKey("peer", "m1"), "same id", false, 150),
+                ChatMessage(messageKey("me", "m2"), "later", true, 300),
+            ),
+            emptySet(),
+            setOf(myKey!!),
+        )
+        assertTrue(result[0].read)
+        assertFalse(result[1].read)
+        assertFalse(result[2].read)
+    }
+
+    @Test
+    fun recall_only_matches_message_from_same_sender() {
+        val recall = recallKey("peer", "m1")!!
+        val messages = listOf(
+            ChatMessage(messageKey("me", "m1"), "mine", true, 100),
+            ChatMessage(messageKey("peer", "m1"), "theirs", false, 150),
+        )
+        val result = applyReceipts(messages, setOf(recall), emptySet())
+        assertEquals("mine", result[0].text)
+        assertFalse(result[0].recalled)
+        assertTrue(result[1].recalled)
+        assertEquals("", result[1].text)
+    }
+
+    @Test
+    fun same_client_msg_id_from_two_senders_produces_distinct_keys() {
+        assertNotEquals(messageKey("me", "dup"), messageKey("peer", "dup"))
     }
 }

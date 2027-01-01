@@ -30,21 +30,26 @@ class MessageUseCase(
     private val mediaStore: MediaStore,
 ) {
     /** 已解密明文缓存：发送与刷新每次都重算 cached()，历史消息不必再做 HPKE 解密。 */
-    private val plainCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val plainCache = PlainCache()
+
+    /** 退出登录、重新配对或撤回后清空明文缓存，避免旧明文驻留内存。 */
+    fun clearCache() = plainCache.clear()
 
     fun cached(): List<ChatMessage> {
         val identity = vault.loadOrCreate()
+        val me = prefs.accountId
         val result = mutableListOf<ChatMessage>()
         val recalled = mutableSetOf<String>()
         val readUpTo = mutableSetOf<String>()
         store.load().forEach { item ->
-            val encrypted = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
-            val plain = decryptCached(item.clientMsgId, encrypted, identity, item.aad) ?: return@forEach
+            val encrypted = if (item.senderId == me) item.selfCiphertextB64 else item.ciphertextB64
+            val plain = decryptCached(encrypted, identity, item.aad) ?: return@forEach
+            val key = messageKey(item.senderId, item.clientMsgId)
             when (item.kind) {
                 "text" -> result.add(
                     ChatMessage(
-                        item.clientMsgId, plain, item.senderId == prefs.accountId,
-                        item.createdAt * 1000,
+                        key, plain, item.senderId == me,
+                        item.createdAt * 1000, clientMsgId = item.clientMsgId,
                     )
                 )
                 "media" -> {
@@ -53,22 +58,23 @@ class MessageUseCase(
                     if (mediaId.isEmpty()) return@forEach
                     result.add(
                         ChatMessage(
-                            item.clientMsgId, "", item.senderId == prefs.accountId,
+                            key, "", item.senderId == me,
                             item.createdAt * 1000, kind = "media", mediaId = mediaId,
                             width = payload.optInt("width", 0),
                             height = payload.optInt("height", 0),
+                            clientMsgId = item.clientMsgId,
                         )
                     )
                 }
                 "recall" -> runCatching { JSONObject(plain).getString("target_msg_id") }
-                    .getOrNull()?.let(recalled::add)
+                    .getOrNull()?.let { recallKey(item.senderId, it) }?.let(recalled::add)
                 "read" -> runCatching { JSONObject(plain).getString("up_to_id") }
-                    .getOrNull()?.let(readUpTo::add)
+                    .getOrNull()?.let { receiptKey(item.senderId, me, it) }?.let(readUpTo::add)
                 else -> Unit
             }
         }
-        appendOutbox(outbox, identity, result) { key, encoded, aad ->
-            decryptCached(key, encoded, identity, aad)
+        appendOutbox(outbox, me, identity, result) { encoded, aad ->
+            decryptCached(encoded, identity, aad)
         }
         // 已撤回图片：删除本机明文缓存，避免撤回后照片仍留在磁盘上
         result.filter { it.key in recalled && it.kind == "media" && it.mediaId.isNotEmpty() }
@@ -187,7 +193,7 @@ class MessageUseCase(
     /** 上传一张待传图片的密文，生成 media 信封并替换发件箱里的 media_upload 条目。 */
     private suspend fun uploadPendingMedia(item: OutboxItem) {
         val cipher = mediaStore.getRaw("c" + item.clientMsgId)
-            ?: throw IllegalStateException("待上传密文缺失")
+            ?: throw PermanentFailure()
         val upload = client.api().uploadMedia(
             item.clientMsgId,
             cipher.toRequestBody("application/octet-stream".toMediaType()),
@@ -197,7 +203,8 @@ class MessageUseCase(
             throw IllegalStateException(Json.errorMessage(upload.errorBody()?.string().orEmpty()))
         }
         val mediaId = Json.objectOf(upload.body().orEmpty()).getString("id")
-        mediaStore.get(item.clientMsgId)?.let { mediaStore.put(mediaId, it) }
+        // 上传成功：把本地明文从临时 msgId 改名为服务端 mediaId，不保留两份副本
+        mediaStore.rename(item.clientMsgId, mediaId)
         val metadata = JSONObject().apply {
             put("media_id", mediaId)
             put("mime", "image/jpeg")
@@ -237,14 +244,14 @@ class MessageUseCase(
     }
 
     private fun decryptCached(
-        key: String,
         encoded: String,
         identity: IdentityKeyPair,
         aad: String,
     ): String? {
-        plainCache[key]?.let { return it }
+        val cacheKey = plainCacheKey(aad, encoded)
+        plainCache.get(cacheKey)?.let { return it }
         val plain = decryptOrNull(encoded, identity, aad) ?: return null
-        plainCache[key] = plain
+        plainCache.put(cacheKey, plain)
         return plain
     }
 

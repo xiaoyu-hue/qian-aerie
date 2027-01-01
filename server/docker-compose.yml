@@ -31,6 +31,28 @@ services:
       TZ: Asia/Shanghai
     volumes:
       - ./data:/data
+    # 进程加固：只读根文件系统（数据写入 /data 卷、临时文件走 tmpfs）、
+    # 丢弃全部 capability、禁止提权；内存/CPU/PID 上限防单个上传或泄漏拖垮宿主机。
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
+    # 容器日志轮转，避免 json-file 日志无限增长占满磁盘
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/v1/health',timeout=5)"]

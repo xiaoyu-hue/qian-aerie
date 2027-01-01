@@ -7,6 +7,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -23,15 +24,21 @@ class KeyStoreVault(context: Context) {
 
     fun loadOrCreate(): IdentityKeyPair {
         cached?.let { return it }
-        val key = ensureKey()
-        if (file.exists()) {
-            val private = open(file.readBytes(), key)
-            return IdentityKeyPair(IdentityKey.publicFromPrivate(private), private)
-                .also { cached = it }
+        return try {
+            val key = ensureKey()
+            if (file.exists()) {
+                val private = open(file.readBytes(), key)
+                IdentityKeyPair(IdentityKey.publicFromPrivate(private), private)
+                    .also { cached = it }
+            } else {
+                val pair = IdentityKey.generate()
+                writeAtomically(seal(pair.privateKey, key))
+                pair.also { cached = it }
+            }
+        } catch (exc: GeneralSecurityException) {
+            // 密钥库不可用或密钥被清除：给出可展示提示，由恢复密钥流程兜底
+            throw IllegalStateException(CORRUPT_MESSAGE, exc)
         }
-        val pair = IdentityKey.generate()
-        writeAtomically(seal(pair.privateKey, key))
-        return pair.also { cached = it }
     }
 
     fun importPrivateKey(privateKey: ByteArray): IdentityKeyPair {
@@ -81,17 +88,24 @@ class KeyStoreVault(context: Context) {
     }
 
     private fun open(sealed: ByteArray, key: SecretKey): ByteArray {
-        require(sealed.size > IV_BYTES + TAG_BYTES) { "本地身份文件已损坏，请用 24 词恢复密钥恢复" }
-        val iv = sealed.copyOfRange(0, IV_BYTES)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+        if (sealed.size <= IV_BYTES + TAG_BYTES) {
+            throw IllegalStateException(CORRUPT_MESSAGE)
         }
-        return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+        val iv = sealed.copyOfRange(0, IV_BYTES)
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            }
+            cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+        } catch (exc: GeneralSecurityException) {
+            throw IllegalStateException(CORRUPT_MESSAGE, exc)
+        }
     }
 
     private companion object {
         const val IV_BYTES = 12
         const val TAG_BYTES = 16
         const val TAG_BITS = 128
+        const val CORRUPT_MESSAGE = "本地身份数据无法解密，请在登录页用 24 词恢复密钥恢复"
     }
 }

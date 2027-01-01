@@ -21,6 +21,7 @@ from pathlib import Path
 import uvicorn
 
 from aerie.main import create_app
+from tests.envpatch import apply_env, restore_env
 from tests.test_pair_rules import Client, b64, envelope_payload, free_port
 from tests.x25519 import public_from_private
 
@@ -31,7 +32,7 @@ class PairStateTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         base = Path(cls.tmp.name)
         cls.db_path = base / "aerie.db"
-        os.environ.update(
+        cls._env = apply_env(
             {
                 "AERIE_DB": str(cls.db_path),
                 "AERIE_BLOB_DIR": str(base / "blob"),
@@ -59,6 +60,7 @@ class PairStateTest(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(timeout=5)
         cls.tmp.cleanup()
+        restore_env(cls._env)
 
     def setUp(self) -> None:
         self.sql("DELETE FROM recovery_backups")

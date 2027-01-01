@@ -22,23 +22,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.domain.usecase.ChatMessage
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
-private val dayFormatter = SimpleDateFormat("M月d日", Locale.CHINA)
-
-fun dayLabel(time: Long): String {
-    val today = SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date())
-    val yesterday = SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date(time - 86_400_000L))
-    val target = SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date(time))
-    return when (target) {
+/** 日期分隔文案：用 java.time 计算，避免共享 SimpleDateFormat 的线程安全问题。 */
+fun dayLabel(time: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val date = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+    val today = LocalDate.now(zone)
+    return when (date) {
         today -> "今天"
-        yesterday -> "昨天"
-        else -> dayFormatter.format(Date(time))
+        today.minusDays(1) -> "昨天"
+        else -> "${date.monthValue}月${date.dayOfMonth}日"
     }
 }
 
@@ -66,7 +67,9 @@ fun ChatErrorBar(error: String, onRetry: () -> Unit) {
             error,
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { liveRegion = LiveRegionMode.Polite },
         )
         TextButton(onClick = onRetry) { Text("重试") }
     }
@@ -149,8 +152,10 @@ fun ChatInputRow(
             onValueChange = onInput,
             placeholder = { Text("说点什么…") },
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(999.dp),
-            singleLine = true,
+            shape = RoundedCornerShape(20.dp),
+            singleLine = false,
+            minLines = 1,
+            maxLines = 4,
         )
         Spacer(Modifier.width(8.dp))
         Button(

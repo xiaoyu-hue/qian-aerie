@@ -19,6 +19,7 @@ from pathlib import Path
 import uvicorn
 
 from aerie.main import create_app
+from tests.envpatch import apply_env, restore_env
 
 
 def _free_port() -> int:
@@ -32,7 +33,7 @@ class ValidationErrorResponseTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
         base = Path(cls.tmp.name)
-        os.environ.update(
+        cls._env = apply_env(
             {
                 "AERIE_DB": str(base / "aerie.db"),
                 "AERIE_BLOB_DIR": str(base / "blob"),
@@ -59,6 +60,7 @@ class ValidationErrorResponseTests(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(timeout=5)
         cls.tmp.cleanup()
+        restore_env(cls._env)
 
     def _post_raw(self, body: bytes, path: str = "/v1/auth/login") -> tuple[int, str]:
         req = urllib.request.Request(

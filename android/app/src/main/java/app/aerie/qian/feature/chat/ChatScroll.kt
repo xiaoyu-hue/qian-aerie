@@ -31,7 +31,7 @@ fun scrollToLatest(scope: CoroutineScope, listState: LazyListState, messages: Li
  * 用「上一次布局时是否在底部」判断，避免新消息撑高内容后误判为已离开底部。
  */
 @Composable
-fun rememberChatBottomStick(listState: LazyListState) {
+fun ChatBottomStick(listState: LazyListState) {
     LaunchedEffect(listState) {
         var prevCount = 0
         var prevBottom = true
@@ -47,7 +47,6 @@ fun rememberChatBottomStick(listState: LazyListState) {
             if (!countChanged || !prevBottom) {
                 prevBottom = last >= count - 1
             }
-            android.util.Log.i("AerieList", "count=$count last=$last bottom=$prevBottom")
             prevCount = count
         }
     }

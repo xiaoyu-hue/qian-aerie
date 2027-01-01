@@ -1,5 +1,5 @@
-# 发布前请将基础镜像标签替换为 docker inspect 得到的真实摘要（固定 digest 防漂移）
-FROM python:3.12-slim
+# 基础镜像固定到多架构索引摘要（python:3.12-slim，2027-01-01 查询 Docker Hub），避免标签漂移
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

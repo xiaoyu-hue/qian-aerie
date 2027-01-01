@@ -19,6 +19,7 @@ from pathlib import Path
 import uvicorn
 
 from aerie.main import create_app
+from tests.envpatch import apply_env, restore_env
 
 
 class Client:
@@ -54,7 +55,7 @@ class ContractTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
         base = Path(cls.tmp.name)
-        os.environ.update(
+        cls._env = apply_env(
             {
                 "AERIE_DB": str(base / "aerie.db"),
                 "AERIE_BLOB_DIR": str(base / "blob"),
@@ -82,6 +83,7 @@ class ContractTest(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(timeout=5)
         cls.tmp.cleanup()
+        restore_env(cls._env)
 
     def register(self, email: str, device: str) -> Client:
         client = Client(self.base)

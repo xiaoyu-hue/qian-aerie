@@ -38,6 +38,7 @@ async def upload(
         account["id"],
         x_client_msg_id,
         bytes(chunks),
+        settings.max_total_media_bytes,
     )
 
 

@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.domain.usecase.ChatMessage
@@ -32,7 +34,25 @@ fun MessageBubble(
     onRetry: (ChatMessage) -> Unit = {},
 ) {
     val align = if (msg.outgoing) Alignment.End else Alignment.Start
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = align) {
+    val senderLabel = if (msg.outgoing) "我" else "对方"
+    val bodyLabel = when {
+        msg.recalled -> "撤回了一条消息"
+        msg.kind == "media" -> "图片"
+        else -> msg.text
+    }
+    val statusLabel = when {
+        msg.status == "failed" -> "，发送失败，点击重试"
+        msg.status == "sending" -> "，发送中"
+        msg.outgoing && msg.read -> "，已读"
+        else -> ""
+    }
+    val description = "$senderLabel：$bodyLabel$statusLabel，${DateFormat.format("HH:mm", msg.time)}"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = description },
+        horizontalAlignment = align,
+    ) {
         val clickable = Modifier.combinedClickable(
             onClick = { if (msg.status == "failed") onRetry(msg) },
             onLongClick = { onLongClick(msg) },

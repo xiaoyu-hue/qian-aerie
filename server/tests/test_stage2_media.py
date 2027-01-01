@@ -21,6 +21,7 @@ import uvicorn
 
 from aerie.infrastructure.sqlite import pairs
 from aerie.main import create_app
+from tests.envpatch import apply_env, restore_env
 
 
 def free_port() -> int:
@@ -57,7 +58,7 @@ class Stage2MediaTest(unittest.TestCase):
         base = Path(cls.tmp.name)
         cls.db_path = base / "aerie.db"
         cls.blob_dir = base / "blob"
-        os.environ.update({
+        cls._env = apply_env({
             "AERIE_DB": str(cls.db_path),
             "AERIE_BLOB_DIR": str(cls.blob_dir),
             "AERIE_LOG_DIR": str(base / "logs"),
@@ -82,6 +83,7 @@ class Stage2MediaTest(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(timeout=5)
         cls.tmp.cleanup()
+        restore_env(cls._env)
 
     def setUp(self) -> None:
         self.tokens: dict[str, str] = {}

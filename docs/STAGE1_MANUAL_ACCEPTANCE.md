@@ -6,6 +6,8 @@
 | 对应阶段 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 第 5.3 节 |
 | 前提 | 一台手机、一个手机能访问的 **HTTPS** 后端地址 |
 
+> 1.1.1 服务端新增可选注册门禁与 PoW 人机验证（默认关闭）。若部署时设置 `AERIE_REGISTRATION_MODE=invite|closed`，注册页需填写邀请码（`AERIE_INVITE_CODE`）或关闭注册；若开启 `AERIE_POW_ENABLED=1`，客户端（1.1.1+）会自动先取挑战求解 `altcha` 再提交，无需手工操作。旧版客户端在开启 PoW 后会收到 403 `pow_required`，请先用 1.1.1 客户端。
+
 ## 1. 为什么可以只用一台手机
 
 正常配对需要两台设备。本仓库提供测试实例构建开关，用同一个源码打出两个不同包名的 APK，可在同一台手机上并存：

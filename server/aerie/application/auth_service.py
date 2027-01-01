@@ -5,11 +5,15 @@
 
 from __future__ import annotations
 
+import secrets
 import sqlite3
 
 from aerie.domain.rules import validate_email, validate_password
-from aerie.infrastructure.security import verify_password
+from aerie.infrastructure.security import hash_password, verify_password
 from aerie.infrastructure.sqlite import accounts
+
+# 未知账号也跑一次完整 PBKDF2，避免"邮箱不存在"因短路而明显更快（时序枚举）
+_DUMMY_HASH = hash_password(secrets.token_hex(16))
 
 
 class AuthError(Exception):
@@ -41,7 +45,10 @@ def register(conn: sqlite3.Connection, email: str, password: str, device_id: str
 def login(conn: sqlite3.Connection, email: str, password: str, device_id: str) -> dict:
     email = email.strip().lower()
     row = accounts.find_account(conn, email)
-    if row is None or not verify_password(password, row["password_hash"]):
+    if row is None:
+        verify_password(password, _DUMMY_HASH)
+        raise AuthError("invalid_credentials", "邮箱或密码错误", 401)
+    if not verify_password(password, row["password_hash"]):
         raise AuthError("invalid_credentials", "邮箱或密码错误", 401)
     if row["status"] != "active":
         raise AuthError("account_disabled", "账号已被停用", 403)

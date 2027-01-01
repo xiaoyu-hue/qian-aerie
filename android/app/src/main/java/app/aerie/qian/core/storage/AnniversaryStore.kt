@@ -23,16 +23,21 @@ class AnniversaryStore(context: Context) {
 
     fun load(): List<AnniversaryItem> = synchronized(lock) {
         if (!file.exists()) return@synchronized emptyList()
-        val array = JSONArray(file.readText(Charsets.UTF_8))
-        (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            AnniversaryItem(
-                id = o.getLong("id"),
-                name = o.getString("name"),
-                year = o.getInt("year"),
-                month = o.getInt("month"),
-                day = o.getInt("day"),
-            )
+        val array = runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrElse {
+            file.renameTo(File(file.parentFile, "anniversaries.json.bad"))
+            return@synchronized emptyList()
+        }
+        (0 until array.length()).mapNotNull { i ->
+            runCatching {
+                val o = array.getJSONObject(i)
+                AnniversaryItem(
+                    id = o.getLong("id"),
+                    name = o.getString("name"),
+                    year = o.getInt("year"),
+                    month = o.getInt("month"),
+                    day = o.getInt("day"),
+                )
+            }.getOrNull()
         }
     }
 
@@ -45,6 +50,12 @@ class AnniversaryStore(context: Context) {
 
     fun remove(id: Long) = synchronized(lock) {
         writeAll(load().filterNot { it.id == id })
+    }
+
+    fun clear() = synchronized(lock) {
+        file.delete()
+        File(file.parentFile, "anniversaries.json.tmp").delete()
+        File(file.parentFile, "anniversaries.json.bad").delete()
     }
 
     private fun writeAll(all: List<AnniversaryItem>) {

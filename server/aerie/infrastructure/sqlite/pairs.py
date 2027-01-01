@@ -29,17 +29,26 @@ def find_pair_code(conn: sqlite3.Connection, code_hash: str) -> sqlite3.Row | No
     ).fetchone()
 
 
-def latest_open_code(conn: sqlite3.Connection) -> sqlite3.Row | None:
-    """最新一条尚未被申请人占用的配对码（用于把错误尝试计入对应码）。"""
+def get_join_attempts(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row | None:
     return conn.execute(
-        "SELECT * FROM pair_codes WHERE applicant_id IS NULL ORDER BY expires_at DESC LIMIT 1"
+        "SELECT failures, locked_until FROM pair_join_attempts WHERE account_id=?",
+        (account_id,),
     ).fetchone()
 
 
-def bump_attempts(conn: sqlite3.Connection, code_hash: str) -> None:
+def save_join_attempts(
+    conn: sqlite3.Connection, account_id: str, failures: int, locked_until: int
+) -> None:
     conn.execute(
-        "UPDATE pair_codes SET attempts=attempts+1 WHERE code_hash=?", (code_hash,)
+        "INSERT INTO pair_join_attempts(account_id, failures, locked_until) VALUES(?,?,?) "
+        "ON CONFLICT(account_id) DO UPDATE SET failures=excluded.failures, "
+        "locked_until=excluded.locked_until",
+        (account_id, failures, locked_until),
     )
+
+
+def clear_join_attempts(conn: sqlite3.Connection, account_id: str) -> None:
+    conn.execute("DELETE FROM pair_join_attempts WHERE account_id=?", (account_id,))
 
 
 def bind_applicant(

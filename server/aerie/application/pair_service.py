@@ -9,7 +9,7 @@ import base64
 import sqlite3
 import time
 
-from aerie.domain.rules import PAIR_CODE_MAX_ATTEMPTS, PAIR_CODE_TTL_SECONDS
+from aerie.domain.rules import PAIR_CODE_LOCK_SECONDS, PAIR_CODE_MAX_ATTEMPTS, PAIR_CODE_TTL_SECONDS
 from aerie.infrastructure.security import new_pair_code, sha256_hex
 from aerie.infrastructure.sqlite import pairs
 
@@ -65,29 +65,38 @@ def create_code(
         raise
 
 
-def _penalize_open_code(conn: sqlite3.Connection) -> None:
-    """错误码对不上任何行，只能计入当前最新的待用码；累计满 5 次该码作废。"""
-    row = pairs.latest_open_code(conn)
+def _ensure_not_locked(conn: sqlite3.Connection, account_id: str) -> None:
+    """错误尝试按请求账号计数并短时锁定，不操作任何人的待用码。"""
+    row = pairs.get_join_attempts(conn, account_id)
     if row is None:
         return
-    if row["attempts"] + 1 >= PAIR_CODE_MAX_ATTEMPTS:
-        pairs.delete_pair_code(conn, row["code_hash"])
-    else:
-        pairs.bump_attempts(conn, row["code_hash"])
+    now = int(time.time())
+    if row["locked_until"] > now:
+        raise PairError("too_many_attempts", "尝试次数过多，请稍后再试", 429)
+    if row["locked_until"] and row["locked_until"] <= now:
+        pairs.clear_join_attempts(conn, account_id)
+        conn.commit()
+
+
+def _record_join_failure(conn: sqlite3.Connection, account_id: str) -> None:
+    row = pairs.get_join_attempts(conn, account_id)
+    failures = (row["failures"] if row else 0) + 1
+    locked_until = row["locked_until"] if row else 0
+    if failures >= PAIR_CODE_MAX_ATTEMPTS:
+        failures = 0
+        locked_until = int(time.time()) + PAIR_CODE_LOCK_SECONDS
+    pairs.save_join_attempts(conn, account_id, failures, locked_until)
     conn.commit()
 
 
-def _resolve_code(conn: sqlite3.Connection, code: str) -> sqlite3.Row:
+def _resolve_code(conn: sqlite3.Connection, account_id: str, code: str) -> sqlite3.Row:
+    _ensure_not_locked(conn, account_id)
     row = pairs.find_pair_code(conn, sha256_hex(code.strip()))
-    if row is None:
-        _penalize_open_code(conn)
+    if row is None or row["expires_at"] < int(time.time()):
+        _record_join_failure(conn, account_id)
         raise PairError("invalid_code", "配对码无效或已过期")
-    if row["expires_at"] < int(time.time()):
-        raise PairError("invalid_code", "配对码无效或已过期")
-    if row["attempts"] >= PAIR_CODE_MAX_ATTEMPTS:
-        pairs.delete_pair_code(conn, row["code_hash"])
-        conn.commit()
-        raise PairError("code_locked", "配对码尝试次数过多，请重新生成")
+    pairs.clear_join_attempts(conn, account_id)
+    conn.commit()
     return row
 
 
@@ -103,7 +112,7 @@ def join_code(
         _ensure_unpaired(conn, account_id)
         if not _valid_public_key(public_key):
             raise PairError("invalid_public_key", "公钥格式不正确")
-        row = _resolve_code(conn, code)
+        row = _resolve_code(conn, account_id, code)
         if row["creator_id"] == account_id:
             raise PairError("self_pair", "不能与自己配对")
         if row["applicant_id"] is not None and row["applicant_id"] != account_id:

@@ -59,14 +59,21 @@ class PeerStatusReceiver : GlanceAppWidgetReceiver() {
 internal fun loadEnvelopeMeta(context: Context): List<EnvelopeMeta> {
     val file = File(context.filesDir, "envelopes.json")
     if (!file.exists()) return emptyList()
+    return parseEnvelopeMeta(runCatching { file.readText(Charsets.UTF_8) }.getOrNull().orEmpty())
+}
+
+/** 从 envelopes.json 原文解析小组件所需的元数据；字段名必须与 EnvelopeStore 落盘格式一致。
+ *  落盘 created_at 为 Unix 秒，对外统一换算为毫秒，与 summarizePeerStatus / relativeContactTime 口径一致。 */
+internal fun parseEnvelopeMeta(json: String): List<EnvelopeMeta> {
+    if (json.isEmpty()) return emptyList()
     return try {
-        val array = JSONArray(file.readText(Charsets.UTF_8))
+        val array = JSONArray(json)
         (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
             EnvelopeMeta(
-                senderId = o.optString("senderId"),
+                senderId = o.optString("sender_id"),
                 kind = o.optString("kind"),
-                createdAt = o.optLong("createdAt"),
+                createdAt = o.optLong("created_at") * 1000L,
             )
         }
     } catch (_: Exception) {

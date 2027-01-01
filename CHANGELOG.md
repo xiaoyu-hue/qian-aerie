@@ -1,28 +1,63 @@
 # 更新记录
 
-## [未发布]（1.1.1 候选，Android versionName 1.1.1 / versionCode 4，服务端 `__version__` 1.1.1）
+## [1.1.1] - 2027-01-01（Android `versionName` 1.1.1 / `versionCode` 4，服务端 `__version__` 1.1.1）
 
 ### 新增
 
 - **注册门禁**（服务端，默认全关向后兼容）：
-  - `AERIE_REGISTRATION_MODE=open|invite|closed`——开放 / 需邀请码 / 关闭注册；invite 模式校验 `AERIE_INVITE_CODE`（至少 8 位，常数时间比较）；
+  - `AERIE_REGISTRATION_MODE=open|invite|closed`——开放 / 需邀请码 / 关闭注册；invite 模式校验 `AERIE_INVITE_CODE`（至少 8 位，先校验长度再用 `hmac.compare_digest` 比较）；
   - 客户端注册页增加「邀请码」输入框（服务器未开启时留空即可，不发送该字段）；
 - **人机验证 PoW**（服务端 + 客户端，ALTCHA v2 协议，MIT 开源、无第三方追踪）：
   - `AERIE_POW_ENABLED=1` + `AERIE_POW_SECRET`（至少 16 位）开启后，注册与登录需携带 `altcha` 字段：`GET /v1/auth/challenge` 发放 HMAC 签名挑战（SHA-256 迭代派生、5 分钟过期），客户端穷举 counter 求解后提交 base64 payload，服务端验签 + 验解 + nonce 单次消费防重放；
   - Android 端 `PowSolver`（纯 Kotlin 实现，与 Python `altcha` 库逐字节对拍）；客户端先取挑战求解再提交，老服务端（404）自动降级为不带 `altcha` 正常登录；
-  - 单次求解约 p50 数百毫秒（SHA-256 cost 5000），对正常用户无感；
-- 后端单元测试 58 → 72 项（新增认证围栏 14 项），Android 单元测试 60 → 63 项（新增 PowSolver 对拍 3 项）。
+  - 单次求解约 p50 数百毫秒（SHA-256 cost 5000），对正常用户无感。
 
 ### 安全加固（第三轮攻击发现并修复）
 
 - 限流信任边界默认收紧：`docker-compose.yml` 的 `--forwarded-allow-ips` 默认改为 `127.0.0.1`（此前写死 `127.0.0.1,172.16.0.0/12`，Docker 端口映射下请求来源全是网桥网关，uvicorn 会信任任意伪造的 `X-Forwarded-For`——只要 8000 端口对外暴露，限流即可被逐 IP 分桶绕过）；经 Caddy 等反代部署时用 `AERIE_TRUSTED_PROXY_IPS=127.0.0.1,172.16.0.0/12` 显式放开（反向代理必须覆盖 XFF，见 `Caddyfile.example`）；护栏新增 compose 默认值检查；
-- SSE 长连接会话复查：登出 / 令牌轮换 / 账号停用后主动断流，不再继续推送事件（此前认证只做在建立连接时）；后端单元测试 72 → 73 项。
+- SSE 长连接会话复查：登出 / 令牌轮换 / 账号停用后主动断流，不再继续推送事件（此前认证只做在建立连接时）。
+
+### 代码审查修复（批次 1）
+
+- **桌面小组件**：「对方状态」改为读取落盘字段 `sender_id` / `kind` / `created_at` 并把秒换算为毫秒（此前字段名错位且单位不符，导致最近往来与今日条数恒为 0/空）；新增 `WidgetRefresh.refreshWidgets`，收发消息、发送成功、退出登录后主动刷新三个组件；
+- **已读回执与撤回方向**：已读只采纳对方发来的回执，撤回只作用于发送方自己的消息；消息键统一为 `senderId:clientMsgId`（不同发送者相同 `client_msg_id` 不再撞键）；
+- **解密明文缓存**：`plainCache` 改以 `aad|sha256(ciphertext)` 为键的线程安全 LRU（500 条 / 400 万字符上限），退出登录与清空账号时一并清空；
+- **退出清理补齐**：清理纪念日存储与明文缓存（此前遗漏），退出确认文案同步提及；
+- **存储损坏兜底**：信封、发件箱、纪念日文件逐条容错，损坏 JSON 改名 `.bad` 后返回空；`KeyStoreVault` 捕获 `GeneralSecurityException` 并提示用 24 词恢复密钥恢复。
+
+### 代码审查修复（批次 2）
+
+- **统一错误体**：所有错误（含框架层 401/404/405）统一为 `{"code","message"}`，不再混用 `detail`；Android `Json.errorMessage` 同时兼容两者；
+- **按账号限流**：信封写/读 120 次/分、媒体上传 60 次/分、媒体下载 180 次/分、退出 30 次/分、SSE 建连 30 次/分按 Bearer 令牌 SHA-256 分桶（无令牌回退 IP）；`GET /v1/auth/challenge` 60 次/分/IP；
+- **配对码错误按账号计数**：连续 5 次错误锁定该账号 15 分钟（429 `too_many_attempts`，新表 `pair_join_attempts`），不再删除或惩罚任何人的待用码；
+- **登录时序**：未知邮箱同样执行一次口令哈希校验，避免以响应时间枚举账号；
+- **媒体配额与磁盘水位**：全局密文总量默认上限 10 GB（`AERIE_MAX_TOTAL_MEDIA_BYTES`），超限或磁盘剩余低于 512 MB 返回 507 `storage_full`；
+- **SSE 连接上限**：单账号最多 3 条长连接，超出时服务端断开最旧一条（`EVICT` 哨兵）；
+- **配置注入**：`create_app(settings=None)` 只解析一次环境配置，便于测试与部署；
+- **客户端网络与存储**：共享懒加载 OkHttpClient/Retrofit；`EventStream` 保存活动调用使 `stop()` 可立即取消并回调连接状态，SSE 在线 300 秒、断线 30 秒轮询；`MediaStore` 校验媒体 id（`^[A-Za-z0-9_-]{1,64}$`）并新增 `rename`（上传后改密文文件名，不再复制第二份明文）；媒体元数据索引缓存 + 失败冷却 60 秒；`Capture` 统一拍照 URI 与临时文件清理；Debug 变体接线 `network_security_config`；
+- **恢复备份公钥比较**：改为 Base64 解码后按字节比较，避免编码等价导致误判冲突。
+
+### 体验、规范与工程（批次 3）
+
+- 认证按钮忙碌时在按钮内显示进度与「请稍候…」，错误文本、聊天错误条与加载提示以 liveRegion 播报；消息气泡合并语义（发送者、正文、状态、时间）；聊天输入框支持 1–4 行；配对流程补系统返回键处理与状态保存；照片导出移到 IO 线程；
+- 「在一起天数」统一按自然日口径（首页与小组件共用 `daysTogether`）；「快捷心意」在已有草稿时追加一行而非静默忽略；
+- 删除生产日志与死代码（`AppError`、`Settings.version`、`bump_attempts`、`code_locked` 分支）；`SimpleDateFormat` 改为 `java.time`；KTX `edit`/`scale` 替换，Android Lint 由 23 warning 降至 4 条（0 error）；
+- 部署与供应链：`Dockerfile` 基础镜像固定到多架构索引 digest；Compose 增加只读根文件系统、`no-new-privileges`、丢弃全部 capability、内存 512 MB / CPU 1.0 / PID 128 上限与日志轮转；`NOTICE` 补 `altcha`、Glance 与 `org.json`；`.env.example` 补齐全部环境变量；`SECURITY.md` 支持版本更新为 1.1.x；
+- CI：后端加覆盖率门槛（≥ 85%），新增 `docker` 作业（Compose 校验 + 镜像构建 + 健康检查冒烟）；
+- 测试卫生：7 个测试文件的 `os.environ.update` 改为快照恢复（`tests/envpatch.py`），修复 SSE 测试未关闭 socket 与事件循环未关闭的 `ResourceWarning`；
+- 文档：README、ARCHITECTURE、SECURITY_AND_PRIVACY、TESTING_AND_ACCEPTANCE、PRD、IMPLEMENTATION_PLAN、DESIGN_SYSTEM、STAGE1_MANUAL_ACCEPTANCE、RELEASE_SIGNING 全部同步到 1.1.1，修正权限清单（未声明 `CAMERA`）、统一错误格式、ADR-018 旧值与表格渲染、测试数 83 / 83 与覆盖率 85% 门槛。
+
+### 测试
+
+- 后端单元测试 73 → 83 项（新增统一错误体/refresh 轮换/禁用账号/登录同形 6 项、SSE 连接上限 1 项、按账号限流 2 项、全局媒体配额 1 项，配对码用例改为账号级锁定；覆盖率约 90%）；
+- Android 单元测试 63 → 83 项（新增明文缓存 LRU 6 项、已读/撤回方向与复合键 4 项、小组件信封元数据解析 4 项、JSON 错误解析 4 项、媒体 id 校验 2 项）。
 
 ### 部署注意
 
 - 默认 `open` + `pow=0`，升级后行为不变；
-- 代理信任边界：默认忽略 `X-Forwarded-For`（按连接地址限流，所有客户端共用一桶）；挂反向代理时设置 `AERIE_TRUSTED_PROXY_IPS=127.0.0.1,172.16.0.0/12` 并按 `Caddyfile.example` 覆盖 XFF 才能按真实客户端 IP 分桶；**不要把 8000 端口直接暴露又设置该变量**；
-开启 PoW 前请先让客户端升级到 1.1.1（旧版客户端不带 `altcha` 会 403 `pow_required`）；邀请码/关闭注册只影响注册，不影响登录。
+- 代理信任边界：默认忽略 `X-Forwarded-For`（按连接地址限流，所有客户端共用一个桶）；挂反向代理时设置 `AERIE_TRUSTED_PROXY_IPS=127.0.0.1,172.16.0.0/12` 并按 `Caddyfile.example` 覆盖 XFF 才能按真实客户端 IP 分桶；**不要把 8000 端口直接暴露又设置该变量**；
+- 开启 PoW 前请先让客户端升级到 1.1.1（旧版客户端不带 `altcha` 会 403 `pow_required`）；邀请码/关闭注册只影响注册，不影响登录；
+- 升级后首次启动自动执行 `0005_pair_join_attempts.sql` 迁移；无需手工操作。
 
 ## [1.1.0] - 2027-01-01
 

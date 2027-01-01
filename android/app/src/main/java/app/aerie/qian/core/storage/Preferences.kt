@@ -5,6 +5,7 @@ package app.aerie.qian.core.storage
 
 import android.content.Context
 import android.util.Base64
+import androidx.core.content.edit
 import app.aerie.qian.core.crypto.KeyStoreVault
 import java.util.UUID
 
@@ -13,7 +14,7 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
 
     var serverUrl: String
         get() = prefs.getString("server_url", "").orEmpty().trimEnd('/')
-        set(value) = prefs.edit().putString("server_url", value.trimEnd('/')).apply()
+        set(value) = prefs.edit { putString("server_url", value.trimEnd('/')) }
 
     /** 会话令牌经 AndroidKeyStore AES-GCM 封装后再落盘；旧版明文令牌首次读取时自动迁移。 */
     var token: String
@@ -32,85 +33,85 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
                         vault.sealBytes(legacy.toByteArray(Charsets.UTF_8)),
                         Base64.NO_WRAP,
                     )
-                    prefs.edit().putString("token_sealed", encoded).remove("token").apply()
+                    prefs.edit { putString("token_sealed", encoded); remove("token") }
                 }
             }
             return legacy
         }
         set(value) {
             if (value.isEmpty()) {
-                prefs.edit().remove("token").remove("token_sealed").apply()
+                prefs.edit { remove("token"); remove("token_sealed") }
             } else {
                 val encoded = Base64.encodeToString(
                     vault.sealBytes(value.toByteArray(Charsets.UTF_8)),
                     Base64.NO_WRAP,
                 )
-                prefs.edit().putString("token_sealed", encoded).remove("token").apply()
+                prefs.edit { putString("token_sealed", encoded); remove("token") }
             }
         }
 
     val deviceId: String
         get() = prefs.getString("device_id", "").orEmpty().ifBlank {
-            UUID.randomUUID().toString().also { prefs.edit().putString("device_id", it).apply() }
+            UUID.randomUUID().toString().also { prefs.edit { putString("device_id", it) } }
         }
 
     var accountId: String
         get() = prefs.getString("account_id", "").orEmpty()
-        set(value) = prefs.edit().putString("account_id", value).apply()
+        set(value) = prefs.edit { putString("account_id", value) }
 
     var email: String
         get() = prefs.getString("email", "").orEmpty()
-        set(value) = prefs.edit().putString("email", value).apply()
+        set(value) = prefs.edit { putString("email", value) }
 
     var pairId: String
         get() = prefs.getString("pair_id", "").orEmpty()
-        set(value) = prefs.edit().putString("pair_id", value).apply()
+        set(value) = prefs.edit { putString("pair_id", value) }
 
     var publicKeyB64: String
         get() = prefs.getString("public_key", "").orEmpty()
-        set(value) = prefs.edit().putString("public_key", value).apply()
+        set(value) = prefs.edit { putString("public_key", value) }
 
     var peerPublicKeyB64: String
         get() = prefs.getString("peer_public_key", "").orEmpty()
-        set(value) = prefs.edit().putString("peer_public_key", value).apply()
+        set(value) = prefs.edit { putString("peer_public_key", value) }
 
     var recoveryBackedUp: Boolean
         get() = prefs.getBoolean("recovery_backed_up", false)
-        set(value) = prefs.edit().putBoolean("recovery_backed_up", value).apply()
+        set(value) = prefs.edit { putBoolean("recovery_backed_up", value) }
 
     var chatDraft: String
         get() = prefs.getString("chat_draft", "").orEmpty()
-        set(value) = prefs.edit().putString("chat_draft", value).apply()
+        set(value) = prefs.edit { putString("chat_draft", value) }
 
     var readReceipts: Boolean
         get() = prefs.getBoolean("read_receipts", true)
-        set(value) = prefs.edit().putBoolean("read_receipts", value).apply()
+        set(value) = prefs.edit { putBoolean("read_receipts", value) }
 
     var lastReadMsgId: String
         get() = prefs.getString("last_read_msg_id", "").orEmpty()
-        set(value) = prefs.edit().putString("last_read_msg_id", value).apply()
+        set(value) = prefs.edit { putString("last_read_msg_id", value) }
 
     var pairedSince: Long
         get() = prefs.getLong("paired_since", 0L)
-        set(value) = prefs.edit().putLong("paired_since", value).apply()
+        set(value) = prefs.edit { putLong("paired_since", value) }
 
     var theme: String
         get() = prefs.getString("theme", "system").orEmpty()
-        set(value) = prefs.edit().putString("theme", value).apply()
+        set(value) = prefs.edit { putString("theme", value) }
 
     /** 退出登录时清空当前账号在本机的会话与状态；保留服务器地址、设备号、主题与身份密钥。 */
     fun clearSession() {
-        prefs.edit()
-            .remove("token")
-            .remove("token_sealed")
-            .remove("pair_id")
-            .remove("account_id")
-            .remove("email")
-            .remove("peer_public_key")
-            .remove("paired_since")
-            .remove("recovery_backed_up")
-            .remove("chat_draft")
-            .remove("last_read_msg_id")
-            .apply()
+        prefs.edit {
+            remove("token")
+            remove("token_sealed")
+            remove("pair_id")
+            remove("account_id")
+            remove("email")
+            remove("peer_public_key")
+            remove("paired_since")
+            remove("recovery_backed_up")
+            remove("chat_draft")
+            remove("last_read_msg_id")
+        }
     }
 }

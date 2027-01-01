@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -45,7 +46,7 @@ object ImageCompressor {
         } ?: throw IllegalArgumentException("无法解码图片")
         val normalized = normalize(decoded, orientation)
         val bitmap = if (normalized.width != targetWidth || normalized.height != targetHeight) {
-            Bitmap.createScaledBitmap(normalized, targetWidth, targetHeight, true)
+            normalized.scale(targetWidth, targetHeight)
         } else normalized
 
         var quality = Quality

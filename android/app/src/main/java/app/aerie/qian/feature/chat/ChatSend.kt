@@ -28,7 +28,6 @@ fun launchOptimisticSend(
     onError: (String) -> Unit,
     onInputRestore: (String) -> Unit,
 ) {
-    val clickAt = System.currentTimeMillis()
     scope.launch {
         val enqueued = runCatching {
             withContext(Dispatchers.IO) { container.message.send(text) }
@@ -36,11 +35,6 @@ fun launchOptimisticSend(
         enqueued.onSuccess { list ->
             messages.clear()
             messages.addAll(list)
-            android.util.Log.i("AerieList", "optimistic size=${list.size}")
-            android.util.Log.i(
-                "AeriePerf",
-                "optimistic_insert=${System.currentTimeMillis() - clickAt}ms",
-            )
         }.onFailure {
             onError(it.displayMessage())
             onInputRestore(text)
@@ -57,6 +51,7 @@ fun launchOptimisticSend(
             messages.clear()
             messages.addAll(list)
             onError("")
+            runCatching { app.aerie.qian.feature.widgets.refreshWidgets(context) }
         }.onFailure { onError(it.displayMessage()) }
     }
 }

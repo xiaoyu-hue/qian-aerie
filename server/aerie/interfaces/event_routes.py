@@ -11,6 +11,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from aerie.infrastructure.event_bus import EVICT
 from aerie.infrastructure.sqlite import accounts
 from aerie.interfaces.deps import bearer_token, get_bus
 
@@ -58,6 +59,8 @@ async def events(
                     event = await asyncio.wait_for(queue.get(), timeout=20)
                 except asyncio.TimeoutError:
                     event = None
+                if event is EVICT:
+                    break
                 # 会话被撤销（登出 / 刷新轮换 / 账号停用）后主动断开长连接
                 if not await asyncio.to_thread(_session_alive, request, token):
                     break

@@ -19,6 +19,7 @@ import uvicorn
 
 from aerie.config import load_settings
 from aerie.main import create_app
+from tests.envpatch import patched_env
 
 
 def _free_port() -> int:
@@ -40,42 +41,41 @@ class HealthTest(unittest.TestCase):
     def test_health_endpoints(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            os.environ.update(
-                {
-                    "AERIE_DB": str(base / "aerie.db"),
-                    "AERIE_BLOB_DIR": str(base / "blob"),
-                    "AERIE_LOG_DIR": str(base / "logs"),
-                    "AERIE_RATE_LIMIT_ENABLED": "0",
-                }
-            )
-            app = create_app()
-            port = _free_port()
-            config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
-            server = uvicorn.Server(config)
-            thread = threading.Thread(target=server.run, daemon=True)
-            thread.start()
-            try:
-                for _ in range(50):
-                    try:
-                        with urllib.request.urlopen(
-                            f"http://127.0.0.1:{port}/v1/health", timeout=1
-                        ) as resp:
-                            body = json.load(resp)
-                            self.assertEqual(body, {"ok": True})
-                        break
-                    except (urllib.error.URLError, ConnectionError):
-                        threading.Event().wait(0.1)
-                else:
-                    self.fail("服务在 5 秒内未就绪")
+            env = {
+                "AERIE_DB": str(base / "aerie.db"),
+                "AERIE_BLOB_DIR": str(base / "blob"),
+                "AERIE_LOG_DIR": str(base / "logs"),
+                "AERIE_RATE_LIMIT_ENABLED": "0",
+            }
+            with patched_env(env):
+                app = create_app()
+                port = _free_port()
+                config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
+                server = uvicorn.Server(config)
+                thread = threading.Thread(target=server.run, daemon=True)
+                thread.start()
+                try:
+                    for _ in range(50):
+                        try:
+                            with urllib.request.urlopen(
+                                f"http://127.0.0.1:{port}/v1/health", timeout=1
+                            ) as resp:
+                                body = json.load(resp)
+                                self.assertEqual(body, {"ok": True})
+                            break
+                        except (urllib.error.URLError, ConnectionError):
+                            threading.Event().wait(0.1)
+                    else:
+                        self.fail("服务在 5 秒内未就绪")
 
-                with self.assertRaises(urllib.error.HTTPError) as ctx:
-                    urllib.request.urlopen(
-                        f"http://127.0.0.1:{port}/admin/health", timeout=2
-                    )
-                self.assertEqual(ctx.exception.code, 404)
-            finally:
-                server.should_exit = True
-                thread.join(timeout=5)
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        urllib.request.urlopen(
+                            f"http://127.0.0.1:{port}/admin/health", timeout=2
+                        )
+                    self.assertEqual(ctx.exception.code, 404)
+                finally:
+                    server.should_exit = True
+                    thread.join(timeout=5)
 
 
 if __name__ == "__main__":

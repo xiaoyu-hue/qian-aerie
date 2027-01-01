@@ -60,9 +60,7 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
                 seedState = "生成中…"
                 scope.launch {
                     val count = withContext(Dispatchers.IO) {
-                        runCatching { container.debugTools.seedAlbum(context, container) }
-                            .onFailure { android.util.Log.w("AeriePerf", "album_seed_failed", it) }
-                            .getOrDefault(0)
+                        runCatching { container.debugTools.seedAlbum(context, container) }.getOrDefault(0)
                     }
                     seedState = if (count > 0) "已生成 $count 张测试照片" else "生成失败"
                 }
@@ -151,7 +149,7 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text("退出登录") },
-            text = { Text("将撤销当前会话并清除本机消息缓存、相册、待发消息与本机照片；身份密钥保留在本机。确定退出？") },
+            text = { Text("将撤销当前会话并清除本机消息缓存、相册、纪念日、待发消息与本机照片；身份密钥保留在本机。确定退出？") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false

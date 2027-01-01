@@ -22,6 +22,7 @@ from pathlib import Path
 import uvicorn
 
 from aerie.main import create_app
+from tests.envpatch import apply_env, restore_env
 from tests.x25519 import derive_emojis, public_from_private
 
 SECRET_PHRASE = "今晚吃面"
@@ -75,7 +76,7 @@ class Stage1E2ETest(unittest.TestCase):
         base = Path(cls.tmp.name)
         cls.db_path = base / "aerie.db"
         cls.blob_dir = base / "blob"
-        os.environ.update(
+        cls._env = apply_env(
             {
                 "AERIE_DB": str(cls.db_path),
                 "AERIE_BLOB_DIR": str(cls.blob_dir),
@@ -103,6 +104,7 @@ class Stage1E2ETest(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(timeout=5)
         cls.tmp.cleanup()
+        restore_env(cls._env)
 
     def _pair(self, tag: str) -> tuple[Client, Client, bytes, bytes, bytes, bytes]:
         a_priv, b_priv = secrets.token_bytes(32), secrets.token_bytes(32)

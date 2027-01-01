@@ -83,6 +83,18 @@ class MediaServiceTest(unittest.TestCase):
                 media_service.upload(conn, self.blob_dir, self.a["id"], str(uuid.uuid4()), b"tiny")
             self.assertEqual((ctx.exception.code, ctx.exception.status), ("quota_exceeded", 413))
 
+    def test_global_storage_budget_rejects_upload(self) -> None:
+        with self.db.connect() as conn:
+            media_service.upload(conn, self.blob_dir, self.a["id"], self.msg_id, b"cipher")
+            with self.assertRaises(media_service.MediaError) as ctx:
+                media_service.upload(
+                    conn, self.blob_dir, self.b["id"], str(uuid.uuid4()), b"cipher",
+                    max_total_bytes=10,
+                )
+            self.assertEqual((ctx.exception.code, ctx.exception.status), ("storage_full", 507))
+            self.assertEqual(media_blobs.sum_all_bytes(conn), 6)
+        self.assertEqual(len(list(self.blob_dir.iterdir())), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

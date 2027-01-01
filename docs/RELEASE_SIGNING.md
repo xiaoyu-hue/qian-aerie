@@ -13,7 +13,7 @@
 | 有效期 | 2027-01-01 至 2054-05-19 |
 | 证书 SHA-256 指纹 | `90:03:A3:29:2B:16:90:AC:00:A7:65:37:50:25:94:FB:A4:50:F7:08:37:72:9A:7D:B7:C9:5E:22:55:E2:B2:F8` |
 
-`v1.0.0` 的 `qian.app.apk` 由此证书签名（APK Signature Scheme v2），`apksigner verify --print-certs` 校验通过，证书指纹与上表一致。`v1.0.1` 沿用同一证书与别名，`versionCode` 由 1 递增为 2，可直接覆盖安装 1.0.0。校验方法：
+`v1.0.0` 的 `qian.app.apk` 由此证书签名（APK Signature Scheme v2），`apksigner verify --print-certs` 校验通过，证书指纹与上表一致。`v1.0.1` 沿用同一证书与别名，`versionCode` 由 1 递增为 2；`v1.1.0` 为 3；`v1.1.1` 为 4，均可直接覆盖安装前一版本。校验方法：
 
 ```bash
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs 下载的 qian.app.apk

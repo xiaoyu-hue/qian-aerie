@@ -46,12 +46,17 @@ def save_backup(conn: sqlite3.Connection, account_id: str, payload: dict) -> dic
         raise RecoveryError("invalid_backup", "封装副本大小不正确")
     now = int(time.time())
     existing = recovery_backups.get_backup(conn, account_id)
-    if existing and existing["public_key"] != payload["public_key"]:
-        raise RecoveryError(
-            "backup_conflict",
-            "云端已有另一身份的恢复副本，请先在新设备恢复旧密钥",
-            409,
-        )
+    if existing is not None:
+        try:
+            same_key = base64.b64decode(existing["public_key"], validate=True) == public_key
+        except (binascii.Error, ValueError):
+            same_key = False
+        if not same_key:
+            raise RecoveryError(
+                "backup_conflict",
+                "云端已有另一身份的恢复副本，请先在新设备恢复旧密钥",
+                409,
+            )
     recovery_backups.save_backup(
         conn, account_id, payload["public_key"], wrapped, KDF_PARAMS, now
     )

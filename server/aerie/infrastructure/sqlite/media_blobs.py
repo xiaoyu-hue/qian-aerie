@@ -48,3 +48,8 @@ def sum_pair_bytes(conn: sqlite3.Connection, pair_id: str) -> int:
         (pair_id,),
     ).fetchone()
     return int(row[0])
+
+
+def sum_all_bytes(conn: sqlite3.Connection) -> int:
+    row = conn.execute("SELECT COALESCE(SUM(size_bytes), 0) FROM media_blobs").fetchone()
+    return int(row[0])
