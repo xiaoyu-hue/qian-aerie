@@ -1,6 +1,6 @@
 # 更新记录
 
-## [未发布]
+## [未发布]（1.1.0 候选，Android versionName 1.1.0 / versionCode 3，服务端版本不变）
 
 ### 新增
 
