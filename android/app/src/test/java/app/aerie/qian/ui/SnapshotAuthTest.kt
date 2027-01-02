@@ -11,10 +11,13 @@ import com.github.takahirom.roborazzi.fontScale
 import app.aerie.qian.AppContainer
 import app.aerie.qian.core.designsystem.AerieTheme
 import app.aerie.qian.feature.auth.AuthScreen
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.Locale
+import java.util.TimeZone
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.RuntimeEnvironment
 
@@ -23,6 +26,12 @@ import org.robolectric.RuntimeEnvironment
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class SnapshotAuthTest {
+    @Before
+    fun fixTimeEnvironment() {
+        // 基线渲染依赖时间与Locale：固定为 UTC + 中文，保证本地与 CI 像素一致
+        Locale.setDefault(Locale.CHINA)
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
     private val dir = "src/test/roborazzi-baseline"
 
     @Composable

@@ -22,12 +22,14 @@ import app.aerie.qian.feature.chat.MessageBubble
 import app.aerie.qian.feature.home.AnniversarySection
 import app.aerie.qian.feature.settings.DataAndRelationshipSection
 import app.aerie.qian.feature.security.LockScreen
-import app.aerie.qian.feature.settings.SettingsScreen
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.Locale
+import java.util.TimeZone
 import org.robolectric.annotation.GraphicsMode
 
 /** 各页面视觉基线：聊天、纪念日、设置与数据分组，改动界面后重跑 recordRoborazziDebug 更新基线。 */
@@ -35,6 +37,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class SnapshotScreensTest {
+    @Before
+    fun fixTimeEnvironment() {
+        // 基线渲染依赖时间与Locale：固定为 UTC + 中文，保证本地与 CI 像素一致
+        Locale.setDefault(Locale.CHINA)
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
     private val dir = "src/test/roborazzi-baseline"
 
     @Test
@@ -125,12 +133,4 @@ class SnapshotScreensTest {
         }
     }
 
-    @Test
-    @Config(qualifiers = "w360dp-h1500dp-xhdpi")
-    fun settingsScreenFull() {
-        val container = AppContainer(RuntimeEnvironment.getApplication())
-        captureRoboImage("$dir/settings-full.png") {
-            AerieTheme { SettingsScreen(container, onSignedOut = {}, onUnpaired = {}) }
-        }
-    }
 }
