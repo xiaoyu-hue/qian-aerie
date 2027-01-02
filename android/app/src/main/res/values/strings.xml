@@ -217,4 +217,25 @@
     <string name="settings_export_working">正在生成并校验加密备份…</string>
     <string name="settings_export_done">加密备份已保存并读回校验通过（%1$d 条消息、%2$d 张照片）</string>
     <string name="settings_export_failed">导出失败：%1$s</string>
+
+    <!-- 1.3.0 应用锁与最近任务遮罩 -->
+    <string name="security_section">安全</string>
+    <string name="app_lock">应用锁</string>
+    <string name="app_lock_note">切换到后台后再回到栖安时需要解锁；设备支持生物识别时优先使用，PIN 始终可用。</string>
+    <string name="app_lock_pin_prompt">设置解锁 PIN</string>
+    <string name="app_lock_pin_note">输入 4–6 位数字。PIN 经设备安全芯片加密保存；开启应用锁后忘记 PIN 只能通过清除应用数据恢复。</string>
+    <string name="app_lock_pin_invalid">PIN 需为 4–6 位数字</string>
+    <string name="app_lock_modify_pin">修改 PIN</string>
+    <string name="recent_tasks_mask">最近任务遮罩</string>
+    <string name="recent_tasks_mask_note">开启后，最近任务与任务切换器中的栖安预览不显示内容。</string>
+    <string name="lock_title">栖安已锁定</string>
+    <string name="lock_pin_label">输入 PIN 解锁</string>
+    <string name="lock_unlock">解锁</string>
+    <string name="lock_use_biometric">使用生物识别解锁</string>
+    <string name="lock_pin_wrong">PIN 不正确</string>
+    <string name="lock_too_many_attempts">尝试次数过多，请 %1$d 秒后再试</string>
+    <string name="lock_biometric_title">解锁栖安</string>
+    <string name="lock_biometric_subtitle">验证生物识别以继续使用栖安</string>
+    <string name="lock_biometric_negative">使用 PIN</string>
+    <string name="lock_biometric_failed">生物识别未通过，可使用 PIN 解锁</string>
 </resources>

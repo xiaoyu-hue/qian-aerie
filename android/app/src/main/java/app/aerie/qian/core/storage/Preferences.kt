@@ -99,6 +99,25 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
         get() = prefs.getString("theme", "system").orEmpty()
         set(value) = prefs.edit { putString("theme", value) }
 
+    /** 应用锁：PIN 经 AndroidKeyStore AES-GCM 封装后落盘，不存明文。 */
+    var appLockEnabled: Boolean
+        get() = prefs.getBoolean("app_lock_enabled", false)
+        set(value) = prefs.edit { putBoolean("app_lock_enabled", value) }
+
+    var recentTasksMask: Boolean
+        get() = prefs.getBoolean("recent_tasks_mask", false)
+        set(value) = prefs.edit { putBoolean("recent_tasks_mask", value) }
+
+    var pinSealed: String
+        get() = prefs.getString("pin_sealed", "").orEmpty()
+        set(value) {
+            if (value.isEmpty()) {
+                prefs.edit { remove("pin_sealed") }
+            } else {
+                prefs.edit { putString("pin_sealed", value) }
+            }
+        }
+
     /** 解除配对：清掉配对关系与对话现场（草稿、已读游标），保留会话与历史密文。 */
     fun clearPairing() {
         prefs.edit {

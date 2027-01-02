@@ -1,5 +1,28 @@
 # 更新记录
 
+## [1.3.0] - 2027-01-02（Android `versionName` 1.3.0 / `versionCode` 6，服务端 `__version__` 1.3.0）
+
+### 新增
+
+- **应用锁**（Android）：`MainActivity.onStop` 即进入锁定、回到前台要求解锁；设备支持生物识别时优先弹出系统 `BiometricPrompt`（`androidx.biometric`，`BIOMETRIC_WEAK`），失败/取消/不支持回落 PIN；PIN 为 4–6 位数字，经 AndroidKeyStore AES-GCM 封装后落盘（`pin_sealed`，不存明文）；连续失败 5 次进入 30 秒冷却，冷却期内正确 PIN 也被拒绝；设置页新增「安全」分组（应用锁开关、修改 PIN、最近任务遮罩），忘记 PIN 只能清除应用数据恢复。生物识别的真实行为需真机复核。
+- **最近任务遮罩**（Android）：独立开关，开启后 `MainActivity` 持续设置 `FLAG_SECURE`，任务切换器预览、截屏与录屏不显示应用内容。
+- **视觉回归**（Android + CI）：接入 Roborazzi 1.85.0（仅测试依赖），9 张视觉基线随仓库管理（登录页亮/暗/200% 字号、聊天气泡、输入行、纪念日区块、数据分组、设置整屏、解锁页），CI `android` 作业执行 `verifyRoborazziDebug`；界面有意变更用 `recordRoborazziDebug` 重录。
+- **模拟器冒烟作业**（CI）：新增 `emulator` 作业（`reactivecircus/android-emulator-runner`，API 34 `aosp_atd` 镜像 + KVM 加速），运行 `connectedDebugAndroidTest`（启动登录页、切换注册页、导出登录页截图产物）；`MainActivity` 相应改为 `FragmentActivity`。
+- 服务端无改动（`__version__` 仅随版本递增）。
+
+### 测试
+
+- Android 单元测试 105 → 125 项：新增 `AppLockTest` 7 项（PIN 校验与密封落盘、失败计数与冷却、解锁清理、开关联动）、`LockScreenUiTest` 4 项（锁定页展示、正确/错误 PIN、冷却提示）、Roborazzi 视觉基线 9 项。后端 87 项不变（覆盖率约 90%）。
+
+### 文档
+
+- README、ARCHITECTURE（新增 ADR-023）、SECURITY_AND_PRIVACY（新增第 12 节）、TESTING_AND_ACCEPTANCE（新增 4.6 真机验收项）、PRD、IMPLEMENTATION_PLAN、DESIGN_SYSTEM、STAGE1_MANUAL_ACCEPTANCE、RELEASE_SIGNING、CONTRIBUTING 全部同步到 1.3.0。
+
+### 升级注意
+
+- 从 1.2.0 覆盖安装：应用锁默认关闭，开启后需设置 PIN；已有数据不受影响。
+- 生物识别解锁依赖设备硬件（指纹/面容），无生物识别硬件的设备直接使用 PIN；两者可并用。
+
 ## [1.2.0] - 2027-01-01（Android `versionName` 1.2.0 / `versionCode` 5，服务端 `__version__` 1.2.0）
 
 ### 新增

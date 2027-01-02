@@ -152,6 +152,8 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit, onUnpaired:
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         DataAndRelationshipSection(container, onUnpaired = onUnpaired, onWiped = onSignedOut)
         Spacer(Modifier.height(AerieSpacing.lg))
+        SecuritySection(container.appLock)
+        Spacer(Modifier.height(AerieSpacing.lg))
         TextButton(onClick = { confirmSignOut = true }, enabled = !signingOut) {
             Text(stringResource(if (signingOut) R.string.settings_signing_out else R.string.settings_sign_out))
         }

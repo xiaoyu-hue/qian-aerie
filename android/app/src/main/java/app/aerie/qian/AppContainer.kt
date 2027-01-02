@@ -15,6 +15,7 @@ import app.aerie.qian.core.debug.DebugTools
 import app.aerie.qian.core.debug.DisabledDebugTools
 import app.aerie.qian.core.network.AerieClient
 import app.aerie.qian.core.network.EventStream
+import app.aerie.qian.core.security.AppLock
 import app.aerie.qian.core.storage.AlbumStore
 import app.aerie.qian.core.storage.AnniversaryStore
 import app.aerie.qian.core.storage.EnvelopeStore
@@ -59,6 +60,7 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
     val exporter = ExportUseCase(
         store, albumStore, anniversaryStore, mediaStore, vault, BuildConfig.VERSION_NAME,
     )
+    val appLock = AppLock(prefs, vault)
 
     // 页面层门面：界面只读这些状态与用例，不直接接触 prefs / outbox / client 等存储与网络对象
     val signedIn: Boolean get() = prefs.token.isNotEmpty()

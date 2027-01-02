@@ -19,6 +19,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import app.aerie.qian.feature.auth.AuthScreen
 import app.aerie.qian.feature.chat.ChatScreen
 import app.aerie.qian.feature.home.HomeScreen
 import app.aerie.qian.feature.pairing.PairingScreen
+import app.aerie.qian.feature.security.LockScreen
 import app.aerie.qian.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
@@ -58,6 +60,11 @@ private val TabIcons = listOf(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AerieShell(container: AppContainer) {
+    val locked by container.appLock.locked.collectAsState()
+    if (locked) {
+        LockScreen(container.appLock)
+        return
+    }
     var authenticated by remember { mutableStateOf(container.signedIn) }
     var paired by remember { mutableStateOf(container.paired) }
     var selected by rememberSaveable { mutableIntStateOf(1) }

@@ -2,10 +2,10 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.2.0 |
+| 文档版本 | 1.3.0 |
 | 日期 | 2027-01-01 |
-| 状态 | 已按 1.2.0 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
-| 适用范围 | Android 客户端 v1.2.0、单进程后端 v1.2.0、构建与部署 |
+| 状态 | 已按 1.3.0 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
+| 适用范围 | Android 客户端 v1.3.0、单进程后端 v1.3.0、构建与部署 |
 
 ---
 
@@ -53,7 +53,7 @@
 
 | 层 | 当前职责（1.2.0） | 允许依赖 | 与设计目标的差异 |
 |---|---|---|---|
-| `feature/*` | Compose 页面、导航、交互反馈；`feature/widgets` 为 Glance 小组件与刷新工具；文案取 `strings.xml`，间距/字号用 `AerieSpacing` / `AerieSizes` / `AerieFontSizes` | `domain`、容器门面 `AppContainer` | 已按 1.2.0 回收：页面层不直接访问网络客户端、偏好与存储对象，由护栏 `check_layers` 强制 |
+| `feature/*` | Compose 页面、导航、交互反馈；`feature/widgets` 为 Glance 小组件与刷新工具；文案取 `strings.xml`，间距/字号用 `AerieSpacing` / `AerieSizes` / `AerieFontSizes` | `domain`、容器门面 `AppContainer` | 已按 1.2.0 回收：页面层不直接访问网络客户端、偏好与存储对象，由护栏 `check_layers` 强制；1.3.0 新增 `feature/security/LockScreen` 与 `feature/settings` 安全分组 |
 | `domain/usecase` | 用例与业务规则 | `core`、`kotlinx.coroutines` | 直接依赖 Android 存储与网络封装，不是纯 Kotlin |
 | `data` | WorkManager 发件箱补传 | `core`、`domain` | 目前仅 `OutboxWorker` |
 | `core` | 加密、网络、存储、媒体、设计系统 | 同层内部有限互引 | 无反向依赖 `feature` |
@@ -76,6 +76,7 @@ android/
         │       ├── AerieApp.kt / AppContainer.kt / MainActivity.kt
         │       ├── core/
         │       │   ├── backup/       BackupFormat（.aeriebackup 加密容器与读回校验）
+        │       │   ├── security/     IntegrityCheck（签名校验）/ AppLock（应用锁状态机：PIN 封装、冷却、锁定流）
         │       │   ├── crypto/       HpkeCipher / IdentityKey / KeyStoreVault / MediaCipher /
         │       │   │                 PairingVerifier / RecoveryCipher / RecoveryPhrase / Bip39Words
         │       │   ├── designsystem/ Color / Type / Shape / Motion / Theme / component/Components.kt
@@ -90,14 +91,16 @@ android/
         │       ├── domain/usecase/   AuthUseCase / PairUseCase / RecoveryUseCase / MessageUseCase /
         │       │                     MediaMessageUseCase / AlbumUseCase / AnniversaryUseCase / ExportUseCase /
         │       │                     ChatModels / OutboxProjection / PlainCache
+        │       ├── feature/security/ LockScreen（解锁页：生物识别优先 + PIN 兜底）
         │       ├── feature/          auth / pairing / home / chat / album / settings / widgets
         │       └── ui/AerieShell.kt
         ├── debug/                   调试源集：DebugAerieApp / RealDebugTools / NetworkCapture /
         │                            DebugAlbumSeeder 与调试资源（不进入 Release）
-        └── test/                    单元测试（105 项，含 Robolectric Compose 界面测试）
+        └── test/                    单元测试（125 项，含 Robolectric Compose 界面测试与 Roborazzi 视觉基线）
+            （test/roborazzi-baseline/  9 张视觉基线截图，随仓库管理）
 ```
 
-说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。1.2.0 新增 `core/storage/AerieDatabase` 与 `core/backup/BackupFormat`，`feature/settings` 增加数据与关系分组（导出加密备份、解除配对、彻底清除）。无通知模块、无独立 `domain/model` 与 `di/` 包。
+说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。1.2.0 新增 `core/storage/AerieDatabase` 与 `core/backup/BackupFormat`，`feature/settings` 增加数据与关系分组（导出加密备份、解除配对、彻底清除）。1.3.0 新增 `core/security/AppLock`（应用锁状态机）与 `feature/security/LockScreen`（解锁页），`feature/settings` 增加安全分组（应用锁开关、修改 PIN、最近任务遮罩），`MainActivity` 改为 `FragmentActivity` 以支持 `BiometricPrompt` 并在 `onStop`/`onResume` 驱动锁定与 `FLAG_SECURE`。无通知模块、无独立 `domain/model` 与 `di/` 包。
 
 **反例对照**：原项目 `MainActivity.java` 1522 行同时负责 WebView、相机、定位、通知、小组件与文件保存；栖安把对应职责拆到 `feature/*` 与 `core/*`，`MainActivity.kt` 预期不超过 60 行。
 
@@ -390,6 +393,7 @@ SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 
 | ADR-020 | 代理信任边界默认收紧、SSE 会话复查与单账号连接上限（1.1.1） | 第三轮攻击发现：`--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 下 Docker 端口映射让所有请求源落入网桥网段，uvicorn 会信任任意 XFF，裸暴露 8000 时可逐 IP 分桶绕过限流；改为默认信任 `127.0.0.1`（忽略 XFF，安全优先），反代部署用 `AERIE_TRUSTED_PROXY_IPS` 显式放开并由护栏锁定默认值；SSE 长连接补会话复查（登出/轮换后断流），单账号最多 3 条连接并断开最旧 |
 | ADR-021 | 账号级配对码计错、写接口按账号限流、统一错误体与存储水位（1.1.1） | 代码审查发现：配对码错误会作废他人的待用码（可被恶意利用）；写接口只有 IP 限流且可被多连接绕过；`HTTPException`/404 返回 `{detail}` 与业务错误 `{code,message}` 不一致；媒体无全局上限可被拖满磁盘 | 配对错误按请求账号计并在 5 次后锁定 15 分钟（`pair_join_attempts` 表，不触碰任何待用码）；信封与媒体的写/读按 Bearer 令牌 SHA-256 分桶限流；所有错误统一 `{code,message}`（客户端兼容读取 `detail` 过渡）；新增全局媒体配额（默认 10 GB）与 512 MB 磁盘剩余保护（507 `storage_full`） |
 | ADR-022 | 本地存储迁 SQLite、分层回收、解除配对/彻底清除与加密备份（1.2.0） | 隐私三件套需要事务化删除与可校验的离线备份；SQLite 用原生 `SQLiteOpenHelper`（`aerie.db` 版本 1，表 `envelopes`/`outbox`/`album_flags`）避免引入 KSP 依赖，旧 JSON 启动时在事务内迁入并改名 `.migrated`，损坏文件改名 `.bad` 不阻塞启动；发件箱文件密钥只存 KeyStore 封装值；页面层改走容器门面与用例，护栏 `check_layers` 强制。服务端 `DELETE /v1/pair` 把配对置 `dissolved` 并清待确认码（沿用 `pairs` 唯一 active 触发器，历史密文保留）；`DELETE /v1/account/data` 在单事务内删除该账号相关信封、媒体记录、配对、待确认码、计错、设备公钥与恢复备份，提交后再删磁盘 `.bin`（只接受目录内文件名，拒绝路径穿越），账号本身保留。备份包 `.aeriebackup` 为 `AERIEBK1`+版本+12 字节 IV+长度+AES-256-GCM 密文与 16 字节 tag，密钥由 24 词经既有 BIP-39 种子派生，流式加密条目（照片在前、`manifest.json` 在末），导出后立即读回校验格式、口令、完整性、照片数与清单一致 | 备份包导入恢复与冲突合并留待后续版本；解除配对不删云端密文（对方仍可读取历史）；彻底清除只清被清除账号参与的配对，对方的设备公钥保留；备份安全性完全依赖 24 词助记词 |
+| ADR-023 | 应用锁与最近任务遮罩（1.3.0） | 退到后台（`onStop`）即锁定、回到前台要求解锁，不提供可配置延迟，避免「刚才还在用」被旁人直接接手；PIN 为唯一兜底凭证（4–6 位数字，AndroidKeyStore AES-GCM 封装落盘），生物识别只作为快捷方式（`androidx.biometric`，`BIOMETRIC_WEAK`），失败/取消/不支持回落 PIN；连续失败 5 次冷却 30 秒（内存计数，进程重启即清零，不以此作为强防御）；最近任务遮罩用 `FLAG_SECURE` 独立开关，不随应用锁联动；`MainActivity` 从 `ComponentActivity` 改为 `FragmentActivity`（`BiometricPrompt` 需要，`enableEdgeToEdge`/`setContent` 不受影响） | 生物识别的真实行为（指纹/面容识别、锁定态）只能在真机复核；JVM 测试覆盖 PIN 状态机与解锁页交互；冷却计时为内存态，杀进程可绕过冷却，但 PIN 本身仍是防线；不宣称防取证，见安全文档 A4 |
 
 ## 11. 与旧项目的对照
 
