@@ -5,7 +5,6 @@ package app.aerie.qian.core.backup
 
 import app.aerie.qian.core.crypto.Bip39Words
 import app.aerie.qian.core.crypto.RecoveryPhrase
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.io.InputStream
@@ -27,12 +26,15 @@ object BackupFormat {
     const val VERSION = 1
     const val MANIFEST_NAME = "manifest.json"
     const val MEDIA_PREFIX = "media/"
-    private const val IV_BYTES = 12
-    private const val TAG_BYTES = 16
-    private const val HEADER_BYTES = 8 + 1 + IV_BYTES + 8
-    private const val CHUNK = 16 * 1024
-    private const val MAX_NAME = 256
-    private const val MAX_MANIFEST = 64 * 1024
+    internal const val IV_BYTES = 12
+    internal const val TAG_BYTES = 16
+    internal const val HEADER_BYTES = 8 + 1 + IV_BYTES + 8
+    internal const val CHUNK = 16 * 1024
+    internal const val MAX_NAME = 256
+    internal const val MAX_MANIFEST = 64 * 1024
+    internal const val MAX_ENTRY = 128L * 1024 * 1024
+    internal const val MAX_TEXT_ENTRY = 32 * 1024 * 1024
+    internal const val MAX_PAYLOAD = 2L * 1024 * 1024 * 1024
 
     data class Manifest(
         val createdAt: Long,
@@ -64,6 +66,7 @@ object BackupFormat {
         val sink = CipherSink(out, cipher)
         all.forEach { entry ->
             val name = entry.name.toByteArray(Charsets.UTF_8)
+            require(name.size in 1..MAX_NAME) { "备份条目名称过长" }
             sink.write(ByteBuffer.allocate(4).putInt(name.size).array())
             sink.write(name)
             sink.write(ByteBuffer.allocate(8).putLong(entry.size).array())
@@ -75,54 +78,23 @@ object BackupFormat {
 
     /** 读回整个备份包并验证 GCM 校验标记；口令错误、文件被改或结构不完整都会抛异常。 */
     fun verify(input: InputStream, phrase: String): Manifest {
-        require(RecoveryPhrase.isValid(phrase, Bip39Words.words)) { "恢复密钥不正确" }
-        val header = readFully(input, HEADER_BYTES)
-        require(String(header.copyOfRange(0, 8), Charsets.US_ASCII) == MAGIC) { "不是栖安加密备份文件" }
-        require(header[8].toInt() == VERSION) { "不支持的备份文件版本" }
-        val iv = header.copyOfRange(9, 9 + IV_BYTES)
-        val payloadLen = ByteBuffer.wrap(header, 9 + IV_BYTES, 8).long
-        require(payloadLen >= 0) { "备份文件格式不正确" }
-        val key = SecretKeySpec(RecoveryPhrase.toSeed(phrase), "AES")
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-        }
-        val plain = DecryptingStream(input, cipher, payloadLen)
+        val reader = BackupReader(input, phrase)
         var manifest: Manifest? = null
         var mediaCount = 0
         while (true) {
-            val head = readOrNull(plain, 4) ?: break
-            val nameLen = ByteBuffer.wrap(head).int
-            require(nameLen in 1..MAX_NAME) { "备份文件条目异常" }
-            val name = String(readFully(plain, nameLen), Charsets.UTF_8)
-            val size = ByteBuffer.wrap(readFully(plain, 8)).long
-            require(size >= 0) { "备份文件条目异常" }
-            if (name == MANIFEST_NAME) {
-                require(size <= MAX_MANIFEST) { "备份清单过大" }
-                manifest = manifestFromJson(String(readFully(plain, size.toInt()), Charsets.UTF_8))
+            val entry = reader.next() ?: break
+            if (entry.name == MANIFEST_NAME) {
+                require(entry.size <= MAX_MANIFEST) { "备份清单过大" }
+                manifest = manifestFromJson(String(entry.bytes(), Charsets.UTF_8))
             } else {
-                skipFully(plain, size)
-                if (name.startsWith(MEDIA_PREFIX)) mediaCount++
+                entry.discard()
+                if (entry.name.startsWith(MEDIA_PREFIX)) mediaCount++
             }
         }
-        plain.verifyTag()
-        val result = manifest ?: throw IllegalArgumentException("备份文件缺少清单")
-        require(mediaCount == result.media) { "备份照片数与清单不一致" }
-        return result
+        return reader.finish(manifest, mediaCount)
     }
 
-    private fun manifestToJson(m: Manifest) = JSONObject().apply {
-        put("format", VERSION)
-        put("created_at", m.createdAt)
-        put("app_version", m.appVersion)
-        put("public_key", m.publicKeyB64)
-        put("envelopes", m.envelopes)
-        put("media", m.media)
-        put("favorites", m.favorites)
-        put("hidden", m.hidden)
-        put("anniversaries", m.anniversaries)
-    }
-
-    private fun manifestFromJson(text: String): Manifest {
+    internal fun manifestFromJson(text: String): Manifest {
         val o = JSONObject(text)
         require(o.optInt("format", 0) == VERSION) { "不支持的备份清单版本" }
         return Manifest(
@@ -137,7 +109,19 @@ object BackupFormat {
         )
     }
 
-    private fun readOrNull(input: InputStream, count: Int): ByteArray? {
+    private fun manifestToJson(m: Manifest) = JSONObject().apply {
+        put("format", VERSION)
+        put("created_at", m.createdAt)
+        put("app_version", m.appVersion)
+        put("public_key", m.publicKeyB64)
+        put("envelopes", m.envelopes)
+        put("media", m.media)
+        put("favorites", m.favorites)
+        put("hidden", m.hidden)
+        put("anniversaries", m.anniversaries)
+    }
+
+    internal fun readOrNull(input: InputStream, count: Int): ByteArray? {
         val first = input.read()
         if (first < 0) return null
         val buffer = ByteArray(count)
@@ -146,28 +130,18 @@ object BackupFormat {
         return buffer
     }
 
-    private fun readFully(input: InputStream, count: Int): ByteArray {
+    internal fun readFully(input: InputStream, count: Int): ByteArray {
         val buffer = ByteArray(count)
         readInto(input, buffer, 0, count)
         return buffer
     }
 
-    private fun readInto(input: InputStream, buffer: ByteArray, offset: Int, count: Int) {
+    internal fun readInto(input: InputStream, buffer: ByteArray, offset: Int, count: Int) {
         var done = 0
         while (done < count) {
             val n = input.read(buffer, offset + done, count - done)
             if (n <= 0) throw IOException("备份文件不完整")
             done += n
-        }
-    }
-
-    private fun skipFully(input: InputStream, count: Long) {
-        var left = count
-        val scratch = ByteArray(CHUNK)
-        while (left > 0) {
-            val n = input.read(scratch, 0, minOf(left, scratch.size.toLong()).toInt())
-            if (n <= 0) throw IOException("备份文件不完整")
-            left -= n
         }
     }
 
@@ -183,7 +157,7 @@ object BackupFormat {
     }
 
     /** 流式解密：按 payloadLen 读取密文并输出明文，最后读 16 字节校验标记并验证。 */
-    private class DecryptingStream(
+    internal class DecryptingStream(
         private val input: InputStream,
         private val cipher: Cipher,
         private var remaining: Long,

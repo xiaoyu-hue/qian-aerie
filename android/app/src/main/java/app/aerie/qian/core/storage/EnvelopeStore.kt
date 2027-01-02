@@ -70,6 +70,29 @@ class EnvelopeStore(
         }
     }
 
+    /** 导入备份时仅补入本机缺失的信封，按 client_msg_id 去重并避免主键冲突。 */
+    fun mergeMissing(incoming: List<StoredEnvelope>): Int = synchronized(lock) {
+        if (incoming.isEmpty()) return@synchronized 0
+        var added = 0
+        translate {
+            val existing = mutableSetOf<String>()
+            db.writableDatabase.rawQuery("SELECT client_msg_id FROM envelopes", null).use { c ->
+                while (c.moveToNext()) existing.add(c.getString(0))
+            }
+            var nextId = db.writableDatabase.rawQuery("SELECT COALESCE(MAX(id), 0) FROM envelopes", null)
+                .use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+            incoming.forEach { e ->
+                if (existing.add(e.clientMsgId)) {
+                    val id = if (e.id > nextId) e.id else ++nextId
+                    nextId = maxOf(nextId, id)
+                    insert(e.copy(id = id))
+                    added++
+                }
+            }
+        }
+        added
+    }
+
     /** 仅保留满足条件的信封；用于清理调试注入的数据。 */
     fun retain(keep: (StoredEnvelope) -> Boolean) = synchronized(lock) {
         val kept = load().filter(keep)

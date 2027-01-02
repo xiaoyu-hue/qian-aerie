@@ -86,6 +86,41 @@ class BackupFormatTest {
     }
 
     @Test
+    fun reader_streams_entries_in_order_and_verifies_tag() {
+        val reader = BackupReader(ByteArrayInputStream(write()), phrase)
+        val first = reader.next()!!
+        assertEquals("envelopes.json", first.name)
+        assertEquals("[]", String(first.bytes(), Charsets.UTF_8))
+        val second = reader.next()!!
+        assertEquals("media/m1.jpg", second.name)
+        val out = ByteArrayOutputStream()
+        second.copyTo(out)
+        assertEquals(byteArrayOf(1, 2, 3).toList(), out.toByteArray().toList())
+        val manifest = BackupFormat.manifestFromJson(String(reader.next()!!.bytes(), Charsets.UTF_8))
+        assertEquals(null, reader.next())
+        assertEquals(manifest(), reader.finish(manifest, 1))
+    }
+
+    @Test
+    fun reader_rejects_unconsumed_entry_and_tampered_tag() {
+        val reader = BackupReader(ByteArrayInputStream(write()), phrase)
+        assertEquals("envelopes.json", reader.next()!!.name)
+        assertTrue(runCatching { reader.next() }.isFailure)
+
+        val bytes = write()
+        bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 0x01).toByte()
+        assertTrue(runCatching {
+            val bad = BackupReader(ByteArrayInputStream(bytes), phrase)
+            var entry = bad.next()
+            while (entry != null) {
+                entry.discard()
+                entry = bad.next()
+            }
+            bad.finish(manifest(), 1)
+        }.isFailure)
+    }
+
+    @Test
     fun invalid_phrase_is_rejected() {
         val out = ByteArrayOutputStream()
         assertTrue(runCatching {

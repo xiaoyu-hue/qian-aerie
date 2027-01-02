@@ -2,12 +2,12 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.4.1 |
-| 日期 | 2027-01-01 |
-| 状态 | 已按 1.4.1 实现核对；未落地部分标注「计划」 |
+| 文档版本 | 1.5.0 |
+| 日期 | 2027-01-02 |
+| 状态 | 已按 1.5.0 实现核对；未落地部分标注「计划」 |
 | 依据 | Material 3 Expressive、Apple HIG 人体工学数据、项目 PRD 第 7 节 |
 
-本文件是视觉与交互的规范真源。1.1.1 的实际实现：`Color.kt` 定义两套语义色并映射到 Material 3 `ColorScheme`，组件通过 `MaterialTheme.colorScheme` 取色；`Type.kt`、`Shape.kt`、`Motion.kt` 定义字号、圆角与动效常量；`Spacing.kt` 的 `AerieSpacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 dp）与 `AerieSizes.TouchTarget`（48 dp）、`Type.kt` 的 `AerieFontSizes`（Caption 11 / Label 12 / Body 14 / Title 18 / Display 22 sp，供 Glance 等处无法读取 `MaterialTheme` 的代码使用）统一了界面与小组件的间距与字号，拟合几何值（圆角、组件宽高、最小宽度等）仍按规范直接写明；界面文案集中在 `res/values/strings.xml`。1.1.1 新增：认证按钮忙碌态进度指示、输入框 1–4 行自适应、错误文本 liveRegion 播报、消息气泡合并语义。1.2.0 新增：设置页「数据与关系」分组沿用分区标题、说明文案与 `error` 色危险操作按钮，导出备份 / 解除配对 / 彻底清除均以 `AlertDialog` 二次确认，彻底清除需输入指定短语方启用确认，执行中显示进度指示、失败以页内文案提示。1.3.0 新增：设置页「安全」分组（`Switch` 行 + 说明文案 + `AlertDialog` 设置/修改 PIN）；解锁页（`LockScreen`）居中布局、标题 + 生物识别按钮（可用时）+ PIN 输入（数字键盘、密码遮蔽）+ 解锁按钮，错误与冷却文案用 `error` 色。1.4.0 新增：首页「对方状态」卡片（分区标题、状态摘要、`AeriePill` 精度标记、暂停/恢复操作）、位置详情页（标题返回栏、粗化范围圆圈与中心点、缩放按钮、瓦片失效降级说明）、设置页「位置共享」与「常用地点」分组（`Switch` 行、说明文案、瓦片模板输入框与校验提示）。
+本文件是视觉与交互的规范真源。1.1.1 的实际实现：`Color.kt` 定义两套语义色并映射到 Material 3 `ColorScheme`，组件通过 `MaterialTheme.colorScheme` 取色；`Type.kt`、`Shape.kt`、`Motion.kt` 定义字号、圆角与动效常量；`Spacing.kt` 的 `AerieSpacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 dp）与 `AerieSizes.TouchTarget`（48 dp）、`Type.kt` 的 `AerieFontSizes`（Caption 11 / Label 12 / Body 14 / Title 18 / Display 22 sp，供 Glance 等处无法读取 `MaterialTheme` 的代码使用）统一了界面与小组件的间距与字号，拟合几何值（圆角、组件宽高、最小宽度等）仍按规范直接写明；界面文案集中在 `res/values/strings.xml`。1.1.1 新增：认证按钮忙碌态进度指示、输入框 1–4 行自适应、错误文本 liveRegion 播报、消息气泡合并语义。1.2.0 新增：设置页「数据与关系」分组沿用分区标题、说明文案与 `error` 色危险操作按钮，导出备份 / 解除配对 / 彻底清除均以 `AlertDialog` 二次确认，彻底清除需输入指定短语方启用确认，执行中显示进度指示、失败以页内文案提示。1.3.0 新增：设置页「安全」分组（`Switch` 行 + 说明文案 + `AlertDialog` 设置/修改 PIN）；解锁页（`LockScreen`）居中布局、标题 + 生物识别按钮（可用时）+ PIN 输入（数字键盘、密码遮蔽）+ 解锁按钮，错误与冷却文案用 `error` 色。1.4.0 新增：首页「对方状态」卡片（分区标题、状态摘要、`AeriePill` 精度标记、暂停/恢复操作）、位置详情页（标题返回栏、粗化范围圆圈与中心点、缩放按钮、瓦片失效降级说明）、设置页「位置共享」与「常用地点」分组（`Switch` 行、说明文案、瓦片模板输入框与校验提示）。1.5.0 新增：数据分组「导入加密备份」入口与导出入口并列，同样使用 `TextButton` + `AlertDialog` 输入 24 词恢复密钥、行内校验提示、执行中进度文案与页内结果反馈；视觉基线 `settings-data.png` 已重录。
 
 ---
 

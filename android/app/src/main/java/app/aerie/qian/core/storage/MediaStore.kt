@@ -69,6 +69,28 @@ class MediaStore(context: Context) {
             }
             .sortedBy { it.first }
 
+    /** 备份导入的暂存位：完整校验 GCM 后才提交为明文照片，失败不留下半成品。 */
+    fun stageFile(mediaId: String): File = File(dir, "${checkedId(mediaId)}.stage").also { it.delete() }
+
+    /** 提交暂存照片；本机已有同 id 照片时不覆盖，直接删除暂存文件。 */
+    fun commitStage(mediaId: String, staged: File): Boolean {
+        val target = file(mediaId)
+        if (target.exists()) {
+            staged.delete()
+            return false
+        }
+        if (staged.renameTo(target)) return true
+        return runCatching {
+            target.writeBytes(staged.readBytes())
+            staged.delete()
+            true
+        }.getOrDefault(false)
+    }
+
+    fun clearStages() {
+        dir.listFiles()?.filter { it.name.endsWith(".stage") }?.forEach { it.delete() }
+    }
+
     /** 待上传密文的暂存位：与明文缓存同目录、不同后缀，仅应用沙箱可见。 */
     fun rawFile(key: String): File = File(dir, "${checkedRawKey(key)}.bin")
 

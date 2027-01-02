@@ -2,10 +2,10 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.4.1 |
-| 日期 | 2027-01-01 |
-| 状态 | 已按 1.4.1 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
-| 适用范围 | Android 客户端 v1.4.1、单进程后端 v1.4.1、构建与部署 |
+| 文档版本 | 1.5.0 |
+| 日期 | 2027-01-02 |
+| 状态 | 已按 1.5.0 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
+| 适用范围 | Android 客户端 v1.5.0、单进程后端 v1.5.0、构建与部署 |
 
 ---
 
@@ -98,11 +98,11 @@ android/
         │       └── ui/AerieShell.kt
         ├── debug/                   调试源集：DebugAerieApp / RealDebugTools / NetworkCapture /
         │                            DebugAlbumSeeder 与调试资源（不进入 Release）
-        └── test/                    单元测试（142 项，含 Robolectric Compose 界面测试与 Roborazzi 视觉基线）
+        └── test/                    单元测试（150 项，含 Robolectric Compose 界面测试与 Roborazzi 视觉基线）
             （test/roborazzi-baseline/  11 张视觉基线截图，随仓库管理）
 ```
 
-说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。1.2.0 新增 `core/storage/AerieDatabase` 与 `core/backup/BackupFormat`，`feature/settings` 增加数据与关系分组（导出加密备份、解除配对、彻底清除）。1.3.0 新增 `core/security/AppLock`（应用锁状态机）与 `feature/security/LockScreen`（解锁页），`feature/settings` 增加安全分组（应用锁开关、修改 PIN、最近任务遮罩），`MainActivity` 改为 `FragmentActivity` 以支持 `BiometricPrompt` 并在 `onStop`/`onResume` 驱动锁定与 `FLAG_SECURE`。1.4.0 新增 `core/location`（位置模型、粗化与免打扰、瓦片投影、前台服务与一次性采样）、`domain/usecase/LocationUseCase`、`feature/location`（自绘瓦片地图与位置详情）、`feature/settings/LocationSection` 与 `PlacesSection`，服务端新增 `presence_routes.py` 与 `presence_service.py`。无通知模块、无独立 `domain/model` 与 `di/` 包。
+说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。1.2.0 新增 `core/storage/AerieDatabase` 与 `core/backup/BackupFormat`，`feature/settings` 增加数据与关系分组（导出加密备份、解除配对、彻底清除）。1.3.0 新增 `core/security/AppLock`（应用锁状态机）与 `feature/security/LockScreen`（解锁页），`feature/settings` 增加安全分组（应用锁开关、修改 PIN、最近任务遮罩），`MainActivity` 改为 `FragmentActivity` 以支持 `BiometricPrompt` 并在 `onStop`/`onResume` 驱动锁定与 `FLAG_SECURE`。1.4.0 新增 `core/location`（位置模型、粗化与免打扰、瓦片投影、前台服务与一次性采样）、`domain/usecase/LocationUseCase`、`feature/location`（自绘瓦片地图与位置详情）、`feature/settings/LocationSection` 与 `PlacesSection`，服务端新增 `presence_routes.py` 与 `presence_service.py`。1.5.0 新增 `core/backup/BackupReader`（流式读取条目并 `finish()` 验证 GCM 标记）、`domain/usecase/ImportUseCase`（先校验身份公钥与完整性，再合并去重）、`feature/settings/BackupImportSection` 与 `core/security/CrashLog`（仅本机脱敏崩溃日志）。无通知模块、无独立 `domain/model` 与 `di/` 包。
 
 **反例对照**：原项目 `MainActivity.java` 1522 行同时负责 WebView、相机、定位、通知、小组件与文件保存；栖安把对应职责拆到 `feature/*` 与 `core/*`，`MainActivity.kt` 预期不超过 60 行。
 
@@ -396,10 +396,11 @@ SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 
 | ADR-019 | 防滥用三件套：注册门禁 + PoW 人机验证（1.1.1） | 调研 ALTCHA/Cap/mCaptcha/Anubis 后选型：原生 Android 客户端无浏览器，纯 Web widget 方案不适用；采用 ALTCHA v2 协议（MIT、无第三方追踪、HMAC 签名挑战无状态）自托管，`altcha` Python 库服务端 + 纯 Kotlin 求解器客户端；注册门禁（open/invite/closed）补齐批量注册缺口；默认全关向后兼容，开启 PoW 需先升级客户端 |
 | ADR-020 | 代理信任边界默认收紧、SSE 会话复查与单账号连接上限（1.1.1） | 第三轮攻击发现：`--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 下 Docker 端口映射让所有请求源落入网桥网段，uvicorn 会信任任意 XFF，裸暴露 8000 时可逐 IP 分桶绕过限流；改为默认信任 `127.0.0.1`（忽略 XFF，安全优先），反代部署用 `AERIE_TRUSTED_PROXY_IPS` 显式放开并由护栏锁定默认值；SSE 长连接补会话复查（登出/轮换后断流），单账号最多 3 条连接并断开最旧 |
 | ADR-021 | 账号级配对码计错、写接口按账号限流、统一错误体与存储水位（1.1.1） | 代码审查发现：配对码错误会作废他人的待用码（可被恶意利用）；写接口只有 IP 限流且可被多连接绕过；`HTTPException`/404 返回 `{detail}` 与业务错误 `{code,message}` 不一致；媒体无全局上限可被拖满磁盘 | 配对错误按请求账号计并在 5 次后锁定 15 分钟（`pair_join_attempts` 表，不触碰任何待用码）；信封与媒体的写/读按 Bearer 令牌 SHA-256 分桶限流；所有错误统一 `{code,message}`（客户端兼容读取 `detail` 过渡）；新增全局媒体配额（默认 10 GB）与 512 MB 磁盘剩余保护（507 `storage_full`） |
-| ADR-022 | 本地存储迁 SQLite、分层回收、解除配对/彻底清除与加密备份（1.2.0） | 隐私三件套需要事务化删除与可校验的离线备份；SQLite 用原生 `SQLiteOpenHelper`（`aerie.db` 版本 1，表 `envelopes`/`outbox`/`album_flags`）避免引入 KSP 依赖，旧 JSON 启动时在事务内迁入并改名 `.migrated`，损坏文件改名 `.bad` 不阻塞启动；发件箱文件密钥只存 KeyStore 封装值；页面层改走容器门面与用例，护栏 `check_layers` 强制。服务端 `DELETE /v1/pair` 把配对置 `dissolved` 并清待确认码（沿用 `pairs` 唯一 active 触发器，历史密文保留）；`DELETE /v1/account/data` 在单事务内删除该账号相关信封、媒体记录、配对、待确认码、计错、设备公钥与恢复备份，提交后再删磁盘 `.bin`（只接受目录内文件名，拒绝路径穿越），账号本身保留。备份包 `.aeriebackup` 为 `AERIEBK1`+版本+12 字节 IV+长度+AES-256-GCM 密文与 16 字节 tag，密钥由 24 词经既有 BIP-39 种子派生，流式加密条目（照片在前、`manifest.json` 在末），导出后立即读回校验格式、口令、完整性、照片数与清单一致 | 备份包导入恢复与冲突合并留待后续版本；解除配对不删云端密文（对方仍可读取历史）；彻底清除只清被清除账号参与的配对，对方的设备公钥保留；备份安全性完全依赖 24 词助记词 |
+| ADR-022 | 本地存储迁 SQLite、分层回收、解除配对/彻底清除与加密备份（1.2.0） | 隐私三件套需要事务化删除与可校验的离线备份；SQLite 用原生 `SQLiteOpenHelper`（`aerie.db` 版本 1，表 `envelopes`/`outbox`/`album_flags`）避免引入 KSP 依赖，旧 JSON 启动时在事务内迁入并改名 `.migrated`，损坏文件改名 `.bad` 不阻塞启动；发件箱文件密钥只存 KeyStore 封装值；页面层改走容器门面与用例，护栏 `check_layers` 强制。服务端 `DELETE /v1/pair` 把配对置 `dissolved` 并清待确认码（沿用 `pairs` 唯一 active 触发器，历史密文保留）；`DELETE /v1/account/data` 在单事务内删除该账号相关信封、媒体记录、配对、待确认码、计错、设备公钥与恢复备份，提交后再删磁盘 `.bin`（只接受目录内文件名，拒绝路径穿越），账号本身保留。备份包 `.aeriebackup` 为 `AERIEBK1`+版本+12 字节 IV+长度+AES-256-GCM 密文与 16 字节 tag，密钥由 24 词经既有 BIP-39 种子派生，流式加密条目（照片在前、`manifest.json` 在末），导出后立即读回校验格式、口令、完整性、照片数与清单一致 | 备份包导入恢复与冲突合并于 1.5.0 交付（见 ADR-026）；解除配对不删云端密文（对方仍可读取历史）；彻底清除只清被清除账号参与的配对，对方的设备公钥保留；备份安全性完全依赖 24 词助记词 |
 | ADR-023 | 应用锁与最近任务遮罩（1.3.0） | 退到后台（`onStop`）即锁定、回到前台要求解锁，不提供可配置延迟，避免「刚才还在用」被旁人直接接手；PIN 为唯一兜底凭证（4–6 位数字，AndroidKeyStore AES-GCM 封装落盘），生物识别只作为快捷方式（`androidx.biometric`，`BIOMETRIC_WEAK`），失败/取消/不支持回落 PIN；连续失败 5 次冷却 30 秒（内存计数，进程重启即清零，不以此作为强防御）；最近任务遮罩用 `FLAG_SECURE` 独立开关，不随应用锁联动；`MainActivity` 从 `ComponentActivity` 改为 `FragmentActivity`（`BiometricPrompt` 需要，`enableEdgeToEdge`/`setContent` 不受影响） | 生物识别的真实行为（指纹/面容识别、锁定态）只能在真机复核；JVM 测试覆盖 PIN 状态机与解锁页交互；冷却计时为内存态，杀进程可绕过冷却，但 PIN 本身仍是防线；不宣称防取证，见安全文档 A4 |
 | ADR-024 | 位置共享独立覆盖式状态通道与自绘瓦片地图（1.4.0） | 若把 60 秒位置写进 `envelopes` 消息表，会在服务端积累完整轨迹、挤占消息上限与备份容量；新增迁移 `0006_presence.sql` 与 `presence_states` 表，每对配对按 `pair_id` 主键 UPSERT 仅保留最新一条密文，解除配对与彻底清除时一并删除；客户端用原生 `LocationManager` + 前台服务（`FOREGROUND_SERVICE_LOCATION`，不引入 Google Play Services），默认 500 米粗化坐标与常用地点文字摘要，精确坐标需显式授权，暂停与免打扰时段自动停采；地图用自绘 Web Mercator 瓦片，模板由用户配置并校验 https 与 `{z}/{x}/{y}`，不内置第三方密钥或域名，无底图/瓦片失败降级坐标网格；拍照「有定位」标记写入加密 media 信封 `has_location`，相册按标记筛选而不另传坐标 | 位置状态只保留最新一条，对方离线期间无法回放轨迹（有意为之）；瓦片服务可见瓦片请求（可用自建瓦片规避）；后台采集受厂商 ROM 省电策略影响，不伪造在线状态；生物/定位相关真机行为需手工复核 |
 | ADR-025 | 第四次模拟攻击后的安全加固（1.4.1） | 限流原按 `sha256(token)` 分桶，刷新令牌可重置额度（P2）；改为在中间件查 `sessions` 取 `account_id` 作桶，无效令牌回退令牌哈希。`presence` 原只校验 AAD 格式且客户端按服务端返回 AAD 解密，改为服务端强制 `aad == v1\|<pair_id>\|<sender_id>\|presence\|current` 并用本地期望 AAD 解密（纵深防御）。常用地点与聊天草稿改经 AndroidKeyStore AES-GCM 封装落盘（`places_sealed` / `chat_draft_sealed`，旧明文自动迁移删除）；瓦片模板内网黑名单补全（172.16/12、169.254.169.254、IPv6 ULA、整数 IP、高端口等）并禁止 OkHttpClient 跟随重定向；PIN 比较改 `MessageDigest.isEqual` | 按账号 ID 分桶使中间件对已认证请求增加一次本地 SQLite 读（WAL 下毫秒级）；瓦片模板限制非 80/443 端口可能影响少数自建瓦片部署；已 root 设备物理取证仍不在防御范围 |
+| ADR-026 | 加密备份导入与崩溃日志脱敏（1.5.0） | 备份导入拆成 `BackupReader` 流式读取与 `ImportUseCase` 两阶段：先完整消费条目并调用 `finish()` 验证 GCM 标记、清单条目数与身份公钥，再按 `client_msg_id`、纪念日 id、相册标记与 mediaId 去重合并；照片先写 `*.stage` 暂存文件，校验通过才提交，失败清理暂存且不触碰数据库。崩溃日志仅在应用沙箱写 `crash-redacted.txt`，不记录异常 message、不上传，只写版本/线程/异常类名/有限栈帧并替换 URL、邮箱、令牌与长编码串 | 合并而非覆盖避免误删现有数据，但导入旧备份不会回退本机较新的删除；导入前须先恢复同一身份公钥，否则拒绝；崩溃日志为纯本地文件，分享给用户排查前需自行检查，不作为集中上报通道 |
 
 ## 11. 与旧项目的对照
 

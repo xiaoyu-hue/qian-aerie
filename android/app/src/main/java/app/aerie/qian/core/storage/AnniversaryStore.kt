@@ -52,6 +52,15 @@ class AnniversaryStore(context: Context) {
         writeAll(load().filterNot { it.id == id })
     }
 
+    /** 导入备份的纪念日：按 id 去重，本机已有条目优先保留。 */
+    fun importItems(incoming: List<AnniversaryItem>): Int = synchronized(lock) {
+        val current = load()
+        val known = current.map { it.id }.toSet()
+        val added = incoming.filter { it.id !in known && it.month in 1..12 && it.day in 1..31 }
+        if (added.isNotEmpty()) writeAll(current + added)
+        added.size
+    }
+
     fun clear() = synchronized(lock) {
         file.delete()
         File(file.parentFile, "anniversaries.json.tmp").delete()

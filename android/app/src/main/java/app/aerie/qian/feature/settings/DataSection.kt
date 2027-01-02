@@ -47,6 +47,7 @@ fun DataAndRelationshipSection(
 
     AerieSectionTitle(stringResource(R.string.settings_data_section))
     BackupExportSection(container)
+    BackupImportSection(container)
     TextButton(onClick = { showUnpair = true }, enabled = !busy) {
         Text(stringResource(R.string.settings_unpair))
     }

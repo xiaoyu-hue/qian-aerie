@@ -36,6 +36,27 @@ class AlbumStore(
 
     fun toggleHidden(mediaId: String): Set<String> = synchronized(lock) { toggle("hidden", mediaId) }
 
+    /** 导入备份的收藏/隐藏标记：只新增，不覆盖本机已有状态；返回新增的收藏数与隐藏数。 */
+    fun importFlags(favorites: Set<String>, hidden: Set<String>): Pair<Int, Int> = synchronized(lock) {
+        val favBefore = read("favorite").size
+        val hidBefore = read("hidden").size
+        db.writableDatabase.transaction {
+            (favorites.map { "favorite" to it } + hidden.map { "hidden" to it }).forEach { (kind, id) ->
+                val values = ContentValues().apply {
+                    put("kind", kind)
+                    put("media_id", id)
+                }
+                insertWithOnConflict(
+                    "album_flags",
+                    null,
+                    values,
+                    SQLiteDatabase.CONFLICT_IGNORE,
+                )
+            }
+        }
+        (read("favorite").size - favBefore) to (read("hidden").size - hidBefore)
+    }
+
     fun clear() = synchronized(lock) {
         db.writableDatabase.delete("album_flags", null, null)
         listOf("favorites.json", "hidden.json").forEach { name ->

@@ -28,6 +28,7 @@ import app.aerie.qian.domain.usecase.AnniversaryUseCase
 import app.aerie.qian.domain.usecase.AuthUseCase
 import app.aerie.qian.domain.usecase.LocationUseCase
 import app.aerie.qian.domain.usecase.ExportUseCase
+import app.aerie.qian.domain.usecase.ImportUseCase
 import app.aerie.qian.domain.usecase.MediaMessageUseCase
 import app.aerie.qian.domain.usecase.MessageUseCase
 import app.aerie.qian.domain.usecase.PairUseCase
@@ -62,6 +63,7 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
     val exporter = ExportUseCase(
         store, albumStore, anniversaryStore, mediaStore, vault, BuildConfig.VERSION_NAME,
     )
+    val importer = ImportUseCase(store, albumStore, anniversaryStore, mediaStore, vault)
     val appLock = AppLock(prefs, vault)
     val location = LocationUseCase(prefs, client, vault)
 
@@ -150,6 +152,14 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
             val input = appContext.contentResolver.openInputStream(uri)
                 ?: throw IllegalStateException("无法读取刚写入的备份")
             input.use { BackupFormat.verify(it, phrase) }
+        }
+
+    /** 导入加密备份：先验证 GCM 与身份公钥，再合并到本机；验证失败不改动任何数据。 */
+    suspend fun importBackup(uri: Uri, phrase: String): ImportUseCase.Summary =
+        withContext(Dispatchers.IO) {
+            val input = appContext.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("无法读取所选备份文件")
+            input.use { importer.import(it, phrase) }
         }
 
     fun clearLocalAccount() {

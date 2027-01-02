@@ -1,5 +1,28 @@
 # 更新记录
 
+## [1.5.0] - 2027-01-02（Android `versionName` 1.5.0 / `versionCode` 9，服务端 `__version__` 1.5.0）
+
+### 新增
+
+- **导入加密备份（Android）**：设置页「数据与关系」新增「导入加密备份」，与 1.2.0 的导出功能配套。选中 `.aeriebackup` 并输入同一恢复密钥 24 词后，先流式解密并完整验证 GCM 标记、清单条目数与身份公钥，再按 `client_msg_id` / 纪念日 id / 照片 id / 相册标记去重合并到本机；不覆盖既有照片、纪念日与标记，不删除现有数据。照片经暂存文件提交，验证失败或身份不匹配时清理暂存且不改动任何本机数据。
+- **备份格式流式读取**：`core/backup/BackupReader` 提供逐条目读取与 `finish()` 校验标记，备份导入与读回校验共用同一套解析与边界检查（单条目 ≤ 128 MB、文本条目 ≤ 32 MB、清单 ≤ 64 KB），保证内存有界。
+- **崩溃日志脱敏（Android）**：`core/security/CrashLog` 在应用启动时安装默认崩溃处理器，仅本机写入 `filesDir/crash-redacted.txt`，不上传、不记录异常 message（可能含聊天内容、密文或恢复密钥），只写版本、线程名、异常类名与最多 20 帧栈帧，并对 URL、邮箱、令牌与长编码串做替换。
+
+### 测试
+
+- Android 单元测试 142 → 150 项：`BackupFormatTest` 新增流式读取与篡改检测 2 项；新增 `ImportUseCaseTest` 3 项（完整往返与幂等合并、错误口令/篡改包不半写、身份不匹配拒绝）；新增 `CrashLogTest` 3 项（敏感片段替换、异常 message 不落盘、栈帧长度有界）。
+- `verifyRoborazziDebug` 重录并重验数据分组基线（11 张），`lintDebug`、护栏与后端 93 项测试（覆盖率 91%）全部通过。
+
+### 文档
+
+- README、ARCHITECTURE（含 ADR-026）、PRD、IMPLEMENTATION_PLAN、DESIGN_SYSTEM、SECURITY_AND_PRIVACY、TESTING_AND_ACCEPTANCE、RELEASE_SIGNING、CONTRIBUTING、SECURITY、CHANGELOG 同步 1.5.0。
+
+### 升级注意
+
+- 服务端无变更、无数据库迁移；旧客户端不受影响。
+- 导入前需先在当前设备恢复与备份一致的身份（换机时先用 24 词恢复云端身份备份，再导入本地加密备份）。
+- 崩溃日志只落在本机应用沙箱内，分享给他人排查前建议自行确认内容；不依赖任何第三方崩溃上报服务。
+
 ## [1.4.1] - 2027-01-02（Android `versionName` 1.4.1 / `versionCode` 8，服务端 `__version__` 1.4.1）
 
 ### 安全加固（第四次模拟攻击修复）

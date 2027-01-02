@@ -4,6 +4,7 @@
 package app.aerie.qian
 
 import android.app.Application
+import app.aerie.qian.core.security.CrashLog
 import app.aerie.qian.data.OutboxWorker
 
 open class AerieApp : Application() {
@@ -12,6 +13,7 @@ open class AerieApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this, BuildConfig.VERSION_NAME)
         container = createContainer()
         if (container.prefs.token.isNotEmpty() && container.outbox.all().isNotEmpty()) {
             OutboxWorker.schedule(this)
