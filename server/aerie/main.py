@@ -16,6 +16,7 @@ from aerie.domain.rules import MAX_REQUEST_BODY_BYTES
 from aerie.infrastructure.event_bus import EventBus
 from aerie.infrastructure.sqlite.connection import Database
 from aerie.interfaces import (
+    account_routes,
     auth_routes,
     envelope_routes,
     event_routes,
@@ -36,6 +37,7 @@ ROUTERS = (
     envelope_routes.router,
     media_routes.router,
     event_routes.router,
+    account_routes.router,
 )
 
 

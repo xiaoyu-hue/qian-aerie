@@ -3,55 +3,105 @@
 
 package app.aerie.qian.core.storage
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.core.database.sqlite.transaction
 import org.json.JSONArray
 import java.io.File
 
-/** 相册的收藏与隐藏标记，只存 mediaId，不含图片或明文。 */
-class AlbumStore(context: Context) {
-    private val favoritesFile = File(context.filesDir, "favorites.json")
-    private val hiddenFile = File(context.filesDir, "hidden.json")
+/**
+ * 相册的收藏与隐藏标记（SQLite 表 album_flags），只存 mediaId，不含图片或明文。
+ * 旧版 favorites.json / hidden.json 首次打开时迁入并改名 .migrated。
+ */
+class AlbumStore(
+    context: Context,
+    private val db: AerieDatabase = AerieDatabase(context),
+) {
+    private val filesDir = context.applicationContext.filesDir
     private val lock = Any()
 
-    fun favorites(): Set<String> = synchronized(lock) { read(favoritesFile) }
+    init {
+        synchronized(lock) {
+            migrateFile("favorites.json", "favorite")
+            migrateFile("hidden.json", "hidden")
+        }
+    }
 
-    fun toggleFavorite(mediaId: String): Set<String> = synchronized(lock) { toggle(favoritesFile, mediaId) }
+    fun favorites(): Set<String> = synchronized(lock) { read("favorite") }
 
-    fun hidden(): Set<String> = synchronized(lock) { read(hiddenFile) }
+    fun toggleFavorite(mediaId: String): Set<String> = synchronized(lock) { toggle("favorite", mediaId) }
 
-    fun toggleHidden(mediaId: String): Set<String> = synchronized(lock) { toggle(hiddenFile, mediaId) }
+    fun hidden(): Set<String> = synchronized(lock) { read("hidden") }
+
+    fun toggleHidden(mediaId: String): Set<String> = synchronized(lock) { toggle("hidden", mediaId) }
 
     fun clear() = synchronized(lock) {
-        favoritesFile.delete()
-        hiddenFile.delete()
-    }
-
-    private fun read(file: File): Set<String> {
-        if (!file.isFile) return emptySet()
-        val array = runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrElse {
-            // 文件损坏时改名保留现场并返回空集，避免相册入口崩溃
-            file.renameTo(File(file.parentFile, file.name + ".bad"))
-            return emptySet()
-        }
-        return runCatching {
-            (0 until array.length()).map { array.getString(it) }.toSet()
-        }.getOrElse {
-            file.renameTo(File(file.parentFile, file.name + ".bad"))
-            emptySet()
+        db.writableDatabase.delete("album_flags", null, null)
+        listOf("favorites.json", "hidden.json").forEach { name ->
+            listOf("", ".bad", ".migrated", ".tmp").forEach { suffix ->
+                File(filesDir, "$name$suffix").delete()
+            }
         }
     }
 
-    private fun toggle(file: File, mediaId: String): Set<String> {
-        val current = read(file).toMutableSet()
-        if (!current.add(mediaId)) current.remove(mediaId)
-        val array = JSONArray()
-        current.sorted().forEach { array.put(it) }
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(array.toString(), Charsets.UTF_8)
-        if (!tmp.renameTo(file)) {
-            file.writeText(array.toString(), Charsets.UTF_8)
-            tmp.delete()
+    private fun read(kind: String): Set<String> {
+        val result = mutableSetOf<String>()
+        db.readableDatabase.rawQuery(
+            "SELECT media_id FROM album_flags WHERE kind=? ORDER BY media_id",
+            arrayOf(kind),
+        ).use { c ->
+            while (c.moveToNext()) result.add(c.getString(0))
         }
-        return current
+        return result
+    }
+
+    private fun toggle(kind: String, mediaId: String): Set<String> {
+        val writable = db.writableDatabase
+        val exists = writable.rawQuery(
+            "SELECT 1 FROM album_flags WHERE kind=? AND media_id=?",
+            arrayOf(kind, mediaId),
+        ).use { it.moveToFirst() }
+        if (exists) {
+            writable.delete("album_flags", "kind=? AND media_id=?", arrayOf(kind, mediaId))
+        } else {
+            val values = ContentValues().apply {
+                put("kind", kind)
+                put("media_id", mediaId)
+            }
+            writable.insertWithOnConflict(
+                "album_flags",
+                null,
+                values,
+                SQLiteDatabase.CONFLICT_IGNORE,
+            )
+        }
+        return read(kind)
+    }
+
+    private fun migrateFile(name: String, kind: String) {
+        val file = File(filesDir, name)
+        if (!file.exists()) return
+        val array = runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrNull()
+        if (array == null) {
+            file.renameTo(File(filesDir, "$name.bad"))
+            return
+        }
+        db.writableDatabase.transaction {
+            (0 until array.length()).forEach { i ->
+                val mediaId = runCatching { array.getString(i) }.getOrNull() ?: return@forEach
+                val values = ContentValues().apply {
+                    put("kind", kind)
+                    put("media_id", mediaId)
+                }
+                insertWithOnConflict(
+                    "album_flags",
+                    null,
+                    values,
+                    SQLiteDatabase.CONFLICT_IGNORE,
+                )
+            }
+        }
+        file.renameTo(File(filesDir, "$name.migrated"))
     }
 }

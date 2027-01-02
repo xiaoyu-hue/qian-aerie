@@ -93,3 +93,26 @@ def get_pending_code(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row |
         "ORDER BY expires_at DESC LIMIT 1",
         (account_id, account_id),
     ).fetchone()
+
+
+def set_pair_status(conn: sqlite3.Connection, pair_id: str, status: str) -> None:
+    conn.execute("UPDATE pairs SET status=? WHERE id=?", (status, pair_id))
+
+
+def delete_codes_for(conn: sqlite3.Connection, account_id: str) -> None:
+    conn.execute(
+        "DELETE FROM pair_codes WHERE creator_id=? OR applicant_id=?",
+        (account_id, account_id),
+    )
+
+
+def delete_for_account(conn: sqlite3.Connection, account_id: str) -> None:
+    """删除该账号参与的全部配对关系（含历史解除记录）。调用前需先清引用它的信封与媒体。"""
+    conn.execute(
+        "DELETE FROM pairs WHERE member_a_id=? OR member_b_id=?",
+        (account_id, account_id),
+    )
+
+
+def delete_device_keys(conn: sqlite3.Connection, account_id: str) -> None:
+    conn.execute("DELETE FROM device_keys WHERE account_id=?", (account_id,))

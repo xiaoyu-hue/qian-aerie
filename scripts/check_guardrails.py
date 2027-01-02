@@ -141,6 +141,25 @@ def check_compose(errors: list[str]) -> None:
             errors.append(f"{path}: forwarded-allow-ips 必须默认 127.0.0.1，仅允许 AERIE_TRUSTED_PROXY_IPS 显式放开")
 
 
+UI_FORBIDDEN_DEPS = (
+    "container.client", "container.prefs", "container.outbox", "container.store",
+    "container.mediaStore", "container.albumStore", "container.anniversaryStore",
+)
+
+
+def check_layers(errors: list[str]) -> None:
+    """页面层（feature/ 与 ui/）不得直连网络客户端、发件箱、偏好与各存储对象，须经用例或容器门面。"""
+    base = ROOT / "android/app/src/main/java/app/aerie/qian"
+    for folder in ("feature", "ui"):
+        for path in sorted((base / folder).rglob("*.kt")):
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                code = line.split("//", 1)[0]
+                for dep in UI_FORBIDDEN_DEPS:
+                    if re.search(re.escape(dep) + r"\b", code):
+                        errors.append(f"{path}:{lineno}: 页面层不得直接访问 {dep}，请改走用例或容器门面")
+
+
 def main() -> int:
     errors: list[str] = []
     for path in sorted((ROOT / "server/aerie").rglob("*.py")):
@@ -151,6 +170,7 @@ def main() -> int:
         check_kotlin(path, errors)
     check_manifest(errors)
     check_compose(errors)
+    check_layers(errors)
     check_forbidden_name(errors)
     check_spdx(errors)
     check_tokens(errors)

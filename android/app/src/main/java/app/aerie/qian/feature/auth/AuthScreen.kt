@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
-    var server by rememberSaveable { mutableStateOf(container.prefs.serverUrl) }
+    var server by rememberSaveable { mutableStateOf(container.serverUrl) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }

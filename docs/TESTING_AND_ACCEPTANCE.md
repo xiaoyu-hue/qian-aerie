@@ -2,22 +2,22 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.7 |
+| 文档版本 | 1.8 |
 | 日期 | 2027-01-01 |
 | 用途 | 版本发布前逐项核对与手工验收指引 |
-| 记号 | `[ ]` 未验 / `[x]` 通过（1.1.1 已复核或由可复现的自动化检查覆盖） |
+| 记号 | `[ ]` 未验 / `[x]` 通过（1.2.0 已复核或由可复现的自动化检查覆盖） |
 
 本清单不写「体验良好」这类主观结论。每条都给执行方式与可判定的通过条件。
 
-> 说明：模拟器端到端验收（E2E）已按维护者决定停止维护并从仓库移除，其 v1.0.0 历史结果仅作参考，集中记录在[附录 A](#附录-a历史模拟器端到端验收记录已移除)。1.1.x 未重跑真机流程，相关条目保持 `[ ]`，发布前需按本清单手工复核；自动化回归在 1.1.1 已全部重跑。
+> 说明：模拟器端到端验收（E2E）已按维护者决定停止维护并从仓库移除，其 v1.0.0 历史结果仅作参考，集中记录在[附录 A](#附录-a历史模拟器端到端验收记录已移除)。1.2.x 未重跑真机流程，相关条目保持 `[ ]`，发布前需按本清单手工复核；自动化回归在 1.2.0 已全部重跑。
 
-**1.1.1 自动化实跑结果（2027-01-01，本机）**
+**1.2.0 自动化实跑结果（2027-01-01，本机）**
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
 | 护栏 | `python3 scripts/check_guardrails.py` | 通过 |
-| 后端单元测试 | `PYTHONPATH=server python3 -m unittest discover -s server/tests` | 83 项全部通过（覆盖率约 90%，CI 门槛 ≥ 85%） |
-| Android 单元测试（含 JVM 界面测试） | `cd android && ./gradlew testDebugUnitTest` | 93 项全部通过（其中 11 项 Robolectric Compose 界面测试） |
+| 后端单元测试 | `PYTHONPATH=server python3 -m unittest discover -s server/tests` | 87 项全部通过（覆盖率约 90%，CI 门槛 ≥ 85%） |
+| Android 单元测试（含 JVM 界面测试） | `cd android && ./gradlew testDebugUnitTest` | 105 项全部通过（其中 11 项 Robolectric Compose 界面测试） |
 | Android Lint | `cd android && ./gradlew lintDebug` | 0 error，4 warning（OldTargetApi / ObsoleteSdkInt / DataExtractionRules / AndroidGradlePluginVersion，均为工具链版本提示） |
 | Docker 冒烟 | `.github/workflows/ci.yml` 的 `docker` 作业（Compose 校验 + 镜像构建 + 健康检查） | CI 执行；本机未复跑 |
 
@@ -36,20 +36,20 @@
 
 **准出规则**：L1/L2 不过不进 L3；L3 手工清单未全 `[x]` 不打 tag；L4 发现 P1/P2 修复后必须先跑 L1–L3 回归再发版。
 
-**2027-01-01 自动化实跑结果（1.1.1 修复后，本机）**
+**2027-01-01 自动化实跑结果（1.2.0，本机）**
 
 | 检查 | 结果 |
 |---|---|
 | 护栏 `python3 scripts/check_guardrails.py` | 通过 |
-| 后端单元测试 83 项（73 → 83：新增统一错误体/refresh 轮换/禁用账号/登录同形 6 项、SSE 连接上限 1 项、按账号限流 2 项、全局媒体配额 1 项） | 全部通过 |
-| Android 单元测试 93 项（63 → 83 为 1.1.1 加固修复；83 → 93 为界面测试：`ChatUiTest` 7 项、`AnniversarySectionUiTest` 2 项、`DesignSystemUiTest` 2 项，Robolectric 4.19 + Compose ui-test-junit4，运行于 JVM 不依赖模拟器） | 全部通过 |
+| 后端单元测试 87 项（1.1.1 时 83 项；1.2.0 新增 4 项：解除配对 2 项、彻底清除 2 项，`test_account_data`） | 全部通过 |
+| Android 单元测试 105 项（1.1.1 时 93 项；1.2.0 新增 12 项：SQLite 迁移/发件箱/相册标记 7 项 `SqliteStorageTest`、加密备份读写与篡改校验 5 项 `BackupFormatTest`；界面测试 11 项为 Robolectric 4.19 + Compose ui-test-junit4，运行于 JVM 不依赖模拟器） | 全部通过 |
 | 后端覆盖率 | 约 90%（`coverage report --fail-under=85`） |
 
 ---
 
 ## 1. 阶段 0：地基验收
 
-- [x] `./gradlew assembleDebug` 编译通过，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`（1.1.1 已编译通过；真机打开未复验）
+- [x] `./gradlew assembleDebug` 编译通过，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`（1.2.0 已编译通过；真机打开未复验）
 - [x] `gradle/libs.versions.toml` 存在全部依赖版本，构建脚本只引用 `libs.*`
 - [x] `server/requirements.lock` 存在，Docker 镜像按锁文件安装；基础镜像固定到多架构索引 digest
 - [x] 不设置 `AERIE_ADMIN_PASSWORD` 也能启动（`test_health.test_settings_load_without_admin_password`；已移除管理后台与必填管理口令）
@@ -81,6 +81,8 @@
 - [x] 抓包脱敏去掉 `password / token / refresh_token`（`RedactionTest`）
 - [x] 发件箱永久失败判定与退避上限（`OutboxPolicyTest`）
 - [x] KeyStore 路径采用 AES-GCM 封装降级为 `identity.sealed`（ADR-009；真实 KeyStore 行为需真机复核，未纳入 JVM 单测）
+- [x] SQLite 迁移与存储：旧 JSON 信封/发件箱/相册标记一次性迁入 `aerie.db` 并改名 `.migrated`；损坏 JSON 隔离为 `.bad` 不阻塞启动；信封合并/保留/游标/清空、发件箱顺序与重试重置、收藏与隐藏切换、旧发件箱密钥封装回落（`SqliteStorageTest` 7 项）
+- [x] 加密备份格式：写入后读回校验通过；错误助记词、尾部篡改、错误魔数与照片数不符均失败，非法助记词被拒（`BackupFormatTest` 5 项）
 
 ## 3. 后端 API 契约测试（阶段 1–2）
 
@@ -102,6 +104,8 @@
 - [x] SSE：新信封写入后订阅端只收到 `type` 与 `id`；并发订阅不占用数据库连接；单账号超过 3 条连接时最旧一条收到 `EVICT` 并被断开（`test_stage1_e2e`、`test_event_bus`）
 - [x] 注册门禁（invite/closed）与 PoW 挑战校验（`test_auth_hardening`）
 - [x] 不存在 `/admin/*` 路由（`test_health.test_health_endpoints` 断言 404）
+- [x] 解除配对：`DELETE /v1/pair` 把双方配对置 `dissolved`、清除双方待确认码、云端历史密文保留（`test_account_data.test_dissolve_unbinds_both_and_keeps_cloud_ciphertext`、`test_dissolve_cancels_pending_codes_both_sides`）
+- [x] 彻底清除：`DELETE /v1/account/data` 删除该账号相关信封、媒体记录与磁盘 `.bin` 文件、配对、待确认码、计错与设备公钥、恢复备份，账号保留可重新登录；未鉴权 401、`GET` 方法 405（`test_account_data.test_wipe_clears_ciphertext_files_and_pair_but_keeps_account`、`test_wipe_is_scoped_to_account_pairs_and_requires_auth`）
 
 ## 4. 手工验收（阶段 1–3，1.0.1 未重跑）
 
@@ -145,6 +149,13 @@
 - [ ] 锁屏状态收到新消息唤醒，通知栏不出现消息正文、发送者昵称或缩略图（1.2 计划）
 - [ ] 未配置推送时设置页显示「前台轮询模式」，前台收发不受影响（1.2 计划）
 
+### 4.5 数据与关系（1.2.0 已交付，待真机复核）
+
+- [ ] 导出加密备份：设置 → 数据与关系 → 导出备份，输入 24 词助记词后经系统文件选择器保存 `aerie-backup.aeriebackup`，提示导出消息与照片数量；输入错误助记词提示校验失败、不产出可读备份
+- [ ] 解除配对：确认后两端回到未配对状态，服务端历史密文保留；重新配对新配对码后历史关系不再可读（配对关系已解除）
+- [ ] 彻底清除：输入「清除」后执行，本机回到登录页；用同一账号重新登录，服务端旧信封、媒体、配对、设备公钥与恢复备份均已清空，需重新配对与重新生成恢复密钥
+- [ ] 从 1.1.1 覆盖安装 1.2.0：原有聊天记录、相册收藏/隐藏、未发送的发件箱条目均保留，桌面小组件仍正常显示
+
 ## 5. 服务端明文核验（硬性门槛，发布前复验）
 
 - [ ] 打开 SQLite `envelopes` 表，`ciphertext` 与 `self_ciphertext` 为不可读二进制，检索测试消息文本无结果
@@ -175,9 +186,9 @@
 
 ## 8. 数据主权与部署（阶段 4）
 
-- [ ] 双人加密备份可导出（1.2 计划）；在新主机恢复 `data/` 目录后服务正常
-- [ ] 「彻底清除」需输入「清除」二字二次确认，执行后本机与云端密文均删除（1.2 计划）
-- [ ] 解除配对后历史密文仍留本地，除非主动清除（1.2 计划）
+- [ ] 双人加密备份可导出并在另一处用同一 24 词读回校验（1.2.0 已交付，待真机复核）；在新主机恢复 `data/` 目录后服务正常
+- [ ] 「彻底清除」需输入「清除」二字二次确认，执行后本机与云端密文均删除（1.2.0 已交付，待真机复核）
+- [ ] 解除配对后服务端历史密文保留（不随解除删除），本机清除待发队列与已解明文缓存，信封与照片保留至主动彻底清除（1.2.0 已交付，待真机复核）
 - [ ] 应用内「加密边界说明」与 `SECURITY_AND_PRIVACY.md` 第 2 节一致
 - [ ] 按 `SECURITY_AND_PRIVACY.md` 第 9 节安全检查全部通过
 - [ ] 正式签名 Release APK 可覆盖安装调试包（签名不同时明确提示需先卸载）
@@ -191,7 +202,7 @@
 | 阶段 1 → 2 | 第 2、3 节全通过，第 4.1 与 4.2 的文字部分通过，第 5 节核验通过 |
 | 阶段 2 → 3 | 第 4.2、4.3 节全通过 |
 | 阶段 3 → 4 | 第 4.4 节全通过；若推送未达标，记录原因并按降级方案放行 |
-| 发布版本 | 第 1–8 节全通过，或已书面确认的降级项附说明。`1.0.0`（2027-01-01）以阶段 1–2 已验收项为依据；`1.0.1` 为安全与体验修复版；`1.1.0` 交付小组件、纪念日与令牌自动刷新；`1.1.1` 为注册门禁/PoW 和安全加固版，自动化检查见文首，第 4、5、6 节的真机与明文复验在发布前由维护者手工完成；位置、推送、应用锁与数据主权项留待 1.2 |
+| 发布版本 | 第 1–8 节全通过，或已书面确认的降级项附说明。`1.0.0`（2027-01-01）以阶段 1–2 已验收项为依据；`1.0.1` 为安全与体验修复版；`1.1.0` 交付小组件、纪念日与令牌自动刷新；`1.1.1` 为注册门禁/PoW 和安全加固版；`1.2.0` 为本地存储迁 SQLite、分层回收、导出加密备份、解除配对与彻底清除版，自动化检查见文首，第 4、5、6 节的真机与明文复验在发布前由维护者手工完成；位置、推送与应用锁项留待 1.2 后续 |
 
 未通过项写入阶段报告，标明原因、影响与下次处理计划，不静默跳过。
 

@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
+fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit, onUnpaired: () -> Unit = {}) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -85,15 +85,15 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
         AerieSectionTitle(stringResource(R.string.settings_account_section))
         Surface(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(AerieSpacing.lg)) {
-                Text(stringResource(R.string.settings_email, container.prefs.email), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.settings_email, container.email), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(AerieSpacing.sm))
                 Text(
                     stringResource(
-                        if (container.prefs.recoveryBackedUp) R.string.settings_recovery_backed_up
+                        if (container.recoveryBackedUp) R.string.settings_recovery_backed_up
                         else R.string.settings_recovery_not_backed_up,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (container.prefs.recoveryBackedUp) MaterialTheme.colorScheme.onSurface
+                    color = if (container.recoveryBackedUp) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.error,
                 )
                 Spacer(Modifier.height(AerieSpacing.sm))
@@ -123,8 +123,8 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.settings_read_receipts), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Switch(
-                checked = container.prefs.readReceipts,
-                onCheckedChange = { container.prefs.readReceipts = it },
+                checked = container.readReceipts,
+                onCheckedChange = { container.readReceipts = it },
                 modifier = Modifier.semantics { contentDescription = receiptsToggleDesc },
             )
         }
@@ -150,6 +150,7 @@ fun SettingsScreen(container: AppContainer, onSignedOut: () -> Unit) {
         Spacer(Modifier.height(AerieSpacing.lg))
         Text(stringResource(R.string.settings_hidden_note),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DataAndRelationshipSection(container, onUnpaired = onUnpaired, onWiped = onSignedOut)
         Spacer(Modifier.height(AerieSpacing.lg))
         TextButton(onClick = { confirmSignOut = true }, enabled = !signingOut) {
             Text(stringResource(if (signingOut) R.string.settings_signing_out else R.string.settings_sign_out))

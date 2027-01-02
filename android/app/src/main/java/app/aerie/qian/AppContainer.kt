@@ -4,14 +4,17 @@
 package app.aerie.qian
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.aerie.qian.core.backup.BackupFormat
 import app.aerie.qian.core.crypto.Bip39Words
 import app.aerie.qian.core.crypto.KeyStoreVault
 import app.aerie.qian.core.debug.DebugTools
 import app.aerie.qian.core.debug.DisabledDebugTools
 import app.aerie.qian.core.network.AerieClient
+import app.aerie.qian.core.network.EventStream
 import app.aerie.qian.core.storage.AlbumStore
 import app.aerie.qian.core.storage.AnniversaryStore
 import app.aerie.qian.core.storage.EnvelopeStore
@@ -19,11 +22,15 @@ import app.aerie.qian.core.storage.MediaStore
 import app.aerie.qian.core.storage.Outbox
 import app.aerie.qian.core.storage.Preferences
 import app.aerie.qian.domain.usecase.AlbumUseCase
+import app.aerie.qian.domain.usecase.AnniversaryUseCase
 import app.aerie.qian.domain.usecase.AuthUseCase
+import app.aerie.qian.domain.usecase.ExportUseCase
 import app.aerie.qian.domain.usecase.MediaMessageUseCase
 import app.aerie.qian.domain.usecase.MessageUseCase
 import app.aerie.qian.domain.usecase.PairUseCase
 import app.aerie.qian.domain.usecase.RecoveryUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugTools) {
@@ -48,6 +55,35 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
     val message = MessageUseCase(prefs, client, vault, store, outbox, mediaStore)
     val media = MediaMessageUseCase(appContext, prefs, client, vault, store, outbox, mediaStore)
     val album = AlbumUseCase(prefs, vault, store, mediaStore, albumStore)
+    val anniversary = AnniversaryUseCase(anniversaryStore)
+    val exporter = ExportUseCase(
+        store, albumStore, anniversaryStore, mediaStore, vault, BuildConfig.VERSION_NAME,
+    )
+
+    // 页面层门面：界面只读这些状态与用例，不直接接触 prefs / outbox / client 等存储与网络对象
+    val signedIn: Boolean get() = prefs.token.isNotEmpty()
+    val paired: Boolean get() = prefs.pairId.isNotEmpty()
+    val pairedSince: Long get() = prefs.pairedSince
+    val serverUrl: String get() = prefs.serverUrl
+    val email: String get() = prefs.email
+    val recoveryBackedUp: Boolean get() = prefs.recoveryBackedUp
+
+    var readReceipts: Boolean
+        get() = prefs.readReceipts
+        set(value) { prefs.readReceipts = value }
+
+    var chatDraft: String
+        get() = prefs.chatDraft
+        set(value) { prefs.chatDraft = value }
+
+    var lastReadMsgId: String
+        get() = prefs.lastReadMsgId
+        set(value) { prefs.lastReadMsgId = value }
+
+    fun hasLocalMedia(mediaId: String): Boolean = mediaStore.has(mediaId)
+
+    fun eventStream(onData: (String) -> Unit, onConnected: (Boolean) -> Unit) =
+        EventStream(client, onData, onConnected)
 
     /** 主题切换的 Compose 状态：设置页写入后立即重组换肤并持久化。 */
     var theme by mutableStateOf(prefs.theme)
@@ -64,6 +100,46 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
         clearLocalAccount()
         runCatching { app.aerie.qian.feature.widgets.refreshWidgets(appContext) }
     }
+
+    /** 当前将数据清单：彻底清除前向用户展示会被删除的条目数量。 */
+    fun wipeSummary(): WipeSummary {
+        val envelopes = store.load()
+        return WipeSummary(
+            messages = envelopes.count { it.kind == "text" || it.kind == "media" },
+            photos = envelopes.count { it.kind == "media" },
+            anniversaries = anniversary.load().size,
+        )
+    }
+
+    /** 解除配对：服务端解绑成功后清本地配对状态、发件箱与明文缓存；历史密文按设计留在本地。 */
+    suspend fun dissolvePair(): Boolean {
+        val response = client.api().dissolvePair()
+        if (!response.isSuccessful) return false
+        prefs.clearPairing()
+        outbox.clear()
+        message.clearCache()
+        runCatching { app.aerie.qian.feature.widgets.refreshWidgets(appContext) }
+        return true
+    }
+
+    /** 彻底清除：先清云端密文（失败则不动本机），成功后清空本机全部数据并回到登录页。 */
+    suspend fun wipeAccount(): Boolean {
+        val response = client.api().wipeAccountData()
+        if (!response.isSuccessful) return false
+        clearLocalAccount()
+        return true
+    }
+
+    /** 导出加密备份到用户所选位置，并立刻读回校验（GCM 标记、清单与照片数一致）。 */
+    suspend fun exportBackup(uri: Uri, phrase: String): BackupFormat.Manifest =
+        withContext(Dispatchers.IO) {
+            val output = appContext.contentResolver.openOutputStream(uri)
+                ?: throw IllegalStateException("无法写入所选位置")
+            output.use { exporter.export(it, phrase) }
+            val input = appContext.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("无法读取刚写入的备份")
+            input.use { BackupFormat.verify(it, phrase) }
+        }
 
     fun clearLocalAccount() {
         prefs.clearSession()
@@ -86,3 +162,6 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
         }
     }
 }
+
+/** 彻底清除前展示的本机条目计数。 */
+data class WipeSummary(val messages: Int, val photos: Int, val anniversaries: Int)

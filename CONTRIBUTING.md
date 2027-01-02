@@ -20,7 +20,7 @@
 - `main` 只接收已通过检查的改动；
 - 功能分支命名为 `feature/模块名`，修复分支命名为 `fix/问题简述`；历史阶段分支为 `stage-0`、`stage-1` …；
 - 提交格式 `type(scope): 简述`，type 取 `feat`、`fix`、`docs`、`test`、`chore`、`refactor`；
-- 版本号遵循语义化版本（SemVer），已发布 `v1.0.0`、`v1.0.1`、`v1.1.0`、`v1.1.1`；之后每个版本打 tag 作为回退点；
+- 版本号遵循语义化版本（SemVer），已发布 `v1.0.0`、`v1.0.1`、`v1.1.0`、`v1.1.1`、`v1.2.0`；之后每个版本打 tag 作为回退点；
 - 合并到 `main` 的提交会触发 CI（护栏检查、后端单元测试与覆盖率门槛、Android 构建/单元测试/Lint、Docker 构建与健康检查冒烟）。
 
 ## 本地检查
@@ -31,7 +31,7 @@
 # 1. 护栏检查（文件体量、函数长度、权限、硬编码凭证、SPDX 头与禁用命名）
 python3 scripts/check_guardrails.py
 
-# 2. 后端测试（83 项；可选覆盖率：python3 -m coverage report --fail-under=85）
+# 2. 后端测试（87 项；可选覆盖率：python3 -m coverage report --fail-under=85）
 PYTHONPATH=server python3 -m unittest discover -s server/tests
 
 # 3. Android 编译、单元测试与 Lint
@@ -45,6 +45,7 @@ Android 单元测试运行于 JVM：其中 Compose 界面测试使用 Robolectri
 CI 自动执行 `scripts/check_guardrails.py`，以下情况直接失败：
 
 - 单个源码文件超过 300 行；
+- 页面层（`feature/` 与 `ui/`）直接访问网络客户端、偏好、发件箱或各存储对象（须改走容器门面与用例）；
 - Python 单个函数超过 60 行（Kotlin 函数长度暂未自动检查）；
 - main / debug 的 `AndroidManifest.xml` 出现明文流量、JS 桥或与业务无关的系统权限；
 - 仓库中出现明文 GitHub token（含 `github_pat_`）、固定域名、测试口令、私钥或其他凭证；

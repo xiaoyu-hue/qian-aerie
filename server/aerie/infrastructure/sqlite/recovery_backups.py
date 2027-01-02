@@ -31,3 +31,7 @@ def save_backup(
         "wrapped_private_key=excluded.wrapped_private_key, updated_at=excluded.updated_at",
         (account_id, public_key, wrapped, kdf_params, updated_at),
     )
+
+
+def delete_for_account(conn: sqlite3.Connection, account_id: str) -> None:
+    conn.execute("DELETE FROM recovery_backups WHERE account_id=?", (account_id,))

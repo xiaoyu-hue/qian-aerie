@@ -58,8 +58,8 @@ private val TabIcons = listOf(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AerieShell(container: AppContainer) {
-    var authenticated by remember { mutableStateOf(container.prefs.token.isNotEmpty()) }
-    var paired by remember { mutableStateOf(container.prefs.pairId.isNotEmpty()) }
+    var authenticated by remember { mutableStateOf(container.signedIn) }
+    var paired by remember { mutableStateOf(container.paired) }
     var selected by rememberSaveable { mutableIntStateOf(1) }
     var openPhoto by rememberSaveable { mutableStateOf<String?>(null) }
     var albumFilter by rememberSaveable { mutableStateOf(AlbumFilter.ALL) }
@@ -137,6 +137,9 @@ fun AerieShell(container: AppContainer) {
                                 authenticated = false
                                 paired = false
                                 selected = 1
+                                openPhoto = null
+                            }, onUnpaired = {
+                                paired = false
                                 openPhoto = null
                             })
                         }

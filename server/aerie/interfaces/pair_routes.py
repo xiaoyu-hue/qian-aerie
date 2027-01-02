@@ -10,7 +10,7 @@ import sqlite3
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from aerie.application import pair_service
+from aerie.application import account_service, pair_service
 from aerie.interfaces.deps import get_current_account, get_db
 
 router = APIRouter(prefix="/v1/pair", tags=["pair"])
@@ -72,3 +72,12 @@ def state(
     account: dict = Depends(get_current_account),
 ) -> dict:
     return pair_service.state(conn, account["id"])
+
+
+@router.delete("")
+def dissolve(
+    conn: sqlite3.Connection = Depends(get_db),
+    account: dict = Depends(get_current_account),
+) -> dict:
+    """解除当前账号的配对关系；待确认的配对码一并取消，对方同时回到未配对。"""
+    return account_service.dissolve_pair(conn, account["id"])

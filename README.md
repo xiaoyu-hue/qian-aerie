@@ -11,7 +11,7 @@
 
 **栖安 · Aerie** 是一个面向两个人的、端到端加密、自托管的私密空间 Android 应用：消息与照片在手机上加密后才上传，服务器只保存密文，不持有解密密钥，也不提供官方托管服务。它适合希望「自己掌握服务器和数据」的两个人，而不是一个公开社交产品。
 
-当前版本 **v1.1.1**（2027-01-01）交付了配对、端到端加密、换机恢复、加密聊天、离线收发、共享相册、3 个桌面小组件、纪念日与会话令牌自动刷新；1.1.1 另含注册门禁（邀请码 / 关闭注册）、PoW 人机验证与一轮服务端与客户端安全加固。位置共享、无内容推送、应用锁等能力尚未实现，列在[路线图](#版本与路线图)中，请以实际代码与测试为准。
+当前版本 **v1.2.0**（2027-01-01）在 1.1.1 基础上交付了本地存储迁 SQLite（旧数据自动迁移）、架构分层回收、导出双人加密备份、解除配对与彻底清除；1.1.1 另含注册门禁（邀请码 / 关闭注册）、PoW 人机验证与一轮服务端与客户端安全加固。位置共享、无内容推送、应用锁等能力尚未实现，列在[路线图](#版本与路线图)中，请以实际代码与测试为准。
 
 ---
 
@@ -49,7 +49,7 @@
 
 ## 核心特性
 
-### 已实现（1.1.1）
+### 已实现（1.2.0）
 
 | 模块 | 能力 |
 |---|---|
@@ -62,9 +62,11 @@
 | 图片 | 长边 ≤ 1600 px、JPEG 质量 82（超 2 MB 时逐级降至 40，仍超限则拒绝发送）、EXIF 方向与镜像校正；每张图片使用一次性 AES-256-GCM 文件密钥，文件密钥由 HPKE 信封保护；本地缓存仅存应用沙箱，可导出到系统相册 |
 | 共享相册 | 按月分组网格、分页加载（每页 60 张，可连续增长）、图片详情与共享元素转场、收藏与收藏筛选、隐藏与「已隐藏」筛选恢复（仅本机隐藏，对方仍可见）、导出到系统相册（Android 8–9 与 10+ 分支）；长按图片消息可「收藏到时刻」；**拍照入口**（系统相机 + FileProvider，临时文件用完即清） |
 | 首页、纪念日与设置 | 「在一起的第 N 天」（按自然日口径）、快捷入口、**纪念日**添加/删除与首页最近 3 个倒数（按年循环，2 月 29 日平年回落 2 月 28）、配对与恢复密钥备份状态、重新备份恢复密钥、已读回执开关、跟随系统 / 浅色 / 深色主题（切换即时生效）、版本号、「加密边界」与已隐藏说明、退出登录（带二次确认） |
+| 数据与关系 | **导出双人加密备份**（`.aeriebackup`）：输入 24 词恢复密钥，密钥经 PBKDF2-HMAC-SHA512 派生，AES-256-GCM 整体加密消息信封、纪念日、相册标记与照片；导出后立即读回校验（格式版本、口令、完整性、照片数与清单一致），读回失败明确提示；**解除配对**：调用服务端把配对置为解除并取消双方待确认码，本机清配对状态、发件箱与消息缓存，服务器上的密文保留；**彻底清除**：调用服务端清空该账号的信封、照片密文、配对关系、待确认码、设备公钥与恢复备份，再清空本机全部数据回到登录页，账号保留可重新登录；两项均带二次确认，「彻底清除」需手工输入「清除」。备份包**导入恢复**列为 1.2 后续 |
 | 桌面小组件 | 3 个 Glance 小组件：「在一起天数」「对方状态」（仅读信封元数据：最近往来时间与今日条数，不接触密文）「快捷心意」（点按预填草稿，确认后才发送）；收发消息、完成发送与退出登录后主动刷新 |
 | 设计系统 | Material 3 风格的色彩、字体、圆角与动效定义，间距/触控目标/字号令牌（`AerieSpacing`、`AerieSizes`、`AerieFontSizes`）已在界面与小组件统一使用，界面文案集中在 `res/values/strings.xml`；深色模式、共享组件库；对比度按 WCAG 校准，聊天输入框支持 1–4 行；200% 字号与 TalkBack 实机走查列为 1.2 项；详见 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
-| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、SPDX 与禁用命名检查、后端 83 项单元测试（覆盖率门槛 ≥ 85%）、Android 93 项单元测试（含 11 项 Robolectric Compose 界面测试）、Android Lint、CI 含 Docker 镜像构建与健康检查冒烟（详见[测试与质量](#测试与质量)） |
+| 本地存储 | 消息信封、离线发件箱、相册收藏/隐藏存于 SQLite（`aerie.db`，原生 `SQLiteOpenHelper`，不引入 Room）；旧版 JSON 数据首次启动自动迁移并重命名为 `.migrated`，损坏文件隔离为 `.bad` 不阻塞启动；发件箱文件密钥仅保存 KeyStore 封装值，旧行解封失败时回落迁移时保留的字段 |
+| 工程质量 | 源码体量与函数长度护栏、页面层不直连网络/存储（`check_layers`）、禁止明文流量与凭证入库、SPDX 与禁用命名检查、后端 87 项单元测试（覆盖率门槛 ≥ 85%）、Android 105 项单元测试（含 11 项 Robolectric Compose 界面测试）、Android Lint、CI 含 Docker 镜像构建与健康检查冒烟（详见[测试与质量](#测试与质量)） |
 
 > 相册「有定位」筛选依赖尚未交付的位置数据源，入口暂不可用；与下表路线图一致。
 
@@ -73,7 +75,8 @@
 | 版本 | 计划内容 |
 |---|---|
 | 1.1（已交付） | 3 个 Glance 桌面小组件（天数 / 对方状态 / 快捷心意）、纪念日配置、会话令牌自动刷新；1.1.1 增补注册门禁（邀请码 / 关闭注册）、PoW 人机验证与服务端/客户端安全加固 |
-| 1.2 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；应用锁（生物识别 + PIN）、最近任务隐私遮罩；数据导出与彻底清除、解除配对；崩溃日志脱敏、版本更新提示；架构分层回收（UI 不直连网络/存储）、发件箱与相册元数据迁移 SQLite；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
+| 1.2.0（已交付） | 本地存储迁 SQLite（消息信封、发件箱、相册收藏/隐藏，旧 JSON 自动迁移）、架构分层回收（页面层经容器门面与用例访问，护栏强制）、导出双人加密备份、解除配对、彻底清除（服务端 `DELETE /v1/pair`、`DELETE /v1/account/data`） |
+| 1.2（计划中） | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；应用锁（生物识别 + PIN）、最近任务隐私遮罩；备份包导入恢复；崩溃日志脱敏、版本更新提示；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
 | 暂不计划 | 群聊、陌生人社交、公开动态；iOS / Web 客户端；语音消息与音视频通话（PRD 曾列为延后项，尚未排期）；「一起听 / 一起看」 |
 
 ## 安全与加密模型
@@ -101,6 +104,7 @@
 - 当前使用长期身份公钥封装，**没有完整前向保密**：若设备私钥事后泄露且攻击者已保存历史密文，历史内容可能被解密。后续会评估会话密钥与 ratchet。
 - 服务端仍然可见通信元数据（谁在何时通信、文件大小、是否暂停共享）；自托管只是降低暴露面，不承诺匿名。
 - 已解锁且已取得 root 的设备不在防御范围之内；应用锁与隐私遮罩在 1.2 交付。
+- 导出的 `.aeriebackup` 备份包安全性完全依赖 24 词恢复密钥：助记词遗失则无法解密，助记词泄露则备份可被解开，请与设备分开离线保管。
 - 推送到达率取决于厂商通道与 ROM 策略，1.2 才会引入推送并如实记录实测结果。
 
 完整威胁模型、密钥生命周期与上线前检查清单见 [docs/SECURITY_AND_PRIVACY.md](docs/SECURITY_AND_PRIVACY.md)。发现漏洞请按 [SECURITY.md](SECURITY.md) 私下报告，不要公开提 Issue。
@@ -131,10 +135,10 @@ flowchart LR
   NET_B <-->|"HTTPS · Bearer · 仅密文"| API
 ```
 
-- **客户端分层**：`feature`（Compose 界面）→ `domain`（纯 Kotlin 用例）→ `core`（`crypto` / `storage` / `network` / `media` / `designsystem`）与 `data`（WorkManager 发件箱补传）。界面层目前仍直接调用部分用例与存储（分层回收列为 1.2 计划）。
+- **客户端分层**：`feature`（Compose 界面）→ `domain`（纯 Kotlin 用例）→ `core`（`crypto` / `storage` / `network` / `media` / `designsystem`）与 `data`（WorkManager 发件箱补传）。页面层不直接访问网络客户端、偏好与存储对象，统一经 `AppContainer` 门面与用例访问，由护栏 `check_layers` 强制（1.2.0 已完成分层回收）。
 - **后端分层**：`interfaces`（FastAPI 路由与鉴权）→ `application`（业务服务）→ `domain`（规则）← `infrastructure`（SQLite、事件总线、安全工具）。单进程即可运行，不依赖 Redis 或消息队列。
 - **投递机制**：客户端优先保持 `/v1/events` 的 SSE 长连接（只推送 `{"type":"new_envelope","id":N}`；单账号最多 3 条连接，超限时服务端断开最旧一条）；断线后以 `since` 游标增量拉取补齐；SSE 在线时保留 300 秒兜底轮询，断线后提升为 30 秒轮询。
-- **数据目录**：所有运行数据集中在 `/data`（SQLite 数据库、密文文件、日志），备份即打包该目录；不提供管理后台，仅保留 `/v1/health` 健康检查。
+- **数据目录**：所有运行数据集中在 `/data`（SQLite 数据库 `aerie.db`、密文文件、日志），备份即打包该目录；不提供管理后台，仅保留 `/v1/health` 健康检查。
 
 接口契约、数据表结构、信封格式与架构决策记录见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，产品规格见 [docs/PRD.md](docs/PRD.md)。本仓库只有 `interfaces` 层提供 HTTP 入口，其余层不感知 HTTP。
 
@@ -151,7 +155,7 @@ flowchart LR
 
 依赖版本集中锁定在 `android/gradle/libs.versions.toml` 与 `server/requirements.lock`，不在源码中散落版本号。
 
-> 说明：设计文档早期提到过 Hilt、Room、Jetpack Glance、极光推送等候选方案；Hilt 与 Room 未引入（使用手写容器与文件存储 + 内存缓存），Glance 已随 1.1.0 引入，推送仍未引入。以本表与构建脚本为准。
+> 说明：设计文档早期提到过 Hilt、Room、Jetpack Glance、极光推送等候选方案；Hilt 与 Room 未引入（使用手写容器与原生 SQLite + 内存缓存），Glance 已随 1.1.0 引入，推送仍未引入。以本表与构建脚本为准。
 
 ## 环境要求
 
@@ -179,7 +183,7 @@ python3 scripts/check_guardrails.py
 
 ```bash
 PYTHONPATH=server python3 -m unittest discover -s server/tests -v
-# 期望：83 项全部通过
+# 期望：87 项全部通过
 ```
 
 Python 依赖只在启动服务时需要安装：
@@ -255,7 +259,7 @@ curl http://127.0.0.1:8000/v1/health
 cd android
 ./gradlew assembleDebug                       # Windows: gradlew.bat assembleDebug
 # 产物：app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest                   # 93 项单元测试（含 Compose 界面测试）
+./gradlew testDebugUnitTest                   # 105 项单元测试（含 Compose 界面测试）
 ```
 
 首次打开应用时在登录页填写服务器地址（`https://你的域名`），注册两个账号后按应用内引导完成配对。
@@ -269,7 +273,7 @@ cd android
 ## 正式签名与发布
 
 - 维护者的正式签名 keystore（别名 `qian.app`，RSA 4096，证书 SHA-256 `90:03:A3:29:2B:16:90:AC:00:A7:65:37:50:25:94:FB:A4:50:F7:08:37:72:9A:7D:B7:C9:5E:22:55:E2:B2:F8`）与口令**离线保管，不在仓库中**；
-- `v1.0.0` 的 `qian.app.apk` 由该证书签名（APK Signature Scheme v2），`v1.0.1`、`v1.1.0`、`v1.1.1` 沿用同一证书（`versionCode` 依次为 1–4），附在 [Releases](https://github.com/xiaoyu-hue/qian-aerie/releases) 页面并提供 SHA-256 校验值；
+- `v1.0.0` 的 `qian.app.apk` 由该证书签名（APK Signature Scheme v2），`v1.0.1`、`v1.1.0`、`v1.1.1`、`v1.2.0` 沿用同一证书（`versionCode` 依次为 1–5），附在 [Releases](https://github.com/xiaoyu-hue/qian-aerie/releases) 页面并提供 SHA-256 校验值；
 - 在本地 `~/.gradle/gradle.properties` 或环境变量配置 keystore 路径与口令后执行 `./gradlew assembleRelease`，产物为 `android/app/build/outputs/apk/release/qian.app.apk`；未配置时产出 `app-release-unsigned.apk` 并在日志中提示；配置不完整会直接报错；
 - fork 自建者不能使用维护者的证书，需要生成自己的 keystore。完整步骤、验证命令与注意事项见 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)。
 
@@ -285,24 +289,25 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 | 检查 | 规模 | 命令 / 位置 |
 |---|---|---|
 | 护栏 | 文件体量、函数长度、权限、明文流量、硬编码凭证、SPDX 头与禁用命名扫描 | `python3 scripts/check_guardrails.py` |
-| 后端单元测试 | 83 项（配对状态机与账号级锁定、加密隔离、越权访问、幂等、SSE 会话复查与连接上限、上传下载与全局配额、限流、请求体上限、统一错误格式、注册门禁与 PoW、refresh 轮换） | `PYTHONPATH=server python3 -m unittest discover -s server/tests` |
+| 后端单元测试 | 87 项（配对状态机与账号级锁定、加密隔离、越权访问、幂等、SSE 会话复查与连接上限、上传下载与全局配额、限流、请求体上限、统一错误格式、注册门禁与 PoW、refresh 轮换、解除配对与彻底清除） | `PYTHONPATH=server python3 -m unittest discover -s server/tests` |
 | 后端覆盖率 | `coverage` 统计，CI 门槛 ≥ 85%（当前约 90%） | `cd server && PYTHONPATH=. python3 -m coverage run --source=aerie -m unittest discover -s tests && python3 -m coverage report --fail-under=85` |
-| Android 单元测试 | 93 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合与复合键、明文 LRU 缓存、小组件信封元数据解析、抓包脱敏、恢复校验顺序、发件箱重试策略、完整性指纹校验、PoW 求解、JSON 错误解析、媒体 id 校验，以及 11 项 Robolectric Compose 界面测试：消息气泡/撤回/重试、输入行、错误栏、日期分隔、纪念日区块、设计系统组件） | `cd android && ./gradlew testDebugUnitTest` |
+| Android 单元测试 | 105 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合与复合键、明文 LRU 缓存、小组件信封元数据解析、抓包脱敏、恢复校验顺序、发件箱重试策略、完整性指纹校验、PoW 求解、JSON 错误解析、媒体 id 校验、SQLite 旧 JSON 迁移与损坏隔离/发件箱重试/相册标记 7 项、加密备份读写与篡改校验 5 项，以及 11 项 Robolectric Compose 界面测试：消息气泡/撤回/重试、输入行、错误栏、日期分隔、纪念日区块、设计系统组件） | `cd android && ./gradlew testDebugUnitTest` |
 | Android Lint | 静态检查（CI 同步执行） | `cd android && ./gradlew lintDebug` |
 | Docker 冒烟 | `docker compose config` 校验 + 镜像构建 + 容器健康检查（CI 同步执行） | 见 `.github/workflows/ci.yml` 的 `docker` 作业 |
 
-端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 83 项（覆盖率门槛 85%）、Android 93 项单元测试、lintDebug 与 Docker 健康检查冒烟，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
+端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 87 项（覆盖率门槛 85%）、Android 105 项单元测试、lintDebug 与 Docker 健康检查冒烟，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
 
 ## 版本与路线图
 
-版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0.0 的交付范围是阶段 1–2 已验收能力；1.1.0 交付桌面小组件、纪念日与会话令牌自动刷新；1.1.1 增补注册门禁、PoW 人机验证与一轮安全加固。原 PRD 与实施计划中列为 v1.0 的其他计划（位置、推送、应用锁、数据导出）顺延到 1.2，文档中已加注说明，不对已交付内容作夸大。
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0.0 的交付范围是阶段 1–2 已验收能力；1.1.0 交付桌面小组件、纪念日与会话令牌自动刷新；1.1.1 增补注册门禁、PoW 人机验证与一轮安全加固；1.2.0 完成本地存储迁 SQLite、分层回收、加密备份导出、解除配对与彻底清除。位置、推送、应用锁与备份导入仍在 1.2 路线图中，文档中已加注说明，不对已交付内容作夸大。
 
 - **1.0.0（2027-01-01）**：首个正式开源版本。配对、端到端加密、换机恢复、聊天、离线收发、共享相册与正式签名。
 - **1.0.1（2027-01-01）**：修复配对唯一性与确认幂等、退出登录清理、主题生效、恢复校验顺序、返回键、已读回执、隐藏恢复、导出兼容与抓包脱敏；服务端补请求体上限、限流、并发保护与部署加固；同步文档。
 - **1.0.1 加固（2027-01-01）**：Release 开启 R8 混淆与资源收缩，调试代码（抓包、相册种子、测试图片）移入 debug 源集不再进入正式包；启动时校验签名证书指纹防重打包篡改（指纹见 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)）。
 - **1.1.0（2027-01-01）**：3 个桌面小组件、纪念日配置、会话令牌自动刷新；修复限流被伪造 `X-Forwarded-For` 绕过与请求体上限被 chunked 绕过，统一 422 校验错误格式。
 - **1.1.1（2027-01-01）**：注册门禁（邀请码 / 关闭注册）与 PoW 人机验证；SSE 会话复查、单账号连接上限；配对码错误按账号锁定；登录时序消除；写接口限流与全局媒体配额、磁盘水位保护；统一错误体 `{code,message}`；客户端小组件字段与刷新、已读/撤回方向与缓存键加固、存储损坏兜底、媒体 id 校验与索引缓存、共享网络栈、无障碍与 UI 细节、Lint 清理与 CI 覆盖率/Docker 冒烟；界面文案资源化、间距/字号设计令牌与 Robolectric Compose 界面测试。
-- **1.2（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒；应用锁与最近任务遮罩、数据导出与彻底清除、解除配对、版本更新提示、真机无障碍与厂商 ROM 实测、崩溃日志脱敏；架构分层回收、存储迁移 SQLite。
+- **1.2.0（2027-01-01）**：本地存储迁 SQLite（`AerieDatabase`：信封、发件箱、相册收藏/隐藏，旧 JSON 自动迁移并改名 `.migrated`，损坏文件隔离为 `.bad`）；架构分层回收（新增 `AnniversaryUseCase` 与容器门面，护栏 `check_layers` 强制页面层不直连网络/存储）；服务端新增 `DELETE /v1/pair`（解除配对）与 `DELETE /v1/account/data`（彻底清除）并按账号限流；客户端新增导出双人加密备份（`.aeriebackup`，AES-256-GCM 整体加密并读回校验）、解除配对、彻底清除界面与二次确认；测试后端 87、Android 105。
+- **1.2（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒；应用锁与最近任务遮罩、备份包导入恢复、版本更新提示、真机无障碍与厂商 ROM 实测、崩溃日志脱敏。
 
 更细的任务拆分与验收标准见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)。历史变更逐条记录在 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -312,13 +317,13 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 qian-aerie/
 ├── android/                              Android 客户端（Kotlin + Compose）
 │   ├── app/src/main/java/app/aerie/qian/
-│   │   ├── core/                         设计系统、加密、网络、存储、媒体压缩
+│   │   ├── core/                         设计系统、加密、网络、存储（SQLite）、媒体压缩、备份格式
 │   │   ├── data/                         WorkManager 发件箱补传
-│   │   ├── domain/usecase/               配对、消息、相册、恢复等用例
+│   │   ├── domain/usecase/               配对、消息、相册、恢复、纪念日、导出等用例
 │   │   ├── feature/                      auth / pairing / home / chat / album / settings / widgets
 │   │   ├── ui/                           应用外壳与导航
 │   │   └── AppContainer.kt               手写依赖容器
-│   ├── app/src/test/                     93 项单元测试（含 Robolectric Compose 界面测试）
+│   ├── app/src/test/                     105 项单元测试（含 Robolectric Compose 界面测试）
 │   └── gradle/libs.versions.toml         依赖版本目录
 ├── server/                               自托管后端（FastAPI + SQLite WAL）
 │   ├── aerie/
@@ -326,7 +331,7 @@ qian-aerie/
 │   │   ├── application/                  账号、配对、信封、媒体、恢复服务
 │   │   ├── domain/                       业务规则
 │   │   └── infrastructure/               SQLite、迁移、事件总线、安全工具
-│   ├── tests/                            83 项单元测试
+│   ├── tests/                            87 项单元测试
 │   ├── Dockerfile / docker-compose.yml
 │   ├── Caddyfile.example
 │   └── requirements.lock

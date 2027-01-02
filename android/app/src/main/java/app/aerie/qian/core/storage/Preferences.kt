@@ -99,6 +99,17 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
         get() = prefs.getString("theme", "system").orEmpty()
         set(value) = prefs.edit { putString("theme", value) }
 
+    /** 解除配对：清掉配对关系与对话现场（草稿、已读游标），保留会话与历史密文。 */
+    fun clearPairing() {
+        prefs.edit {
+            remove("pair_id")
+            remove("peer_public_key")
+            remove("paired_since")
+            remove("chat_draft")
+            remove("last_read_msg_id")
+        }
+    }
+
     /** 退出登录时清空当前账号在本机的会话与状态；保留服务器地址、设备号、主题与身份密钥。 */
     fun clearSession() {
         prefs.edit {

@@ -6,13 +6,13 @@ package app.aerie.qian.feature.widgets
 import app.aerie.qian.core.storage.StoredEnvelope
 import app.aerie.qian.core.storage.parseEnvelope
 import app.aerie.qian.core.storage.serializeEnvelope
-import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 
-/** 用小窗口件真实读取路径验证信封落盘字段名一致，防止两套键名再次漂移。 */
+/** 小组件读取信封元数据的口径：落盘秒 → 展示毫秒，字段映射与摘要计算一致。 */
 class WidgetEnvelopeMetaTest {
     private val zone = ZoneId.of("Asia/Shanghai")
     private val now = 1_767_225_600_000L // 2026-01-01 00:00:00 +08:00 之后的时间基准
@@ -40,13 +40,12 @@ class WidgetEnvelopeMetaTest {
     }
 
     @Test
-    fun widget_meta_parses_snake_case_json_written_by_envelope_store() {
-        val json = JSONArray()
-            .put(serializeEnvelope(envelope(1, "peer", "text", now / 1000 - 60)))
-            .put(serializeEnvelope(envelope(2, "me", "media", now / 1000 - 30)))
-            .put(serializeEnvelope(envelope(3, "peer", "read", now / 1000)))
-            .toString()
-        val metas = parseEnvelopeMeta(json)
+    fun meta_maps_fields_and_converts_seconds_to_millis() {
+        val metas = listOf(
+            envelope(1, "peer", "text", now / 1000 - 60),
+            envelope(2, "me", "media", now / 1000 - 30),
+            envelope(3, "peer", "read", now / 1000),
+        ).map(::envelopeMetaOf)
         assertEquals(3, metas.size)
         assertEquals("peer", metas[0].senderId)
         assertEquals("text", metas[0].kind)
@@ -55,20 +54,19 @@ class WidgetEnvelopeMetaTest {
     }
 
     @Test
-    fun parsed_meta_drives_peer_status_summary() {
-        val json = JSONArray()
-            .put(serializeEnvelope(envelope(1, "peer", "text", now / 1000 - 60)))
-            .put(serializeEnvelope(envelope(2, "me", "text", now / 1000 - 30)))
-            .toString()
-        val status = summarizePeerStatus(parseEnvelopeMeta(json), "me", now, zone)
+    fun meta_drives_peer_status_summary() {
+        val metas = listOf(
+            envelope(1, "peer", "text", now / 1000 - 60),
+            envelope(2, "me", "text", now / 1000 - 30),
+        ).map(::envelopeMetaOf)
+        val status = summarizePeerStatus(metas, "me", now, zone)
         assertEquals(2, status.todayCount)
         assertEquals((now / 1000 - 30) * 1000, status.lastContactAt)
     }
 
     @Test
-    fun malformed_json_returns_empty_list() {
-        assertTrue(parseEnvelopeMeta("not json").isEmpty())
-        assertTrue(parseEnvelopeMeta("").isEmpty())
-        assertTrue(parseEnvelopeMeta("[{\"kind\":\"text\"}]").all { it.senderId.isEmpty() })
+    fun parse_envelope_rejects_missing_fields() {
+        assertTrue(runCatching { parseEnvelope(JSONObject()) }.isFailure)
+        assertTrue(runCatching { parseEnvelope(JSONObject("{\"kind\":\"text\"}")) }.isFailure)
     }
 }

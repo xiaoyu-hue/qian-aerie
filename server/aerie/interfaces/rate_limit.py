@@ -18,6 +18,8 @@ RULES: tuple[tuple[str, str, int, int, bool], ...] = (
     ("POST", "/v1/auth/logout", 60, 30, True),
     ("GET", "/v1/auth/challenge", 60, 60, False),
     ("POST", "/v1/pair/", 60, 30, False),
+    ("DELETE", "/v1/pair", 60, 30, True),
+    ("DELETE", "/v1/account/data", 60, 10, True),
     ("POST", "/v1/envelopes", 60, 120, True),
     ("GET", "/v1/envelopes", 60, 120, True),
     ("POST", "/v1/media", 60, 60, True),

@@ -30,13 +30,13 @@ import androidx.compose.ui.unit.dp
 import app.aerie.qian.R
 import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.core.storage.AnniversaryItem
-import app.aerie.qian.core.storage.AnniversaryStore
+import app.aerie.qian.domain.usecase.AnniversaryUseCase
 import java.time.LocalDate
 
 /** 首页「即将到来的纪念日」：列表展示 + 添加/删除，数据只存本机。 */
 @Composable
-fun AnniversarySection(store: AnniversaryStore) {
-    var items by remember { mutableStateOf(store.load()) }
+fun AnniversarySection(anniversary: AnniversaryUseCase) {
+    var items by remember { mutableStateOf(anniversary.load()) }
     var showEditor by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<AnniversaryItem?>(null) }
 
@@ -50,8 +50,8 @@ fun AnniversarySection(store: AnniversaryStore) {
         }
         if (showEditor) {
             AnniversaryEditorDialog(onDismiss = { showEditor = false }) { name, date ->
-                store.add(name, date.year, date.monthValue, date.dayOfMonth)
-                items = store.load()
+                anniversary.add(name, date.year, date.monthValue, date.dayOfMonth)
+                items = anniversary.load()
                 showEditor = false
             }
         }
@@ -102,8 +102,8 @@ fun AnniversarySection(store: AnniversaryStore) {
 
     if (showEditor) {
         AnniversaryEditorDialog(onDismiss = { showEditor = false }) { name, date ->
-            store.add(name, date.year, date.monthValue, date.dayOfMonth)
-            items = store.load()
+            anniversary.add(name, date.year, date.monthValue, date.dayOfMonth)
+            items = anniversary.load()
             showEditor = false
         }
     }
@@ -114,8 +114,8 @@ fun AnniversarySection(store: AnniversaryStore) {
             text = { Text(stringResource(R.string.anniversary_delete_message, item.name)) },
             confirmButton = {
                 TextButton(onClick = {
-                    store.remove(item.id)
-                    items = store.load()
+                    anniversary.remove(item.id)
+                    items = anniversary.load()
                     pendingDelete = null
                 }) { Text(stringResource(R.string.action_delete)) }
             },

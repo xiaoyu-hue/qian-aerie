@@ -3,7 +3,10 @@
 
 package app.aerie.qian.core.storage
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.core.database.sqlite.transaction
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,56 +22,116 @@ data class StoredEnvelope(
     val selfCiphertextB64: String = "",
 )
 
-class EnvelopeStore(context: Context) {
-    private val file = File(context.filesDir, "envelopes.json")
+/**
+ * 消息信封存储（SQLite 表 envelopes）。首次打开时把旧版 envelopes.json 一次性迁入，
+ * 成功后旧文件改名 envelopes.json.migrated；损坏文件改名 .bad 后按空数据处理。
+ */
+class EnvelopeStore(
+    context: Context,
+    private val db: AerieDatabase = AerieDatabase(context),
+) {
+    private val filesDir = context.applicationContext.filesDir
+    private val legacyFile = File(filesDir, "envelopes.json")
     private val lock = Any()
 
+    init {
+        migrateLegacy()
+    }
+
     fun load(): List<StoredEnvelope> = synchronized(lock) {
-        if (!file.exists()) return@synchronized emptyList()
-        val array = runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrElse {
-            // 文件损坏时改名保留现场并返回空列表，避免界面崩溃
-            file.renameTo(File(file.parentFile, "envelopes.json.bad"))
-            return@synchronized emptyList()
+        val result = mutableListOf<StoredEnvelope>()
+        db.readableDatabase.rawQuery(
+            "SELECT id, client_msg_id, sender_id, kind, ciphertext, aad, created_at, " +
+                "self_ciphertext FROM envelopes ORDER BY id ASC",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                result.add(
+                    StoredEnvelope(
+                        id = c.getLong(0),
+                        clientMsgId = c.getString(1),
+                        senderId = c.getString(2),
+                        kind = c.getString(3),
+                        ciphertextB64 = c.getString(4),
+                        aad = c.getString(5),
+                        createdAt = c.getLong(6),
+                        selfCiphertextB64 = c.getString(7),
+                    ),
+                )
+            }
         }
-        (0 until array.length()).mapNotNull { i ->
-            runCatching { parseEnvelope(array.getJSONObject(i)) }.getOrNull()
-        }
+        result
     }
 
     fun merge(incoming: List<StoredEnvelope>) = synchronized(lock) {
-        val existing = load().associateBy { it.id }.toMutableMap()
-        incoming.forEach { existing[it.id] = it }
-        writeAll(existing.values.sortedBy { it.id })
+        if (incoming.isEmpty()) return@synchronized
+        translate {
+            incoming.forEach { insert(it) }
+        }
     }
 
     /** 仅保留满足条件的信封；用于清理调试注入的数据。 */
     fun retain(keep: (StoredEnvelope) -> Boolean) = synchronized(lock) {
-        writeAll(load().filter(keep))
-    }
-
-    private fun writeAll(all: List<StoredEnvelope>) {
-        val array = JSONArray()
-        all.forEach { array.put(serializeEnvelope(it)) }
-        // 先写临时文件再原子替换，避免并发写导致 JSON 损坏
-        val tmp = File(file.parentFile, "envelopes.json.tmp")
-        tmp.writeText(array.toString(), Charsets.UTF_8)
-        if (!tmp.renameTo(file)) {
-            file.writeText(array.toString(), Charsets.UTF_8)
-            tmp.delete()
+        val kept = load().filter(keep)
+        translate {
+            db.writableDatabase.delete("envelopes", null, null)
+            kept.forEach { insert(it) }
         }
     }
 
-    fun lastCursor(): Long = load().maxOfOrNull { it.id } ?: 0L
-
-    fun clear() = synchronized(lock) {
-        file.delete()
-        File(file.parentFile, "envelopes.json.tmp").delete()
-        File(file.parentFile, "envelopes.json.bad").delete()
+    fun lastCursor(): Long = synchronized(lock) {
+        db.readableDatabase.rawQuery("SELECT COALESCE(MAX(id), 0) FROM envelopes", null).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else 0L
+        }
     }
 
+    fun clear() = synchronized(lock) {
+        db.writableDatabase.delete("envelopes", null, null)
+        listOf("", ".tmp", ".bad", ".migrated").forEach { suffix ->
+            File(filesDir, "envelopes.json$suffix").delete()
+        }
+    }
+
+    private fun translate(block: () -> Unit) {
+        db.writableDatabase.transaction { block() }
+    }
+
+    private fun insert(e: StoredEnvelope) {
+        db.writableDatabase.insertWithOnConflict(
+            "envelopes",
+            null,
+            valuesOf(e),
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    private fun valuesOf(e: StoredEnvelope) = ContentValues().apply {
+        put("id", e.id)
+        put("client_msg_id", e.clientMsgId)
+        put("sender_id", e.senderId)
+        put("kind", e.kind)
+        put("ciphertext", e.ciphertextB64)
+        put("aad", e.aad)
+        put("created_at", e.createdAt)
+        put("self_ciphertext", e.selfCiphertextB64)
+    }
+
+    private fun migrateLegacy() = synchronized(lock) {
+        if (!legacyFile.exists()) return@synchronized
+        val array = runCatching { JSONArray(legacyFile.readText(Charsets.UTF_8)) }.getOrNull()
+        if (array == null) {
+            legacyFile.renameTo(File(filesDir, "envelopes.json.bad"))
+            return@synchronized
+        }
+        val items = (0 until array.length()).mapNotNull { i ->
+            runCatching { parseEnvelope(array.getJSONObject(i)) }.getOrNull()
+        }
+        translate { items.forEach { insert(it) } }
+        legacyFile.renameTo(File(filesDir, "envelopes.json.migrated"))
+    }
 }
 
-/** 信封落盘字段的唯一来源：写入与读取（含桌面小组件）共用，避免两套键名漂移。 */
+/** 信封落盘字段的唯一来源：旧文件迁移与测试共用，避免两套键名漂移。 */
 internal fun serializeEnvelope(e: StoredEnvelope) = JSONObject().apply {
     put("id", e.id)
     put("client_msg_id", e.clientMsgId)

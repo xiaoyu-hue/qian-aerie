@@ -1,5 +1,35 @@
 # 更新记录
 
+## [1.2.0] - 2027-01-01（Android `versionName` 1.2.0 / `versionCode` 5，服务端 `__version__` 1.2.0）
+
+### 新增
+
+- **本地存储迁 SQLite**（Android）：新增 `AerieDatabase`（原生 `SQLiteOpenHelper`，库 `aerie.db` 版本 1，表 `envelopes` / `outbox` / `album_flags`）；`EnvelopeStore`、`Outbox`、`AlbumStore` 对外方法签名不变，内部改读写 SQLite 并保留旧的按 id 排序、去重、上限裁剪与标记语义；旧版 JSON 首次启动自动在事务内迁入并改名为 `.migrated`，损坏 JSON 隔离为 `.bad` 不阻塞启动；发件箱文件密钥只保存 KeyStore 封装值（旧行解封失败回落旧字段）；「对方状态」小组件改从 SQLite 读元数据。
+- **架构分层回收**（Android）：新增 `AnniversaryUseCase`、`MessageUseCase.retry` 与 `AppContainer` 门面（`signedIn` / `paired` / `pairedSince` / `serverUrl` / `email` / `recoveryBackedUp` / `readReceipts` / `chatDraft` / `lastReadMsgId` / `hasLocalMedia` / `eventStream`），首页、认证、外壳、相册、聊天、设置、纪念日区块不再直接访问网络客户端、偏好与存储；护栏新增 `check_layers` 防回退。
+- **解除配对**（服务端 + 客户端）：`DELETE /v1/pair` 把当前配对置为 `dissolved` 并清除该账号相关待确认码，历史密文保留；客户端设置页「数据与关系」提供解除配对（确认对话框），成功后清配对状态、发件箱与已解明文缓存并刷新小组件。
+- **彻底清除**（服务端 + 客户端）：`DELETE /v1/account/data` 在事务内删除该账号相关信封、媒体记录、配对、待确认码、配对码计错、设备公钥与恢复备份，提交后删除磁盘 `.bin` 文件（拒绝路径穿越），账号保留可重新登录；客户端需手工输入「清除」确认并展示将删除的消息/照片/纪念日数量，成功后回到登录页。
+- **导出双人加密备份**（客户端）：设置页输入 24 词恢复密钥，经系统文件选择器保存 `.aeriebackup`；格式 `AERIEBK1` + 版本 + 12 字节 IV + 长度 + AES-256-GCM 密文与 16 字节 tag，密钥由 BIP-39 种子派生，流式加密信封、纪念日、相册标记、照片与 `manifest.json`；导出后立即读回校验格式、口令、完整性与照片数，失败明确提示。导入恢复留待后续版本。
+- 服务端限流：`DELETE /v1/pair` 30 次/分（按账号）、`DELETE /v1/account/data` 10 次/分（按账号）。
+
+### 修复 / 调整
+
+- 设置页新增「数据与关系」分组（导出加密备份、解除配对、彻底清除），危险操作用 `error` 色按钮与二次确认，彻底清除前展示将删除的消息/照片/纪念日数量；文案集中在 `strings.xml`。
+
+### 测试
+
+- 后端单元测试 83 → 87 项：新增 `test_account_data.py` 4 项（解除配对解除双方绑定并保留云端密文、解除时取消双方待确认码、彻底清除清空密文文件与配对但保留账号、清除按账号隔离且需鉴权含 405）；覆盖率约 90%。
+- Android 单元测试 93 → 105 项：新增 `SqliteStorageTest` 7 项（旧 JSON 迁移与改名、损坏隔离、信封合并/保留/游标/清空、相册标记迁移与切换、旧发件箱迁移顺序与密钥回落、重试标记与重置、损坏发件箱隔离）；新增 `BackupFormatTest` 5 项（读写回读、错误助记词、尾部篡改、魔数与照片数不符、非法助记词）。
+
+### 文档
+
+- README、ARCHITECTURE（含 ADR-022）、SECURITY_AND_PRIVACY（新增第 11 节数据主权操作）、TESTING_AND_ACCEPTANCE、PRD、IMPLEMENTATION_PLAN、DESIGN_SYSTEM、STAGE1_MANUAL_ACCEPTANCE、RELEASE_SIGNING、CONTRIBUTING 全部同步到 1.2.0。
+
+### 升级注意
+
+- 服务端新增两个路由，无数据库迁移；旧客户端不受影响，升级客户端后才可见新功能。
+- 客户端从 1.1.1 覆盖安装首次启动会自动迁移旧 JSON 数据（信封、发件箱、相册收藏/隐藏），迁移后原文件改名为 `.migrated`；如迁移中途损坏，原文件隔离为 `.bad`，应用不阻塞启动。
+- 「彻底清除」不可恢复，且会同时清空云端恢复备份；执行前请确认已离线保存 24 词恢复密钥（导出备份同样依赖该助记词）。
+
 ## [1.1.1] - 2027-01-01（Android `versionName` 1.1.1 / `versionCode` 4，服务端 `__version__` 1.1.1）
 
 ### 新增

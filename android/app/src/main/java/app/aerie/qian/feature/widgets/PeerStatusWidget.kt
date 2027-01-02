@@ -18,8 +18,8 @@ import androidx.glance.text.TextStyle
 import app.aerie.qian.R
 import app.aerie.qian.core.designsystem.AerieFontSizes
 import app.aerie.qian.core.designsystem.AerieSpacing
-import org.json.JSONArray
-import java.io.File
+import app.aerie.qian.core.storage.EnvelopeStore
+import app.aerie.qian.core.storage.StoredEnvelope
 import java.time.ZoneId
 
 /** 「对方状态」小组件：只读取信封元数据（时间与方向），不接触密文内容。 */
@@ -67,28 +67,10 @@ class PeerStatusReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = PeerStatusWidget()
 }
 
-/** 读取本机信封缓存中的元数据；文件不存在或损坏时按空数据处理。 */
-internal fun loadEnvelopeMeta(context: Context): List<EnvelopeMeta> {
-    val file = File(context.filesDir, "envelopes.json")
-    if (!file.exists()) return emptyList()
-    return parseEnvelopeMeta(runCatching { file.readText(Charsets.UTF_8) }.getOrNull().orEmpty())
-}
+/** 读取本机 SQLite 信封缓存中的元数据；数据库不可用时按空数据处理。 */
+internal fun loadEnvelopeMeta(context: Context): List<EnvelopeMeta> =
+    runCatching { EnvelopeStore(context).load().map(::envelopeMetaOf) }.getOrDefault(emptyList())
 
-/** 从 envelopes.json 原文解析小组件所需的元数据；字段名必须与 EnvelopeStore 落盘格式一致。
- *  落盘 created_at 为 Unix 秒，对外统一换算为毫秒，与 summarizePeerStatus / relativeContactTime 口径一致。 */
-internal fun parseEnvelopeMeta(json: String): List<EnvelopeMeta> {
-    if (json.isEmpty()) return emptyList()
-    return try {
-        val array = JSONArray(json)
-        (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            EnvelopeMeta(
-                senderId = o.optString("sender_id"),
-                kind = o.optString("kind"),
-                createdAt = o.optLong("created_at") * 1000L,
-            )
-        }
-    } catch (_: Exception) {
-        emptyList()
-    }
-}
+/** 落盘 created_at 为 Unix 秒，对外统一换算为毫秒，与 summarizePeerStatus / relativeContactTime 口径一致。 */
+internal fun envelopeMetaOf(e: StoredEnvelope) =
+    EnvelopeMeta(senderId = e.senderId, kind = e.kind, createdAt = e.createdAt * 1000L)

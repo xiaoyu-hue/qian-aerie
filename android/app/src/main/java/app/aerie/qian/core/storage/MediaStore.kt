@@ -59,6 +59,16 @@ class MediaStore(context: Context) {
 
     fun fileCount(): Int = dir.list()?.size ?: 0
 
+    /** 本机已缓存的明文照片（mediaId 到文件），按 id 排序；供加密备份导出枚举。 */
+    fun cachedFiles(): List<Pair<String, File>> =
+        dir.listFiles().orEmpty()
+            .filter { it.isFile && it.name.endsWith(".jpg") }
+            .mapNotNull { f ->
+                val id = f.name.removeSuffix(".jpg")
+                if (isValidId(id)) id to f else null
+            }
+            .sortedBy { it.first }
+
     /** 待上传密文的暂存位：与明文缓存同目录、不同后缀，仅应用沙箱可见。 */
     fun rawFile(key: String): File = File(dir, "${checkedRawKey(key)}.bin")
 

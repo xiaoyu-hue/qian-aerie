@@ -35,7 +35,6 @@ import app.aerie.qian.AppContainer
 import app.aerie.qian.R
 import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.core.displayMessage
-import app.aerie.qian.core.network.EventStream
 import app.aerie.qian.data.OutboxWorker
 import app.aerie.qian.domain.usecase.ChatMessage
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +51,7 @@ fun ChatScreen(container: AppContainer) {
     val clipboard = LocalClipboardManager.current
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var loaded by remember { mutableStateOf(false) }
-    var input by remember { mutableStateOf(container.prefs.chatDraft) }
+    var input by remember { mutableStateOf(container.chatDraft) }
     var error by remember { mutableStateOf("") }
     var offline by remember { mutableStateOf(false) }
     var mediaVersion by remember { mutableIntStateOf(0) }
@@ -106,7 +105,7 @@ fun ChatScreen(container: AppContainer) {
         val text = input.trim()
         if (text.isEmpty()) return
         input = ""
-        container.prefs.chatDraft = ""
+        container.chatDraft = ""
         launchOptimisticSend(
             scope,
             context,
@@ -116,7 +115,7 @@ fun ChatScreen(container: AppContainer) {
             onError = { error = it },
             onInputRestore = { restored ->
                 input = restored
-                container.prefs.chatDraft = restored
+                container.chatDraft = restored
             },
         )
     }
@@ -127,7 +126,7 @@ fun ChatScreen(container: AppContainer) {
                 container.message.flushOutbox()
                 container.message.pull()
                 val list = container.message.cached()
-                list.filter { it.kind == "media" && it.mediaId.isNotEmpty() && !container.mediaStore.has(it.mediaId) }
+                list.filter { it.kind == "media" && it.mediaId.isNotEmpty() && !container.hasLocalMedia(it.mediaId) }
                     .forEach { item ->
                         try {
                             container.media.ensureMedia(item.mediaId)
@@ -136,12 +135,12 @@ fun ChatScreen(container: AppContainer) {
                         }
                     }
                 val lastIncoming = list.lastOrNull { !it.outgoing && !it.recalled && it.kind == "text" }
-                if (container.prefs.readReceipts && lastIncoming != null &&
-                    lastIncoming.clientMsgId != container.prefs.lastReadMsgId
+                if (container.readReceipts && lastIncoming != null &&
+                    lastIncoming.clientMsgId != container.lastReadMsgId
                 ) {
                     container.message.sendRead(lastIncoming.clientMsgId)
                     container.message.flushOutbox()
-                    container.prefs.lastReadMsgId = lastIncoming.clientMsgId
+                    container.lastReadMsgId = lastIncoming.clientMsgId
                 }
                 list
             }
@@ -159,8 +158,7 @@ fun ChatScreen(container: AppContainer) {
     }
 
     LaunchedEffect(Unit) {
-        val stream = EventStream(
-            container.client,
+        val stream = container.eventStream(
             onData = { signal.trySend(Unit) },
             onConnected = { connected -> scope.launch { sseOnline = connected } },
         )
@@ -229,7 +227,7 @@ fun ChatScreen(container: AppContainer) {
                             onLongClick = { selected = it },
                             onRetry = { retry ->
                                 scope.launch {
-                                    container.outbox.reset(retry.clientMsgId)
+                                    container.message.retry(retry.clientMsgId)
                                     refreshMessages()
                                 }
                             },
@@ -246,7 +244,7 @@ fun ChatScreen(container: AppContainer) {
             input = input,
             onInput = {
                 input = it
-                container.prefs.chatDraft = it
+                container.chatDraft = it
             },
             onPickImage = { pickImage.launch("image/*") },
             onTakePhoto = { launchCamera() },

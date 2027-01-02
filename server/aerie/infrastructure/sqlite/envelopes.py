@@ -73,3 +73,12 @@ def get_peer_id(conn: sqlite3.Connection, pair_id: str, account_id: str) -> str 
     if row is None:
         return None
     return row["member_b_id"] if row["member_a_id"] == account_id else row["member_a_id"]
+
+
+def delete_for_account(conn: sqlite3.Connection, account_id: str) -> None:
+    """删除该账号参与的全部配对（含历史）下的信封；须在删除 pairs 行之前调用。"""
+    conn.execute(
+        "DELETE FROM envelopes WHERE pair_id IN ("
+        "SELECT id FROM pairs WHERE member_a_id=? OR member_b_id=?)",
+        (account_id, account_id),
+    )

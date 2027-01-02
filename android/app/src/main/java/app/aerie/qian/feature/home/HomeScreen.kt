@@ -78,7 +78,7 @@ fun HomeScreen(
     }
 
     // 与桌面小组件共用同一自然日口径（按当地日期），避免跨午夜/时区两处差一天
-    val days = daysTogether(container.prefs.pairedSince, System.currentTimeMillis(), ZoneId.systemDefault())
+    val days = daysTogether(container.pairedSince, System.currentTimeMillis(), ZoneId.systemDefault())
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = AerieSpacing.lg),
@@ -129,6 +129,6 @@ fun HomeScreen(
             Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
         }
         AerieSectionTitle(stringResource(R.string.home_anniversaries_title))
-        AnniversarySection(container.anniversaryStore)
+        AnniversarySection(container.anniversary)
     }
 }

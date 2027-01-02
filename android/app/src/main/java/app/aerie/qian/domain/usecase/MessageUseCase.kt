@@ -35,6 +35,9 @@ class MessageUseCase(
     /** 退出登录、重新配对或撤回后清空明文缓存，避免旧明文驻留内存。 */
     fun clearCache() = plainCache.clear()
 
+    /** 失败气泡点按重试：重置该条发件箱条目的退避与永久失败标记。 */
+    fun retry(clientMsgId: String) = outbox.reset(clientMsgId)
+
     fun cached(): List<ChatMessage> {
         val identity = vault.loadOrCreate()
         val me = prefs.accountId

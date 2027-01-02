@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
@@ -65,4 +66,10 @@ interface AerieApi {
 
     @GET("v1/media/{mediaId}")
     suspend fun downloadMedia(@Path("mediaId") mediaId: String): Response<ResponseBody>
+
+    @DELETE("v1/pair")
+    suspend fun dissolvePair(): Response<String>
+
+    @DELETE("v1/account/data")
+    suspend fun wipeAccountData(): Response<String>
 }

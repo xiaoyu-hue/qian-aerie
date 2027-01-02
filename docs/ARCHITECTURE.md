@@ -2,10 +2,10 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.1.1 |
+| 文档版本 | 1.2.0 |
 | 日期 | 2027-01-01 |
-| 状态 | 已按 1.1.1 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
-| 适用范围 | Android 客户端 v1.1.1、单进程后端 v1.1.1、构建与部署 |
+| 状态 | 已按 1.2.0 代码核对；未实现或顺延的部分标注「计划」或「未实现」 |
+| 适用范围 | Android 客户端 v1.2.0、单进程后端 v1.2.0、构建与部署 |
 
 ---
 
@@ -15,7 +15,7 @@
 
 由此产生四条硬约束，实施时不得突破：
 
-1. **分层单向依赖**：目标是展示层不直接碰数据库与网络，数据层不反向引用界面；当前仍有部分页面直接调用用例与存储，回收列入 1.2。
+1. **分层单向依赖**：展示层不直接访问网络客户端、偏好与存储对象，数据层不反向引用界面；页面层经 `AppContainer` 门面与用例访问，由护栏 `check_layers` 强制（1.2.0 完成回收）。
 2. **模块化但不碎片化**：Android 使用单个 Gradle 应用模块，内部按功能分包；后端使用单个 FastAPI 进程，内部按职责分包。不拆多模块、不拆微服务。
 3. **文件体量护栏**：单个源码文件 ≤ 300 行，Python 函数 ≤ 60 行；Kotlin 函数长度暂未纳入自动检查。单个 SQL 迁移文件只做一件事。CI 中执行体量检查，超限即失败。
 4. **不做超出两人规模的基础设施**：不引入消息队列、Redis、Kubernetes、服务网格、CRDT 引擎、完整 Signal 协议栈、服务端搜索或内容审核。
@@ -30,7 +30,7 @@
 │  Compose feature/*           │        └────────────────────────────────┘
 │  domain/* 用例 + core/*       │
 │  crypto / network / storage   │   HTTPS / Bearer（仅密文）
-│  本地文件：信封 / 发件箱 / 相册 │ ──────────────────────────────────┐
+│  本地存储：SQLite / KeyStore  │ ──────────────────────────────────┐
 └──────────────────────────────┘                                    ▼
                                        ┌──────────────────────────────────┐
                                        │ 单进程后端 FastAPI + SQLite(WAL)  │
@@ -45,21 +45,21 @@
                                              └───────────────────┘
 ```
 
-端到端边界：离开设备的所有字节一律为密文（密文信封、密文媒体文件、恢复密钥封装副本）。本机解密后的图片缓存（`files/media`）、拍照临时文件（`files/captures`）与待上传图片密文位于应用沙箱，属明文或密文落盘，见 ADR-009 及安全文档；客户端不使用 Room，本地数据存于 JSON 文件与 `AndroidKeyStore`。
+端到端边界：离开设备的所有字节一律为密文（密文信封、密文媒体文件、恢复密钥封装副本）。本机解密后的图片缓存（`files/media`）、拍照临时文件（`files/captures`）与待上传图片密文位于应用沙箱，属明文或密文落盘，见 ADR-009 及安全文档；客户端不使用 Room，消息信封、离线发件箱与相册收藏/隐藏存于原生 SQLite（`aerie.db`，1.2.0 起），密钥封装存于 `AndroidKeyStore`，偏好存于 `SharedPreferences`。
 
 ## 3. Android 客户端分层与目录
 
 ### 3.1 分层职责
 
-| 层 | 当前职责（1.1.1） | 允许依赖 | 与设计目标的差异 |
+| 层 | 当前职责（1.2.0） | 允许依赖 | 与设计目标的差异 |
 |---|---|---|---|
-| `feature/*` | Compose 页面、导航、交互反馈；`feature/widgets` 为 Glance 小组件与刷新工具；文案取 `strings.xml`，间距/字号用 `AerieSpacing` / `AerieSizes` / `AerieFontSizes` | `domain`、`core` | 部分页面仍直接调用 `container.client` / `outbox` / `album`（分层回收列入 1.2） |
+| `feature/*` | Compose 页面、导航、交互反馈；`feature/widgets` 为 Glance 小组件与刷新工具；文案取 `strings.xml`，间距/字号用 `AerieSpacing` / `AerieSizes` / `AerieFontSizes` | `domain`、容器门面 `AppContainer` | 已按 1.2.0 回收：页面层不直接访问网络客户端、偏好与存储对象，由护栏 `check_layers` 强制 |
 | `domain/usecase` | 用例与业务规则 | `core`、`kotlinx.coroutines` | 直接依赖 Android 存储与网络封装，不是纯 Kotlin |
 | `data` | WorkManager 发件箱补传 | `core`、`domain` | 目前仅 `OutboxWorker` |
 | `core` | 加密、网络、存储、媒体、设计系统 | 同层内部有限互引 | 无反向依赖 `feature` |
-| `ui` | 应用外壳、底部导航与返回键处理 | `feature`、`domain` | — |
+| `ui` | 应用外壳、底部导航与返回键处理 | `feature`、容器门面 | — |
 
-依赖注入使用手写 `AppContainer`，未引入 Hilt 与 Room（见 ADR-011）；界面文案集中在 `res/values/strings.xml`（Compose 用 `stringResource`，非 Composable 回调用 `LocalResources.current`，Glance 用 `context.getString`），领域层只返回结构化结果（如 `ContactAgo`），不拼接展示文案。
+依赖注入使用手写 `AppContainer`，本地存储使用原生 `SQLiteOpenHelper`，未引入 Hilt 与 Room（见 ADR-011）；容器对外提供门面（`signedIn`/`paired`/`serverUrl`/`email`/`recoveryBackedUp`/`readReceipts`/`chatDraft`/`lastReadMsgId`/`hasLocalMedia`/`eventStream`）与 `dissolvePair`/`wipeAccount`/`exportBackup`/`wipeSummary` 方法；界面文案集中在 `res/values/strings.xml`（Compose 用 `stringResource`，非 Composable 回调用 `LocalResources.current`，Glance 用 `context.getString`），领域层只返回结构化结果（如 `ContactAgo`），不拼接展示文案。
 
 ### 3.2 目录结构
 
@@ -75,6 +75,7 @@ android/
         │   └── java/app/aerie/qian/
         │       ├── AerieApp.kt / AppContainer.kt / MainActivity.kt
         │       ├── core/
+        │       │   ├── backup/       BackupFormat（.aeriebackup 加密容器与读回校验）
         │       │   ├── crypto/       HpkeCipher / IdentityKey / KeyStoreVault / MediaCipher /
         │       │   │                 PairingVerifier / RecoveryCipher / RecoveryPhrase / Bip39Words
         │       │   ├── designsystem/ Color / Type / Shape / Motion / Theme / component/Components.kt
@@ -82,20 +83,21 @@ android/
         │       │   ├── network/      AerieApi / AerieClient / EventStream / Json / Redaction
         │       │   ├── debug/       DebugTools 接缝（实现在 debug 源集）
         │       │   ├── security/    IntegrityCheck（启动签名指纹校验，防重打包）/ PowSolver
-        │       │   ├── storage/      AlbumStore / AnniversaryStore / EnvelopeStore / MediaStore / Outbox / Preferences
+        │       │   ├── storage/      AerieDatabase（SQLiteOpenHelper）/ AlbumStore / AnniversaryStore /
+        │       │   │                 EnvelopeStore / MediaStore / Outbox / Preferences
         │       │   └── ErrorMessage.kt
         │       ├── data/OutboxWorker.kt
         │       ├── domain/usecase/   AuthUseCase / PairUseCase / RecoveryUseCase / MessageUseCase /
-        │       │                     MediaMessageUseCase / AlbumUseCase / ChatModels / OutboxProjection /
-        │       │                     PlainCache
+        │       │                     MediaMessageUseCase / AlbumUseCase / AnniversaryUseCase / ExportUseCase /
+        │       │                     ChatModels / OutboxProjection / PlainCache
         │       ├── feature/          auth / pairing / home / chat / album / settings / widgets
         │       └── ui/AerieShell.kt
         ├── debug/                   调试源集：DebugAerieApp / RealDebugTools / NetworkCapture /
         │                            DebugAlbumSeeder 与调试资源（不进入 Release）
-        └── test/                    单元测试（93 项，含 Robolectric Compose 界面测试）
+        └── test/                    单元测试（105 项，含 Robolectric Compose 界面测试）
 ```
 
-说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。无通知模块、无独立 `domain/model` 与 `di/` 包。
+说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。1.2.0 新增 `core/storage/AerieDatabase` 与 `core/backup/BackupFormat`，`feature/settings` 增加数据与关系分组（导出加密备份、解除配对、彻底清除）。无通知模块、无独立 `domain/model` 与 `di/` 包。
 
 **反例对照**：原项目 `MainActivity.java` 1522 行同时负责 WebView、相机、定位、通知、小组件与文件保存；栖安把对应职责拆到 `feature/*` 与 `core/*`，`MainActivity.kt` 预期不超过 60 行。
 
@@ -128,10 +130,10 @@ server/
     │   ├── deps.py / errors.py / body_limit.py / rate_limit.py
     │   ├── auth_routes.py / pair_routes.py / envelope_routes.py
     │   ├── media_routes.py / event_routes.py / recovery_routes.py
-    │   └── health_routes.py
+    │   ├── account_routes.py / health_routes.py
     ├── application/
     │   ├── auth_service.py / pair_service.py / envelope_service.py
-    │   ├── media_service.py / recovery_service.py / pow_service.py
+    │   ├── media_service.py / recovery_service.py / pow_service.py / account_service.py
     ├── domain/rules.py
     └── infrastructure/
         ├── event_bus.py / security.py
@@ -141,7 +143,7 @@ server/
             └── migrations/0001_init.sql … 0005_pair_join_attempts.sql
 ```
 
-`data/` 运行期目录包含 `aerie.db`、`blob/`、`logs/`，整体打包即完整备份。所有上传内容在服务端只按不透明字节处理，不判断文件类型、不生成缩略图、不做图片转码。`tests/` 含 83 项后端单元测试（`envpatch.py` 负责测试环境变量快照与恢复）。
+`data/` 运行期目录包含 `aerie.db`、`blob/`、`logs/`，整体打包即完整备份。所有上传内容在服务端只按不透明字节处理，不判断文件类型、不生成缩略图、不做图片转码。`tests/` 含 87 项后端单元测试（`envpatch.py` 负责测试环境变量快照与恢复）。
 
 ## 5. 数据模型
 
@@ -313,6 +315,8 @@ envelope {
 | GET | `/v1/pair/peer-key` | 取对方公钥 | 待确认阶段返回 `public_key`, `expires_at` |
 | POST | `/v1/pair/confirm` | 确认 6 表情一致 | `confirmed: true`；两端都确认后才写 `pairs`；已建立配对时幂等返回 active |
 | GET | `/v1/pair/state` | 查询配对状态 | `unpaired` / `pending` / `active`（active 附 `pair_id` 与 `peer_public_key`） |
+| DELETE | `/v1/pair` | 解除配对 | Bearer；把当前 active 配对置为 `dissolved` 并清除该账号相关待确认码 → `{"status":"unpaired","dissolved":bool}`；历史密文保留，可重新配对 |
+| DELETE | `/v1/account/data` | 彻底清除账号数据 | Bearer；删除该账号相关信封、媒体记录与磁盘 `.bin` 文件、配对关系、待确认码、配对码计错、设备公钥与恢复备份；账号保留可重新登录 → `{"ok":true}` |
 | PUT | `/v1/keys/backup` | 上传恢复密钥封装副本 | `public_key`, `wrapped_private_key`, `kdf_params`, `schema_version`；公钥冲突返回 409（Base64 解码后按字节比较） |
 | GET | `/v1/keys/backup` | 拉取恢复密钥封装副本 | 同结构；无备份时返回 404 `no_backup` |
 | GET | `/v1/events` | SSE 新信封提醒 | 只推 `{"type":"new_envelope","id":N}`，20 秒心跳；流开始前短连接鉴权；**单账号最多 3 条连接**，超限时服务端断开最旧一条（`EVICT` 哨兵） |
@@ -326,7 +330,7 @@ envelope {
 
 **投递机制**：客户端优先保持 SSE 长连接（服务端单进程内存事件总线广播新信封 ID）；网络代理断连或 SSE 不可用时，退化为 30 秒间隔的 `GET /v1/envelopes?since=N` 轮询；SSE 在线时保留 300 秒兜底轮询。两者共用同一 `since` 游标，重连后自动补齐遗漏，不需要 Redis 或消息队列。
 
-**限流**：内存滑动窗口，按路由分组配置（`interfaces/rate_limit.py` 的 `RULES`）：登录 10 次/分/IP；注册 10 次/分/IP；`GET /v1/auth/challenge` 60 次/分/IP；refresh 30 次/分/IP；配对接口 30 次/分/IP；logout 30 次/分（按账号）；信封写/读 120 次/分（按账号）；媒体上传 60 次/分、下载 180 次/分（按账号）；SSE 建连 30 次/分（按账号）。「按账号」以 Bearer 令牌的 SHA-256 分桶，无令牌时回退 IP；超限返回 429 `rate_limited`。`AERIE_RATE_LIMIT_ENABLED=0` 可关闭；单进程内存计数，重启清零。
+**限流**：内存滑动窗口，按路由分组配置（`interfaces/rate_limit.py` 的 `RULES`）：登录 10 次/分/IP；注册 10 次/分/IP；`GET /v1/auth/challenge` 60 次/分/IP；refresh 30 次/分/IP；配对接口 30 次/分/IP；`DELETE /v1/pair` 30 次/分（按账号）；logout 30 次/分（按账号）；`DELETE /v1/account/data` 10 次/分（按账号）；信封写/读 120 次/分（按账号）；媒体上传 60 次/分、下载 180 次/分（按账号）；SSE 建连 30 次/分（按账号）。「按账号」以 Bearer 令牌的 SHA-256 分桶，无令牌时回退 IP；超限返回 429 `rate_limited`。`AERIE_RATE_LIMIT_ENABLED=0` 可关闭；单进程内存计数，重启清零。
 
 ## 8. 客户端状态流
 
@@ -336,21 +340,21 @@ envelope {
       ▼
 UseCase：构造 client_msg_id / aad，HPKE 加密（对方公钥 + 自己公钥）
       │
-      ├─► 立即写入本地发件箱 outbox.json（密文）──► UI 乐观更新（发送中）
+      ├─► 立即写入本地发件箱（SQLite outbox 表，密文）──► UI 乐观更新（发送中）
       │
       ▼
 flushOutbox（聊天页/相册触发 + OutboxWorker 联网补传）
       │
-      ├─ 成功 → 写入信封文件，状态「已读 / 无标记」并移出发件箱
+      ├─ 成功 → 写入本地信封表（SQLite），状态「已读 / 无标记」并移出发件箱
       ├─ 可重试失败（网络/5xx/429）→ 指数退避（2^n 秒，上限 60 秒），队列按序等待
       └─ 永久失败（4xx，401/408/429 除外）→ 标记「发送失败，点击重试」，不阻塞后续消息
 
 [接收方向]
-SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 拉取密文信封 → 写入本地信封文件 → 解密 → UI 渲染
+SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 拉取密文信封 → 写入本地信封表（SQLite）→ 解密 → UI 渲染
       └─► 拉取后发送已读回执信封（可在设置关闭）；消息落盘后刷新桌面小组件
 ```
 
-发送态在代码中为字符串：`sending`（发件箱中的待发/重试条目）、`failed`（永久失败，等待手动重试）；无独立 `delivered` 送达态与送达回执，已读通过 `read` 回执信封按上界标记。所有队列条目带幂等键 `client_msg_id`，进程被杀后从 `outbox.json` 恢复，不依赖内存队列。
+发送态在代码中为字符串：`sending`（发件箱中的待发/重试条目）、`failed`（永久失败，等待手动重试）；无独立 `delivered` 送达态与送达回执，已读通过 `read` 回执信封按上界标记。所有队列条目带幂等键 `client_msg_id`，进程被杀后从 SQLite 发件箱表恢复，不依赖内存队列。
 
 ## 9. 构建、签名与发布
 
@@ -358,7 +362,7 @@ SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 
 - **CI**：GitHub Actions 执行护栏检查、Android 编译/单元测试/`lintDebug`、后端单元测试与 `coverage` 覆盖率门槛（≥ 85%）、Compose 配置校验与 Docker 镜像构建 + 健康检查冒烟；签名 Release APK 由维护者在本地用正式 keystore 构建（产物 `qian.app.apk`）并附到 GitHub Release；
 - **签名**：正式 keystore 路径与口令只保存在本机 `~/.gradle/gradle.properties` 或环境变量中，不进仓库、不进日志；Android 版本号定义在 `android/app/build.gradle.kts`，服务端版本号定义在 `server/aerie/__init__.py`（`/v1/health` 不返回）；
 - **更新**：客户端尚未实现版本更新提示（1.2 计划）；`/v1/health` 只返回 `{"ok":true}`，不暴露版本号；
-- **管理后台**：1.0.1 已移除管理后台容器与 `/admin/health` 路由；账号封禁、审计日志与数据导出功能未实现（审计日志与数据导出在 1.2 规划中）。
+- **管理后台**：1.0.1 已移除管理后台容器与 `/admin/health` 路由；账号封禁、审计日志与服务端管理端数据导出未实现（审计日志在 1.2 规划中；客户端已提供本地加密备份导出与彻底清除）。
 
 ## 10. 架构决策记录（ADR）
 
@@ -374,7 +378,7 @@ SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 
 | ADR-008 | 不做 CRDT，采用单主时间线 + 幂等 UUID | 两人、一台服务器，不存在多主并发写入冲突；CRDT 会显著抬高存储与恢复复杂度 | 完全离线双端各自写入后，联网按服务端信封顺序收敛 |
 | ADR-009 | 私钥由 KeyStore AES 封装，本地只存密文信封 | API 26–30 不支持 JCA X25519，统一用 Tink X25519 生成密钥对、KeyStore AES-GCM 封装私钥落盘（见 `KeyStoreVault`）；私钥明文仅在内存；解密后的图片缓存与拍照临时文件作为明文落在应用沙箱 | 本地无 Room；换机恢复依赖恢复密钥封装副本 |
 | ADR-010 | 不做服务端全文搜索与网页版 | 服务端没有密钥，物理上无法提供；强行实现只能削弱加密 | 搜索能力限本地已解密消息与照片元数据 |
-| ADR-011 | 用手动 `AppContainer`，暂不引入 Room/Hilt/KSP | KSP 稳定版与 Kotlin 2.5.0 不匹配，Room 与 Hilt 均依赖 KSP；当前用纯 Kotlin 密文文件存储与手动依赖容器 | 1.0.1 仍未迁移；信封/发件箱/相册为 JSON 文件，消息量上千后开销线性增长，迁移 SQLite 列入 1.1 |
+| ADR-011 | 用手动 `AppContainer`，暂不引入 Room/Hilt/KSP | KSP 稳定版与 Kotlin 2.5.0 不匹配，Room 与 Hilt 均依赖 KSP；用原生 `SQLiteOpenHelper` 与手动依赖容器 | 1.1.x 前信封/发件箱/相册为 JSON 文件，消息量上千后开销线性增长；1.2.0 已迁原生 SQLite（仍不引入 Room/Hilt），旧 JSON 首次启动自动迁移 |
 | ADR-012 | 后端写用例在返回前显式 `conn.commit()` | FastAPI 生成器依赖退出发生在响应发送之后，客户端紧随其后的请求可能读到未提交数据；提交必须在响应构造前完成，SSE 事件也必须在提交后发布 | 每个写用例多一行显式提交，但根除了读写竞态 |
 | ADR-013 | 信封附 `self_ciphertext` 自留密文 | HPKE 用对方公钥加密，发送方自身无法解开已发密文；若不同时保存一份自己可解的同文副本，卸载换机后己方历史无法还原 | 单条信封密文体积约翻倍，两人体量可忽略；服务端仍不可读 |
 | ADR-014 | SSE 端点在流开始前短连接鉴权 | 若沿用 `get_db` 生成器依赖，长连接会一直占用 SQLite 句柄；并发订阅会耗尽连接并引发跨线程使用错误 | 鉴权逻辑与常规依赖重复数行，统一封装为 `_authenticate` |
@@ -385,6 +389,7 @@ SSE 新信封 ID（在线时 300 秒兜底轮询）/ 断线后 30 秒轮询 → 
 | ADR-019 | 防滥用三件套：注册门禁 + PoW 人机验证（1.1.1） | 调研 ALTCHA/Cap/mCaptcha/Anubis 后选型：原生 Android 客户端无浏览器，纯 Web widget 方案不适用；采用 ALTCHA v2 协议（MIT、无第三方追踪、HMAC 签名挑战无状态）自托管，`altcha` Python 库服务端 + 纯 Kotlin 求解器客户端；注册门禁（open/invite/closed）补齐批量注册缺口；默认全关向后兼容，开启 PoW 需先升级客户端 |
 | ADR-020 | 代理信任边界默认收紧、SSE 会话复查与单账号连接上限（1.1.1） | 第三轮攻击发现：`--forwarded-allow-ips=127.0.0.1,172.16.0.0/12` 下 Docker 端口映射让所有请求源落入网桥网段，uvicorn 会信任任意 XFF，裸暴露 8000 时可逐 IP 分桶绕过限流；改为默认信任 `127.0.0.1`（忽略 XFF，安全优先），反代部署用 `AERIE_TRUSTED_PROXY_IPS` 显式放开并由护栏锁定默认值；SSE 长连接补会话复查（登出/轮换后断流），单账号最多 3 条连接并断开最旧 |
 | ADR-021 | 账号级配对码计错、写接口按账号限流、统一错误体与存储水位（1.1.1） | 代码审查发现：配对码错误会作废他人的待用码（可被恶意利用）；写接口只有 IP 限流且可被多连接绕过；`HTTPException`/404 返回 `{detail}` 与业务错误 `{code,message}` 不一致；媒体无全局上限可被拖满磁盘 | 配对错误按请求账号计并在 5 次后锁定 15 分钟（`pair_join_attempts` 表，不触碰任何待用码）；信封与媒体的写/读按 Bearer 令牌 SHA-256 分桶限流；所有错误统一 `{code,message}`（客户端兼容读取 `detail` 过渡）；新增全局媒体配额（默认 10 GB）与 512 MB 磁盘剩余保护（507 `storage_full`） |
+| ADR-022 | 本地存储迁 SQLite、分层回收、解除配对/彻底清除与加密备份（1.2.0） | 隐私三件套需要事务化删除与可校验的离线备份；SQLite 用原生 `SQLiteOpenHelper`（`aerie.db` 版本 1，表 `envelopes`/`outbox`/`album_flags`）避免引入 KSP 依赖，旧 JSON 启动时在事务内迁入并改名 `.migrated`，损坏文件改名 `.bad` 不阻塞启动；发件箱文件密钥只存 KeyStore 封装值；页面层改走容器门面与用例，护栏 `check_layers` 强制。服务端 `DELETE /v1/pair` 把配对置 `dissolved` 并清待确认码（沿用 `pairs` 唯一 active 触发器，历史密文保留）；`DELETE /v1/account/data` 在单事务内删除该账号相关信封、媒体记录、配对、待确认码、计错、设备公钥与恢复备份，提交后再删磁盘 `.bin`（只接受目录内文件名，拒绝路径穿越），账号本身保留。备份包 `.aeriebackup` 为 `AERIEBK1`+版本+12 字节 IV+长度+AES-256-GCM 密文与 16 字节 tag，密钥由 24 词经既有 BIP-39 种子派生，流式加密条目（照片在前、`manifest.json` 在末），导出后立即读回校验格式、口令、完整性、照片数与清单一致 | 备份包导入恢复与冲突合并留待后续版本；解除配对不删云端密文（对方仍可读取历史）；彻底清除只清被清除账号参与的配对，对方的设备公钥保留；备份安全性完全依赖 24 词助记词 |
 
 ## 11. 与旧项目的对照
 

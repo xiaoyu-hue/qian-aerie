@@ -90,7 +90,7 @@ fun AlbumScreen(
             runCatching {
                 container.message.flushOutbox()
                 val list = container.message.pull()
-                list.filter { it.kind == "media" && it.mediaId.isNotEmpty() && !container.mediaStore.has(it.mediaId) }
+                list.filter { it.kind == "media" && it.mediaId.isNotEmpty() && !container.hasLocalMedia(it.mediaId) }
                     .forEach { item -> runCatching { container.media.ensureMedia(item.mediaId) } }
             }
         }
