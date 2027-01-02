@@ -136,7 +136,7 @@ flowchart LR
 | 1.4.0（已交付） | 位置共享（前台服务 + 原生 `LocationManager`、粗化坐标与常用地点摘要、显式精确授权、一键暂停、免打扰时段、可配置瓦片地图）、相册「有定位」筛选、服务端独立覆盖式 `presence` 密文通道 |
 | 1.4.1（已交付） | 第四次模拟攻击后的安全加固：按账号 ID 限流（刷新令牌不重置）、位置状态 AAD 绑定配对上下文（服务端强校验 + 客户端本地期望值解密）、常用地点与聊天草稿经 KeyStore 封装落盘、瓦片模板内网黑名单补全且禁跟随重定向、PIN 常数时间比较 |
 | 1.5.0（已交付） | 导入加密备份（流式验证 GCM 与身份公钥后去重合并，不覆盖现有数据）、崩溃日志脱敏（仅本机落盘，不记录异常 message） |
-| 1.2（计划中） | 无内容推送（极光 JPush + 厂商通道）与锁屏提醒；版本更新提示；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
+| 计划中 | 无内容推送（极光 JPush + 厂商通道）与锁屏提醒；版本更新提示；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
 | 暂不计划 | 群聊、陌生人社交、公开动态；iOS / Web 客户端；语音消息与音视频通话（PRD 曾列为延后项，尚未排期）；「一起听 / 一起看」 |
 
 ## 安全与加密模型
@@ -362,7 +362,7 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 | 模拟器仪器冒烟 | 真实 Android 14 运行时（API 34 精简镜像 + KVM），启动登录页、切换注册页并导出截图产物 | 见 `.github/workflows/ci.yml` 的 `emulator` 作业 |
 | Docker 冒烟 | `docker compose config` 校验 + 镜像构建 + 容器健康检查（CI 同步执行） | 见 `.github/workflows/ci.yml` 的 `docker` 作业 |
 
-日常自动化检查由 GitHub Actions 五个作业执行：护栏、后端 93 项（覆盖率门槛 85%）、Android 150 项单元测试 + Roborazzi 视觉基线校验 + lintDebug、Docker 构建与健康检查冒烟，以及模拟器作业（Android 14 精简镜像 + KVM 加速，运行仪器冒烟测试并导出登录页截图产物）。1.0.0 发布前的 24 项端到端断言结果随 `v1.0.0` 标签与 Release 留档。真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
+日常自动化检查由 GitHub Actions 五个作业执行：护栏、后端 93 项（覆盖率门槛 85%）、Android 150 项单元测试 + Roborazzi 视觉基线校验 + lintDebug、Docker 构建与健康检查冒烟，以及模拟器作业（Android 14 精简镜像 + KVM 加速，运行仪器冒烟测试并导出登录页截图产物）。1.0.0 发布前的 24 项端到端断言结果随 `v1.0.0` 标签与 Release 留档。真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在计划中。
 
 ## 版本与路线图
 
@@ -378,7 +378,7 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 - **1.4.0（2027-01-02）**：位置共享（前台服务 + 原生 `LocationManager`，60 秒间隔；默认 500 米粗化坐标与常用地点文字摘要，精确坐标需显式授权；一键暂停并加密通知对方；免打扰时段自动暂停；可配置瓦片地图与无底图降级）；服务端新增 `PUT/GET /v1/presence` 覆盖式状态通道与迁移 `0006_presence.sql`（不积累轨迹、不进消息信封与备份）；相册新增「有定位」筛选与拍照位置标记；测试后端 91、Android 140。
 - **1.4.1（2027-01-02）**：第四次模拟攻击修复：按账号 ID 限流（消除刷新令牌重置额度）、位置状态 AAD 绑定配对上下文（服务端强校验 + 客户端本地期望值解密）、常用地点与聊天草稿经 KeyStore 封装落盘（旧明文自动迁移）、瓦片模板内网黑名单补全且禁止跟随重定向、应用锁 PIN 常数时间比较；测试后端 93、Android 142。
 - **1.5.0（2027-01-02）**：导入加密备份（`core/backup/BackupReader` 流式读取，先验证 GCM 标记、清单条目数与身份公钥，再按 `client_msg_id` / id 去重合并加密信封、照片、相册标记与纪念日，不覆盖既有数据）；崩溃日志脱敏（`core/security/CrashLog` 仅本机落盘，不记录异常 message，替换 URL/邮箱/令牌/长编码串）；测试后端 93、Android 150。
-- **1.2（计划中）**：无内容推送与锁屏提醒；版本更新提示、真机无障碍与厂商 ROM 实测、2000 张照片内存峰值采集。
+- **计划中**：无内容推送与锁屏提醒；版本更新提示、真机无障碍与厂商 ROM 实测、2000 张照片内存峰值采集。
 
 更细的任务拆分与验收标准见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)。历史变更逐条记录在 [CHANGELOG.md](CHANGELOG.md)。
 
