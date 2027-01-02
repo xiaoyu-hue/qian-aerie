@@ -79,9 +79,10 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
         get() = prefs.getBoolean("recovery_backed_up", false)
         set(value) = prefs.edit { putBoolean("recovery_backed_up", value) }
 
+    /** 未发送草稿可能含私密正文，与令牌一样经 KeyStore 封装后落盘。 */
     var chatDraft: String
-        get() = prefs.getString("chat_draft", "").orEmpty()
-        set(value) = prefs.edit { putString("chat_draft", value) }
+        get() = readSealed("chat_draft_sealed", "chat_draft", "")
+        set(value) = writeSealed("chat_draft_sealed", "chat_draft", value)
 
     var readReceipts: Boolean
         get() = prefs.getBoolean("read_receipts", true)
@@ -151,9 +152,10 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
         get() = prefs.getString("tile_template", "").orEmpty()
         set(value) = prefs.edit { putString("tile_template", value.trim()) }
 
+    /** 常用地点含家庭/单位精确坐标，经 KeyStore 封装后落盘，不存明文。 */
     var placesJson: String
-        get() = prefs.getString("places_json", "[]").orEmpty()
-        set(value) = prefs.edit { putString("places_json", value) }
+        get() = readSealed("places_sealed", "places_json", "[]")
+        set(value) = writeSealed("places_sealed", "places_json", value)
 
     /** 解除配对：清掉配对关系与对话现场（草稿、已读游标），保留会话与历史密文。 */
     fun clearPairing() {
@@ -162,6 +164,7 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
             remove("peer_public_key")
             remove("paired_since")
             remove("chat_draft")
+            remove("chat_draft_sealed")
             remove("last_read_msg_id")
             remove("location_paused")
         }
@@ -189,6 +192,35 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
             remove("quiet_end_minute")
             remove("tile_template")
             remove("places_json")
+            remove("chat_draft_sealed")
+            remove("places_sealed")
+        }
+    }
+
+    private fun readSealed(sealedKey: String, legacyKey: String, fallback: String): String {
+        val sealed = prefs.getString(sealedKey, "").orEmpty()
+        if (sealed.isNotEmpty()) {
+            val value = runCatching {
+                String(vault.openBytes(Base64.decode(sealed, Base64.NO_WRAP)), Charsets.UTF_8)
+            }.getOrNull()
+            if (value != null) return value
+        }
+        val legacy = prefs.getString(legacyKey, "").orEmpty()
+        if (legacy.isNotEmpty()) {
+            writeSealed(sealedKey, legacyKey, legacy)
+        }
+        return legacy.ifEmpty { fallback }
+    }
+
+    private fun writeSealed(sealedKey: String, legacyKey: String, value: String) {
+        if (value.isEmpty()) {
+            prefs.edit { remove(legacyKey); remove(sealedKey) }
+        } else {
+            val encoded = Base64.encodeToString(
+                vault.sealBytes(value.toByteArray(Charsets.UTF_8)),
+                Base64.NO_WRAP,
+            )
+            prefs.edit { putString(sealedKey, encoded); remove(legacyKey) }
         }
     }
 }

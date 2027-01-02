@@ -82,6 +82,12 @@ class LocationCodecTest {
         assertFalse(LocationCodec.validTileTemplate("https://localhost/{z}/{x}/{y}"))
         assertFalse(LocationCodec.validTileTemplate("https://127.0.0.1/{z}/{x}/{y}"))
         assertFalse(LocationCodec.validTileTemplate("https://192.168.1.9/{z}/{x}/{y}"))
+        assertFalse(LocationCodec.validTileTemplate("https://172.16.0.5/{z}/{x}/{y}"))
+        assertFalse(LocationCodec.validTileTemplate("https://169.254.169.254/{z}/{x}/{y}"))
+        assertFalse(LocationCodec.validTileTemplate("https://[::1]/{z}/{x}/{y}"))
+        assertFalse(LocationCodec.validTileTemplate("https://2130706433/{z}/{x}/{y}"))
+        assertFalse(LocationCodec.validTileTemplate("https://tiles.example.com:8443/{z}/{x}/{y}"))
+        assertFalse(LocationCodec.validTileTemplate("https://tiles.example.local/{z}/{x}/{y}"))
         assertEquals(
             "https://tiles.example.com/12/3400/1700.png",
             LocationCodec.tileUrl("https://tiles.example.com/{z}/{x}/{y}.png", 12, 3400, 1700),

@@ -31,7 +31,7 @@ import okhttp3.Request
 
 private const val TILE_PX = TileMath.TILE_PX
 private val tileCache = LruCache<String, okhttp3.ResponseBody>(96)
-private val http = OkHttpClient()
+private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
 
 private suspend fun loadTile(url: String, key: String): androidx.compose.ui.graphics.ImageBitmap? =
     withContext(Dispatchers.IO) {

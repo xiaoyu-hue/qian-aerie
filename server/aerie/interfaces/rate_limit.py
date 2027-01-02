@@ -1,7 +1,7 @@
 # Copyright 2027 xiaoyu-hue
 # SPDX-License-Identifier: Apache-2.0
 
-"""轻量内存限流：登录/注册/配对按 IP，已认证读写接口按账号（无令牌回退 IP）。"""
+"""轻量内存限流：登录/注册/配对按 IP，已认证读写接口按账号 ID（刷新令牌不重置）。"""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ import hashlib
 import json
 import time
 from collections import defaultdict, deque
+
+from aerie.infrastructure.sqlite import accounts
 
 # (方法, 路径前缀, 窗口秒数, 窗口内最大请求数, 是否按账号)
 RULES: tuple[tuple[str, str, int, int, bool], ...] = (
@@ -41,19 +43,37 @@ def _client_ip(scope) -> str:
     return client[0] if client else "unknown"
 
 
-def _account_key(scope) -> str | None:
-    """从 Authorization 头取令牌哈希作为账号维度限流键（不落原文）。"""
+def _bearer_token(scope) -> str | None:
     for name, value in scope.get("headers", ()):
         if name.lower() != b"authorization":
             continue
         text = value.decode("latin-1", "ignore").strip()
-        if not text.startswith("Bearer "):
-            return None
-        token = text[7:].strip()
-        if not token:
-            return None
-        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+        if text.startswith("Bearer "):
+            token = text[7:].strip()
+            if token:
+                return token
     return None
+
+
+def _account_key(scope) -> str | None:
+    """按账号 ID 分桶：刷新/重新登录取得新令牌后仍共享同一限流额度。
+
+    令牌在中间件层尚未经过路由鉴权，因此直接查 sessions 表取 account_id
+    （无效令牌回退令牌哈希，避免伪造令牌占用他人额度）。
+    """
+    token = _bearer_token(scope)
+    if token is None:
+        return None
+    app = scope.get("app")
+    if app is not None and hasattr(app.state, "db"):
+        try:
+            with app.state.db.connect() as conn:
+                session = accounts.find_session(conn, token)
+            if session is not None:
+                return f"acct:{session['account_id']}"
+        except Exception:
+            pass
+    return f"tok:{hashlib.sha256(token.encode('utf-8')).hexdigest()}"
 
 
 class RateLimitMiddleware:
@@ -77,7 +97,7 @@ class RateLimitMiddleware:
             return
         prefix, window, limit, by_account = rule
         account = _account_key(scope) if by_account else None
-        bucket = f"acct:{account}" if account else f"ip:{_client_ip(scope)}"
+        bucket = account if account else f"ip:{_client_ip(scope)}"
         now = time.monotonic()
         key = (bucket, prefix)
         hits = self._hits[key]

@@ -159,7 +159,7 @@ class LocationUseCase(
                     IdentityKey.fromBase64(cipher),
                     identity.privateKey,
                     identity.publicKey,
-                    obj.optString("aad", aad()),
+                    aad(),
                 ),
                 Charsets.UTF_8,
             )

@@ -4,6 +4,7 @@
 package app.aerie.qian.core.security
 
 import android.content.Context
+import java.security.MessageDigest
 import android.util.Base64
 import androidx.biometric.BiometricManager
 import app.aerie.qian.core.crypto.KeyStoreVault
@@ -69,7 +70,7 @@ class AppLock(private val prefs: Preferences, private val vault: KeyStoreVault) 
         val stored = runCatching {
             String(vault.openBytes(Base64.decode(sealed, Base64.NO_WRAP)), Charsets.UTF_8)
         }.getOrNull()
-        return if (stored != null && stored == pin) {
+        return if (stored != null && MessageDigest.isEqual(stored.toByteArray(Charsets.UTF_8), pin.toByteArray(Charsets.UTF_8))) {
             _attempts.value = 0
             cooldownStartMs = 0L
             true

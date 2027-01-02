@@ -1,5 +1,31 @@
 # 更新记录
 
+## [1.4.1] - 2027-01-02（Android `versionName` 1.4.1 / `versionCode` 8，服务端 `__version__` 1.4.1）
+
+### 安全加固（第四次模拟攻击修复）
+
+- **【P2】按账号 ID 限流**：`interfaces/rate_limit.py` 原按 `sha256(Bearer token)` 分桶，刷新令牌或重新登录即可重置额度（实测同一账号 31 次请求放行 30 次 → 刷新 → 再放行 30 次，突破 30 次/分）。改为查 `sessions` 表取 `account_id` 作为桶键，无效令牌回退令牌哈希、无令牌回退 IP；刷新与重新登录不再重置额度。
+- **【P3】位置状态 AAD 上下文绑定**：服务端 `presence_service.submit` 强制 `aad == v1|<pair_id>|<sender_id>|presence|current`（此前仅校验格式，实测伪造上下文 AAD 被接受并下发）；客户端 `LocationUseCase.peerPresence()` 改为用本地计算的期望 AAD 解密，忽略服务端返回值（纵深防御）。
+- **【P3】私密偏好 KeyStore 封装**：`Preferences` 的 `placesJson`（常用地点精确坐标与名称）与 `chatDraft`（未发送草稿）改经 AndroidKeyStore AES-GCM 封装落盘（`places_sealed` / `chat_draft_sealed`），旧明文首次读取自动迁移并删除原键；`clearPairing` / `clearSession` 同步清理新旧键。
+- **【P3】瓦片模板内网黑名单与重定向**：`LocationCodec.validTileTemplate` 增拒 `172.16/12`、`169.254.169.254`、`0.0.0.0`、`::1`/`[::1]`、整数 IP、IPv6 ULA/链路本地、`.local`/`.localhost` 与非 80/443 端口；`TileMap` 关闭 OkHttpClient 重定向跟随，防 302 跳内网。
+- **【P3】PIN 常数时间比较**：`AppLock.verifyPin` 改用 `MessageDigest.isEqual`。
+
+### 测试
+
+- 后端单元测试 91 → 93 项：新增 `test_presence.test_presence_rejects_aad_outside_pair_context` 与 `test_rate_limit_account.test_refresh_token_does_not_reset_account_bucket`（覆盖率 91%）。
+- Android 单元测试 140 → 142 项：新增 `PreferencesSealedTest` 2 项（密封落盘与旧明文迁移），扩展 `LocationCodecTest` 7 个内网模板绕过断言。
+- 修复后本地生产路径靶场复验 26 项攻击断言全部拦截；`verifyRoborazziDebug`、`lintDebug` 与护栏通过。
+
+### 文档
+
+- README、ARCHITECTURE（含 ADR-025）、SECURITY_AND_PRIVACY、TESTING_AND_ACCEPTANCE（2.1）、PRD、IMPLEMENTATION_PLAN、DESIGN_SYSTEM、RELEASE_SIGNING、CONTRIBUTING、SECURITY、CHANGELOG 同步 1.4.1；第四次攻击报告仅本地留档不入库。
+
+### 升级注意
+
+- 服务端无数据库迁移；旧客户端不受影响，升级客户端后自动获得新的本地封装与 AAD 校验。
+- 从 1.4.0 覆盖安装：常用地点与聊天草稿旧明文首次读取时自动迁移为 KeyStore 封装并删除原键，原有聊天、相册、应用锁 PIN 与位置配置均保留。
+- 瓦片模板若使用非 80/443 端口的自建服务，需改用 80/443 或留空使用坐标网格。
+
 ## [1.4.0] - 2027-01-02（Android `versionName` 1.4.0 / `versionCode` 7，服务端 `__version__` 1.4.0）
 
 ### 新增

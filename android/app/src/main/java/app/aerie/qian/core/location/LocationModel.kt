@@ -111,10 +111,23 @@ object LocationCodec {
         val value = template.trim()
         if (!value.startsWith("https://")) return false
         if (!value.contains("{z}") || !value.contains("{x}") || !value.contains("{y}")) return false
-        val host = runCatching { java.net.URI(value.replace("{z}", "1").replace("{x}", "1").replace("{y}", "1")).host }
+        val uri = runCatching { java.net.URI(value.replace("{z}", "1").replace("{x}", "1").replace("{y}", "1")) }
             .getOrNull() ?: return false
-        return host.isNotEmpty() && host != "localhost" && host != "127.0.0.1" &&
-            !host.endsWith(".local") && !host.startsWith("10.") && !host.startsWith("192.168.")
+        val host = uri.host.orEmpty().lowercase(java.util.Locale.ROOT)
+        if (host.isEmpty() || uri.port != -1 && uri.port !in listOf(80, 443)) return false
+        // 拒绝回环、私有网段、链路本地与云元数据地址（含 IPv6 与整数 IP 形式）
+        val blocked = listOf(
+            "localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]",
+            "169.254.169.254", "metadata.google.internal", "2130706433",
+        )
+        if (blocked.any { host == it || host.startsWith("$it.") || host.endsWith(".$it") }) return false
+        if (host.endsWith(".local") || host.endsWith(".localhost")) return false
+        if (host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.") ||
+            host.startsWith("169.254.") || host.startsWith("0.") ||
+            host.matches(Regex("172\\.(1[6-9]|2\\d|3[01])\\..*")) ||
+            host.matches(Regex("f[cd][0-9a-f]{2}:.*")) || host.startsWith("fe80:")
+        ) return false
+        return true
     }
 
     fun tileUrl(template: String, z: Int, x: Int, y: Int): String =

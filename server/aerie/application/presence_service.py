@@ -31,6 +31,9 @@ def submit(
         raise EnvelopeError("invalid_ciphertext", "位置密文为空或超过大小上限")
     if not validate_aad(aad):
         raise EnvelopeError("invalid_aad", "关联数据格式不正确")
+    expected_aad = f"v1|{pair_id}|{sender_id}|presence|current"
+    if aad != expected_aad:
+        raise EnvelopeError("invalid_aad", "关联数据与当前配对上下文不匹配")
     updated_at = int(time.time())
     presence.upsert(conn, pair_id, sender_id, ciphertext, aad, updated_at)
     conn.commit()

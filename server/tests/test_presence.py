@@ -20,6 +20,7 @@ from pathlib import Path
 import uvicorn
 
 from aerie.main import create_app
+from aerie.infrastructure.security import sha256_hex
 from aerie.interfaces.rate_limit import RULES
 from tests.envpatch import apply_env, restore_env
 from tests.test_pair_rules import Client, b64, free_port
@@ -100,7 +101,18 @@ class PresenceTest(unittest.TestCase):
         status, body = b.call("POST", "/v1/pair/confirm", {"confirmed": True})
         self.assertEqual((status, body.get("status")), (200, "active"))
 
-    def put_presence(self, client: Client, cipher: bytes, aad: str = "v1|presence|sender|presence|current") -> tuple[int, dict]:
+    def aad_of(self, client: Client, pair_id: str, sender_id: str | None = None) -> str:
+        if sender_id is None:
+            row = self.sql(
+                "SELECT account_id FROM sessions WHERE token_hash=?", (sha256_hex(client.token),)
+            )[0]
+            sender_id = row["account_id"]
+        return f"v1|{pair_id}|{sender_id}|presence|current"
+
+    def put_presence(self, client: Client, cipher: bytes, aad: str | None = None) -> tuple[int, dict]:
+        if aad is None:
+            _, state = client.call("GET", "/v1/pair/state")
+            aad = self.aad_of(client, state.get("pair_id", "unpaired"))
         return client.call("PUT", "/v1/presence", {"ciphertext": b64(cipher), "aad": aad})
 
     def listen(self, client: Client) -> tuple[list[dict], threading.Thread]:
@@ -168,9 +180,32 @@ class PresenceTest(unittest.TestCase):
         self.assertEqual(self.sql("SELECT COUNT(*) FROM presence_states")[0][0], 0)
         self.pair(a, b)
         self.assertEqual(self.put_presence(a, secrets.token_bytes(64))[0], 200)
+        _, state = b.call("GET", "/v1/pair/state")
         self.assertEqual(b.call("PUT", "/v1/presence", {
             "ciphertext": base64.b64encode(secrets.token_bytes(64)).decode("ascii"),
-            "aad": "v1|presence|sender|presence|current",
+            "aad": self.aad_of(b, state["pair_id"]),
         })[0], 200)
         self.assertEqual(a.call("DELETE", "/v1/account/data")[0], 200)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM presence_states")[0][0], 0)
+
+    def test_presence_rejects_aad_outside_pair_context(self) -> None:
+        a, b = self.account("a5"), self.account("b5")
+        self.pair(a, b)
+        _, state = a.call("GET", "/v1/pair/state")
+        pair_id = state["pair_id"]
+        forged = "v1|totally-forged-pair|totally-forged-sender|text|current"
+        status, body = a.call(
+            "PUT", "/v1/presence",
+            {"ciphertext": b64(secrets.token_bytes(64)), "aad": forged},
+        )
+        self.assertEqual((status, body["code"]), (400, "invalid_aad"))
+        # 用另一配对/另一发送方的上下文 AAD 也必须被拒
+        other = self.aad_of(a, "other-pair")
+        status, body = a.call(
+            "PUT", "/v1/presence",
+            {"ciphertext": b64(secrets.token_bytes(64)), "aad": other},
+        )
+        self.assertEqual((status, body["code"]), (400, "invalid_aad"))
+        self.assertEqual(self.put_presence(a, secrets.token_bytes(64))[0], 200)
+        _, fetched = b.call("GET", "/v1/presence")
+        self.assertEqual(fetched["aad"], self.aad_of(a, pair_id))
