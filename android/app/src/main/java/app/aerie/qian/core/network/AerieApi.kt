@@ -72,4 +72,10 @@ interface AerieApi {
 
     @DELETE("v1/account/data")
     suspend fun wipeAccountData(): Response<String>
+
+    @PUT("v1/presence")
+    suspend fun putPresence(@Body body: RequestBody): Response<String>
+
+    @GET("v1/presence")
+    suspend fun getPresence(): Response<String>
 }

@@ -25,6 +25,8 @@ RULES: tuple[tuple[str, str, int, int, bool], ...] = (
     ("POST", "/v1/media", 60, 60, True),
     ("GET", "/v1/media", 60, 180, True),
     ("GET", "/v1/events", 60, 30, True),
+    ("PUT", "/v1/presence", 60, 30, True),
+    ("GET", "/v1/presence", 60, 120, True),
 )
 
 

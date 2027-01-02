@@ -43,7 +43,8 @@ class AerieDatabase(context: Context) :
                 "file_iv_sealed TEXT NOT NULL DEFAULT '', " +
                 "file_key TEXT NOT NULL DEFAULT '', " +
                 "file_iv TEXT NOT NULL DEFAULT '', " +
-                "permanent INTEGER NOT NULL DEFAULT 0)",
+                "permanent INTEGER NOT NULL DEFAULT 0, " +
+                "has_location INTEGER NOT NULL DEFAULT 0)",
         )
         db.execSQL("CREATE INDEX idx_outbox_client ON outbox(client_msg_id)")
         db.execSQL(
@@ -54,10 +55,14 @@ class AerieDatabase(context: Context) :
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE outbox ADD COLUMN has_location INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 
     companion object {
         const val NAME = "aerie.db"
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

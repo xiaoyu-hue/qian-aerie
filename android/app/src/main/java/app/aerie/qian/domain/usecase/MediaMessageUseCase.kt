@@ -35,7 +35,7 @@ class MediaMessageUseCase(
      * 发图先本地加密落盘并进发件箱，不依赖当前网络；
      * 密文上传与 media 信封提交由 flushOutbox 完成（服务端按 client_msg_id 幂等）。
      */
-    suspend fun sendImage(uri: Uri): ChatMessage {
+    suspend fun sendImage(uri: Uri, hasLocation: Boolean = false): ChatMessage {
         require(prefs.pairId.isNotEmpty()) { "尚未配对" }
         val compressed = ImageCompressor.compress(context, uri)
         val key = MediaCipher.generateKey()
@@ -59,6 +59,7 @@ class MediaMessageUseCase(
                 height = compressed.height,
                 fileKeyB64 = IdentityKey.toBase64(key),
                 fileIvB64 = IdentityKey.toBase64(iv),
+                hasLocation = hasLocation,
             )
         )
         return ChatMessage(

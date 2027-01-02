@@ -4,6 +4,8 @@
 package app.aerie.qian.core.storage
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
 import app.aerie.qian.core.crypto.KeyStoreVault
 import org.json.JSONArray
 import org.json.JSONObject
@@ -164,6 +166,37 @@ class SqliteStorageTest {
         assertEquals(0, reset.attempts)
         assertFalse(reset.permanent)
         assertEquals(0L, reset.nextRetryAt)
+    }
+
+    @Test
+    fun outbox_upgrade_from_v1_adds_has_location_and_roundtrips() {
+        val legacy = object : SQLiteOpenHelper(context, AerieDatabase.NAME, null, 1) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                        "client_msg_id TEXT NOT NULL, kind TEXT NOT NULL, aad TEXT NOT NULL, " +
+                        "ciphertext TEXT NOT NULL, self_ciphertext TEXT NOT NULL, " +
+                        "attempts INTEGER NOT NULL DEFAULT 0, next_retry_at INTEGER NOT NULL DEFAULT 0, " +
+                        "media_id TEXT NOT NULL DEFAULT '', width INTEGER NOT NULL DEFAULT 0, " +
+                        "height INTEGER NOT NULL DEFAULT 0, file_key_sealed TEXT NOT NULL DEFAULT '', " +
+                        "file_iv_sealed TEXT NOT NULL DEFAULT '', file_key TEXT NOT NULL DEFAULT '', " +
+                        "file_iv TEXT NOT NULL DEFAULT '', permanent INTEGER NOT NULL DEFAULT 0)",
+                )
+            }
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        legacy.writableDatabase.close()
+        val db = AerieDatabase(context)
+        assertEquals(2, AerieDatabase.VERSION)
+        val outbox = Outbox(context, KeyStoreVault(context), db)
+        outbox.add(
+            OutboxItem("loc-1", "aad", "c", "s", 0, 0L, "media_upload",
+                width = 100, height = 80, hasLocation = true),
+        )
+        val item = outbox.all().single()
+        assertTrue(item.hasLocation)
+        assertEquals(100, item.width)
+        outbox.clear()
     }
 
     @Test

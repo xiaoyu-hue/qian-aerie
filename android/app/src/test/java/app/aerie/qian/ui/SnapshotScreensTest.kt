@@ -20,7 +20,9 @@ import app.aerie.qian.feature.chat.ChatErrorBar
 import app.aerie.qian.feature.chat.ChatInputRow
 import app.aerie.qian.feature.chat.MessageBubble
 import app.aerie.qian.feature.home.AnniversarySection
+import app.aerie.qian.feature.location.LocationDetailScreen
 import app.aerie.qian.feature.settings.DataAndRelationshipSection
+import app.aerie.qian.feature.settings.LocationSection
 import app.aerie.qian.feature.security.LockScreen
 import org.junit.Before
 import org.junit.Test
@@ -114,6 +116,34 @@ class SnapshotScreensTest {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
                         DataAndRelationshipSection(container, onUnpaired = {}, onWiped = {})
                     }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun settingsLocationSection() {
+        val container = AppContainer(RuntimeEnvironment.getApplication())
+        container.prefs.clearSession()
+        captureRoboImage("$dir/settings-location.png") {
+            AerieTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column(Modifier.fillMaxSize().padding(16.dp)) {
+                        LocationSection(container)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun locationDetailEmpty() {
+        val container = AppContainer(RuntimeEnvironment.getApplication())
+        container.prefs.clearSession()
+        captureRoboImage("$dir/location-detail.png") {
+            AerieTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    LocationDetailScreen(container, onBack = {})
                 }
             }
         }

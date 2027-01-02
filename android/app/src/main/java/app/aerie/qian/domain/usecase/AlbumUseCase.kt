@@ -9,10 +9,11 @@ import app.aerie.qian.core.storage.AlbumStore
 import app.aerie.qian.core.storage.EnvelopeStore
 import app.aerie.qian.core.storage.MediaStore
 import app.aerie.qian.core.storage.Preferences
+import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 
-enum class AlbumFilter { ALL, FAVORITE, HIDDEN }
+enum class AlbumFilter { ALL, FAVORITE, HIDDEN, LOCATION }
 
 /** 单页数量：相册超过一页时滚动到底部附近再解密并渲染下一页。 */
 const val ALBUM_PAGE_SIZE = 60
@@ -21,6 +22,7 @@ data class AlbumItem(
     val mediaId: String,
     val createdAt: Long,
     val outgoing: Boolean,
+    val hasLocation: Boolean = false,
 )
 
 /** 分页切片：取前 shownCount 张；纯函数，便于单测验证跨页分组稳定。 */
@@ -65,6 +67,8 @@ class AlbumUseCase(
                 val enc = if (item.senderId == prefs.accountId) item.selfCiphertextB64 else item.ciphertextB64
                 val plain = MediaMetadata.decrypt(enc, item.aad, identity) ?: return@mapNotNull null
                 val mediaId = MediaMetadata.mediaIdOf(plain) ?: return@mapNotNull null
+                val hasLocation = runCatching { JSONObject(plain).optBoolean("has_location", false) }.getOrDefault(false)
+                if (filter == AlbumFilter.LOCATION && !hasLocation) return@mapNotNull null
                 if (filter == AlbumFilter.HIDDEN) {
                     if (mediaId !in hidden) return@mapNotNull null
                 } else {
@@ -72,7 +76,7 @@ class AlbumUseCase(
                     if (filter == AlbumFilter.FAVORITE && mediaId !in favorites) return@mapNotNull null
                 }
                 if (!mediaStore.has(mediaId)) return@mapNotNull null
-                AlbumItem(mediaId, item.createdAt, item.senderId == prefs.accountId)
+                AlbumItem(mediaId, item.createdAt, item.senderId == prefs.accountId, hasLocation)
             }
             .distinctBy { it.mediaId }
             .sortedByDescending { it.createdAt }

@@ -175,6 +175,12 @@ private fun AlbumHeader(filter: AlbumFilter, onSelect: (AlbumFilter) -> Unit) {
         )
         Spacer(Modifier.width(AerieSpacing.sm))
         FilterChip(
+            selected = filter == AlbumFilter.LOCATION,
+            onClick = { onSelect(AlbumFilter.LOCATION) },
+            label = { Text(stringResource(R.string.album_filter_location)) },
+        )
+        Spacer(Modifier.width(AerieSpacing.sm))
+        FilterChip(
             selected = filter == AlbumFilter.HIDDEN,
             onClick = { onSelect(AlbumFilter.HIDDEN) },
             label = { Text(stringResource(R.string.album_filter_hidden)) },
@@ -194,6 +200,7 @@ private fun AlbumEmptyState(filter: AlbumFilter, onTakePhoto: () -> Unit) {
                 when (filter) {
                     AlbumFilter.FAVORITE -> R.string.album_empty_favorite
                     AlbumFilter.HIDDEN -> R.string.album_empty_hidden
+                    AlbumFilter.LOCATION -> R.string.album_empty_location
                     AlbumFilter.ALL -> R.string.album_empty_all
                 },
             ),

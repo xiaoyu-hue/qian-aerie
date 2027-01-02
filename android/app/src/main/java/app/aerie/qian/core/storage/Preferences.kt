@@ -118,6 +118,43 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
             }
         }
 
+    /** 1.4.0 位置共享：所有坐标与地点名称均属本机配置，坐标只经加密信封传输。 */
+    var locationSharingEnabled: Boolean
+        get() = prefs.getBoolean("location_sharing_enabled", false)
+        set(value) = prefs.edit { putBoolean("location_sharing_enabled", value) }
+
+    var locationPaused: Boolean
+        get() = prefs.getBoolean("location_paused", false)
+        set(value) = prefs.edit { putBoolean("location_paused", value) }
+
+    var locationPreciseAllowed: Boolean
+        get() = prefs.getBoolean("location_precise_allowed", false)
+        set(value) = prefs.edit { putBoolean("location_precise_allowed", value) }
+
+    var locationTagPhotos: Boolean
+        get() = prefs.getBoolean("location_tag_photos", false)
+        set(value) = prefs.edit { putBoolean("location_tag_photos", value) }
+
+    var quietHoursEnabled: Boolean
+        get() = prefs.getBoolean("quiet_hours_enabled", false)
+        set(value) = prefs.edit { putBoolean("quiet_hours_enabled", value) }
+
+    var quietStartMinute: Int
+        get() = prefs.getInt("quiet_start_minute", 23 * 60)
+        set(value) = prefs.edit { putInt("quiet_start_minute", value) }
+
+    var quietEndMinute: Int
+        get() = prefs.getInt("quiet_end_minute", 7 * 60)
+        set(value) = prefs.edit { putInt("quiet_end_minute", value) }
+
+    var tileTemplate: String
+        get() = prefs.getString("tile_template", "").orEmpty()
+        set(value) = prefs.edit { putString("tile_template", value.trim()) }
+
+    var placesJson: String
+        get() = prefs.getString("places_json", "[]").orEmpty()
+        set(value) = prefs.edit { putString("places_json", value) }
+
     /** 解除配对：清掉配对关系与对话现场（草稿、已读游标），保留会话与历史密文。 */
     fun clearPairing() {
         prefs.edit {
@@ -126,6 +163,7 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
             remove("paired_since")
             remove("chat_draft")
             remove("last_read_msg_id")
+            remove("location_paused")
         }
     }
 
@@ -142,6 +180,15 @@ class Preferences(context: Context, private val vault: KeyStoreVault) {
             remove("recovery_backed_up")
             remove("chat_draft")
             remove("last_read_msg_id")
+            remove("location_sharing_enabled")
+            remove("location_paused")
+            remove("location_precise_allowed")
+            remove("location_tag_photos")
+            remove("quiet_hours_enabled")
+            remove("quiet_start_minute")
+            remove("quiet_end_minute")
+            remove("tile_template")
+            remove("places_json")
         }
     }
 }

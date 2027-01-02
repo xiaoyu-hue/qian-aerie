@@ -215,6 +215,7 @@ class MessageUseCase(
             put("height", item.height)
             put("key", item.fileKeyB64)
             put("iv", item.fileIvB64)
+            put("has_location", item.hasLocation)
         }.toString()
         val aad = HpkeCipher.aad(prefs.pairId, prefs.accountId, "media", item.clientMsgId)
         val identity = vault.loadOrCreate()

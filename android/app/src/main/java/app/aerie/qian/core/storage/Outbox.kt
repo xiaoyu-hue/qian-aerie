@@ -32,6 +32,8 @@ data class OutboxItem(
     val fileIvB64: String = "",
     /** 4xx 等不可重试失败：保留展示但不再阻塞后续队列，等待用户手动重试。 */
     val permanent: Boolean = false,
+    /** 仅 media_upload 使用：拍照时是否附带本机粗化位置标记。 */
+    val hasLocation: Boolean = false,
 )
 
 /**
@@ -57,7 +59,7 @@ class Outbox(
         db.readableDatabase.rawQuery(
             "SELECT client_msg_id, aad, ciphertext, self_ciphertext, attempts, next_retry_at, " +
                 "kind, media_id, width, height, file_key_sealed, file_iv_sealed, file_key, file_iv, " +
-                "permanent FROM outbox ORDER BY id ASC",
+                "permanent, has_location FROM outbox ORDER BY id ASC",
             null,
         ).use { c ->
             while (c.moveToNext()) {
@@ -76,6 +78,7 @@ class Outbox(
                         fileKeyB64 = readSecret(c.getString(10), c.getString(12)),
                         fileIvB64 = readSecret(c.getString(11), c.getString(13)),
                         permanent = c.getInt(14) != 0,
+                        hasLocation = c.getInt(15) != 0,
                     ),
                 )
             }
@@ -100,6 +103,7 @@ class Outbox(
             put("file_key", "")
             put("file_iv", "")
             put("permanent", if (item.permanent) 1 else 0)
+            put("has_location", if (item.hasLocation) 1 else 0)
         }
         db.writableDatabase.insertOrThrow("outbox", null, values)
     }
@@ -184,6 +188,7 @@ class Outbox(
                         put("file_key", o.optString("file_key", ""))
                         put("file_iv", o.optString("file_iv", ""))
                         put("permanent", if (o.optBoolean("permanent", false)) 1 else 0)
+                        put("has_location", if (o.optBoolean("has_location", false)) 1 else 0)
                     }
                     insertOrThrow("outbox", null, values)
                 }

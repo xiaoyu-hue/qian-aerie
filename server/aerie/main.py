@@ -22,6 +22,7 @@ from aerie.interfaces import (
     event_routes,
     media_routes,
     pair_routes,
+    presence_routes,
     recovery_routes,
 )
 from aerie.interfaces.body_limit import MaxBodySizeMiddleware
@@ -36,6 +37,7 @@ ROUTERS = (
     recovery_routes.router,
     envelope_routes.router,
     media_routes.router,
+    presence_routes.router,
     event_routes.router,
     account_routes.router,
 )

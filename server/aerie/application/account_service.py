@@ -8,7 +8,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from aerie.infrastructure.sqlite import envelopes, media_blobs, pairs, recovery_backups
+from aerie.infrastructure.sqlite import envelopes, media_blobs, pairs, presence, recovery_backups
 
 
 def _begin_immediate(conn: sqlite3.Connection) -> None:
@@ -24,6 +24,7 @@ def dissolve_pair(conn: sqlite3.Connection, account_id: str) -> dict:
         if pair is not None:
             pairs.set_pair_status(conn, pair["id"], "dissolved")
         pairs.delete_codes_for(conn, account_id)
+        presence.delete_for_account(conn, account_id)
         conn.commit()
     except Exception:
         conn.rollback()
@@ -53,6 +54,7 @@ def wipe_account_data(conn: sqlite3.Connection, blob_dir: Path, account_id: str)
         files = media_blobs.list_file_paths_for_account(conn, account_id)
         envelopes.delete_for_account(conn, account_id)
         media_blobs.delete_for_account(conn, account_id)
+        presence.delete_for_account(conn, account_id)
         pairs.delete_for_account(conn, account_id)
         pairs.delete_codes_for(conn, account_id)
         pairs.clear_join_attempts(conn, account_id)

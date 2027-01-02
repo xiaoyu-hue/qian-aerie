@@ -1,5 +1,30 @@
 # 更新记录
 
+## [1.4.0] - 2027-01-02（Android `versionName` 1.4.0 / `versionCode` 7，服务端 `__version__` 1.4.0）
+
+### 新增
+
+- **位置共享**（Android）：新增 `core/location`（`LocationModel` 位置信封装解码与 500 米粗化、`PlaceMatcher` 常用地点与文字摘要、`QuietHours` 跨午夜免打扰、`TileMath` Web Mercator 投影、`LocationPermissions`、`LocationSampler`、`LocationShareService` 前台服务）与 `domain/usecase/LocationUseCase`。前台服务使用原生 `LocationManager`（不引入 Google Play Services），默认 60 秒采样，仅在已配对、共享开启、未暂停、有定位权限且非免打扰时段运行；权限被收回时首页提示「定位权限已关闭，点此开启」，不反复弹系统授权。
+- **独立位置状态通道**（服务端 + 客户端）：新增迁移 `0006_presence.sql`（`presence_states` 表，按 `pair_id` 主键 UPSERT）、`presence.py`、`presence_service.py`、`presence_routes.py`，提供 `PUT/GET /v1/presence` 与 SSE `new_presence` 无内容提醒，按账号限流（写 30 / 读 120 次每分）。**每对配对只保留最新一条加密状态，不积累轨迹、不写入 `envelopes` 消息表、不进入 `.aeriebackup` 备份**；解除配对与彻底清除时一并删除。默认只上报约 500 米粗化坐标与常用地点名称，精确坐标需本人显式开启「允许对方查看精确位置」；一键暂停与免打扰状态同样以 HPKE 密文通知对方。
+- **位置界面与可配置地图**（Android）：首页新增「对方状态」卡片（文字摘要、更新时间、电量、暂停/恢复入口）；位置详情页（`feature/location/LocationDetailScreen`、`TileMap`）自绘瓦片地图，瓦片模板由用户在设置中配置并校验 https 与 `{z}/{x}/{y}`，默认无底图坐标网格，不内置第三方密钥或固定域名，瓦片失败或离线时降级坐标网格且文字摘要仍可用；设置页新增「位置共享」与「常用地点」分组（最多 12 个，仅存本机）。
+- **相册「有定位」筛选**（Android）：拍照且开启标记时，将「是否可获得定位」写入加密 media 信封的 `has_location` 字段；`AlbumFilter.LOCATION` 按该标记筛选，不额外上传或保存照片 EXIF 坐标。SQLite `aerie.db` 由版本 1 升 2，为 `outbox` 增加 `has_location` 列并兼容旧库升级。
+- **视觉基线**：新增 2 张 Roborazzi 基线（位置共享分组、位置详情），共 11 张随仓库管理。
+
+### 测试
+
+- 后端单元测试 87 → 91 项：新增 `test_presence.py` 4 项（覆盖式最新密文且不进信封表、SSE `new_presence` 无密文、未配对/未鉴权/非法密文与限流规则、解除配对与彻底清除范围）；覆盖率 90%。
+- Android 单元测试 125 → 140 项：新增 `LocationCodecTest` 7 项、`LocationUseCaseTest` 5 项、`AlbumLocationFilterTest` 1 项、SQLite 1→2 升级 1 项、Roborazzi 视觉基线 2 项；`lintDebug` 与护栏通过。
+
+### 文档
+
+- README、ARCHITECTURE（含 ADR-024、接口表与限流）、PRD（6.6 改为已交付）、SECURITY_AND_PRIVACY（新增第 13 节位置共享隐私边界）、TESTING_AND_ACCEPTANCE（2.0，新增 4.7 真机验收项）、IMPLEMENTATION_PLAN、DESIGN_SYSTEM、STAGE1_MANUAL_ACCEPTANCE、RELEASE_SIGNING、CONTRIBUTING、SECURITY、CHANGELOG 全部同步到 1.4.0。
+
+### 升级注意
+
+- 服务端新增迁移 `0006_presence.sql` 与两个路由，无破坏性变更；旧客户端不受影响。
+- 客户端从 1.3.0 覆盖安装时 `aerie.db` 自动升至版本 2，原有聊天、相册标记、发件箱与应用锁 PIN 均保留；位置共享默认关闭，精确位置默认不允许。
+- 后台定位采集受厂商 ROM 省电策略影响，不伪造「在线」状态；启用第三方瓦片服务会向该服务暴露瓦片请求（含大致区域与 IP），可用自建瓦片服务规避。
+
 ## [1.3.0] - 2027-01-02（Android `versionName` 1.3.0 / `versionCode` 6，服务端 `__version__` 1.3.0）
 
 ### 新增

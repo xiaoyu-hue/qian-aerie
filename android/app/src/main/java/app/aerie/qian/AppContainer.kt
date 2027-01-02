@@ -12,6 +12,7 @@ import app.aerie.qian.core.backup.BackupFormat
 import app.aerie.qian.core.crypto.Bip39Words
 import app.aerie.qian.core.crypto.KeyStoreVault
 import app.aerie.qian.core.debug.DebugTools
+import app.aerie.qian.core.location.LocationShareService
 import app.aerie.qian.core.debug.DisabledDebugTools
 import app.aerie.qian.core.network.AerieClient
 import app.aerie.qian.core.network.EventStream
@@ -25,6 +26,7 @@ import app.aerie.qian.core.storage.Preferences
 import app.aerie.qian.domain.usecase.AlbumUseCase
 import app.aerie.qian.domain.usecase.AnniversaryUseCase
 import app.aerie.qian.domain.usecase.AuthUseCase
+import app.aerie.qian.domain.usecase.LocationUseCase
 import app.aerie.qian.domain.usecase.ExportUseCase
 import app.aerie.qian.domain.usecase.MediaMessageUseCase
 import app.aerie.qian.domain.usecase.MessageUseCase
@@ -61,6 +63,7 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
         store, albumStore, anniversaryStore, mediaStore, vault, BuildConfig.VERSION_NAME,
     )
     val appLock = AppLock(prefs, vault)
+    val location = LocationUseCase(prefs, client, vault)
 
     // 页面层门面：界面只读这些状态与用例，不直接接触 prefs / outbox / client 等存储与网络对象
     val signedIn: Boolean get() = prefs.token.isNotEmpty()
@@ -96,6 +99,11 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
         theme = value
     }
 
+    /** 按共享开关、配对、免打扰与权限状态同步前台服务。 */
+    fun syncLocationService(permissionGranted: Boolean) {
+        LocationShareService.sync(appContext, location.shouldRun(permissionGranted))
+    }
+
     /** 调用服务端撤销会话（失败也继续），并清理当前账号在本机的全部数据。 */
     suspend fun logout() {
         runCatching { client.api().logout() }
@@ -128,6 +136,7 @@ class AppContainer(context: Context, val debugTools: DebugTools = DisabledDebugT
     suspend fun wipeAccount(): Boolean {
         val response = client.api().wipeAccountData()
         if (!response.isSuccessful) return false
+        LocationShareService.sync(appContext, false)
         clearLocalAccount()
         return true
     }

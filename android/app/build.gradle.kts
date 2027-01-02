@@ -33,8 +33,8 @@ android {
         applicationId = if (testInstance == "b") "app.aerie.qian.b" else "app.aerie.qian"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "1.4.0"
         manifestPlaceholders["appLabel"] = if (testInstance == "b") "栖安 B" else "栖安"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
