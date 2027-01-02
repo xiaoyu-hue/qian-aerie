@@ -33,6 +33,7 @@ AndroidX Compose BOM（ui、foundation、
 AndroidX Navigation Compose               2.10.2        Apache-2.0
 AndroidX WorkManager Runtime KTX          2.12.0        Apache-2.0
 AndroidX Glance AppWidget                 1.2.0         Apache-2.0
+AndroidX Biometric                        1.1.0         Apache-2.0
 AndroidX ExifInterface                    1.4.2         Apache-2.0
 Google Tink Android（HPKE / AEAD）        1.24.0        Apache-2.0
 Retrofit 与 converter-scalars             3.0.0         Apache-2.0
@@ -43,6 +44,8 @@ org.json:json（仅单元测试）               20261213      Public Domain
 
 JUnit 4                                   4.13.2        Eclipse Public License 1.0
 Robolectric                               4.19          MIT
+Roborazzi（含 roborazzi、roborazzi-compose、
+  roborazzi-junit-rule）                  1.85.0        Apache-2.0
 AndroidX Compose ui-test-junit4 /
   ui-test-manifest                        随 Compose BOM 2026.12.00  Apache-2.0
   （以上仅用于单元测试，不随 APK 分发；Robolectric 首次运行会下载对应

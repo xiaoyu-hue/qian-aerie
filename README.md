@@ -1,17 +1,73 @@
 # 栖安 · Aerie
 
-> 栖于彼此，安于日常。  
+> 栖于彼此，安于日常。
 > A quiet nest for two.
 
 [![CI](https://github.com/xiaoyu-hue/qian-aerie/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoyu-hue/qian-aerie/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/xiaoyu-hue/qian-aerie?display_name=tag&sort=semver)](https://github.com/xiaoyu-hue/qian-aerie/releases)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Docs: CC BY 4.0](https://img.shields.io/badge/Docs-CC%20BY%204.0-lightgrey.svg)](docs/LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/%F0%9F%93%84%20Code-Apache%202.0-blue.svg)](LICENSE)
+[![Docs: CC BY 4.0](https://img.shields.io/badge/%F0%9F%93%9A%20Docs-CC%20BY%204.0-lightgrey.svg)](docs/LICENSE)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](#环境要求)
+[![Tests](https://img.shields.io/badge/tests-87%20%2B%20125%20passing-brightgreen)](#测试与质量)
+
+![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
+![Google Tink](https://img.shields.io/badge/Google%20Tink-HPKE%20%2F%20AEAD-4285F4?logo=google&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.169-009688?logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Gradle](https://img.shields.io/badge/Gradle-9.8-02303A?logo=gradle&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI%20%C3%97%205-2088FF?logo=githubactions&logoColor=white)
+![Roborazzi](https://img.shields.io/badge/Roborazzi-%E8%A7%86%E8%A7%89%E5%9B%9E%E5%BD%92-7F52FF)
 
 **栖安 · Aerie** 是一个面向两个人的、端到端加密、自托管的私密空间 Android 应用：消息与照片在手机上加密后才上传，服务器只保存密文，不持有解密密钥，也不提供官方托管服务。它适合希望「自己掌握服务器和数据」的两个人，而不是一个公开社交产品。
 
 当前版本 **v1.3.0**（2027-01-02）在 1.2.0 基础上交付了应用锁（生物识别 + PIN 兜底，PIN 经 AndroidKeyStore 加密保存、连续失败进入冷却）、最近任务遮罩，并建立视觉回归基线（Roborazzi）与模拟器冒烟作业；1.2.0 交付了本地存储迁 SQLite（旧数据自动迁移）、架构分层回收、导出双人加密备份、解除配对与彻底清除；1.1.1 含注册门禁（邀请码 / 关闭注册）、PoW 人机验证与一轮服务端与客户端安全加固。位置共享、无内容推送等能力尚未实现，列在[路线图](#版本与路线图)中，请以实际代码与测试为准。
+
+---
+
+## 🐣 先给不熟悉技术的你：30 秒看懂栖安
+
+> 如果你只想知道「这东西是什么、怎么用」，读这一节就够了；后面的内容是给想自己部署、自己构建或审查代码的人准备的。
+
+**栖安是一款给两个人用的私人聊天 App**——比如你和你的爱人。它最大的特点是：**你们聊了什么、拍了什么照片，只有你们俩的手机能看**。存放消息的服务器（一台你自己租的或家里的小机器）收到的全是一堆乱码，它既看不懂也解不开。
+
+| 栖安是什么 | 栖安不是什么 |
+|---|---|
+| 只属于两个人的私密聊天与共享相册 | ❌ 不是微信/QQ 那样的公开社交产品，没有陌生人、没有群聊、没有朋友圈 |
+| 消息和照片加密后才离开手机 | ❌ 服务器管理员（哪怕是你自己）也**看不到聊天内容** |
+| 数据存在你自己部署的服务器上 | ❌ 没有官方服务器，也**不会替你保管账号**——丢了恢复密钥就找不回加密数据 |
+| 开源免费，代码全部公开可审查 | ❌ 不是下载即用：需要先部署一台后端服务器（约 10 分钟，见[快速开始](#快速开始)） |
+
+**用起来只需要三步**：
+
+```mermaid
+flowchart LR
+  A["① 部署服务器<br/>一条 docker 命令<br/>（约 10 分钟）"] --> B["② 安装 App<br/>从 Releases 下载 APK<br/>填入服务器地址"]
+  B --> C["③ 配对<br/>一方生成 6 位配对码<br/>另一方输入，双方确认 6 个表情"]
+  C --> D["💬 开始聊天<br/>消息、照片、纪念日、<br/>桌面小组件、应用锁"]
+```
+
+**几个词先解释清楚**（后面文档会反复出现）：
+
+| 术语 | 大白话解释 |
+|---|---|
+| 端到端加密 | 消息在**发送方的手机上**就锁进保险箱，钥匙只在你们两台手机手里；中间的服务器只搬运「保险箱」，打不开 |
+| 自托管 | 服务器由你自己租用/搭建并管理，数据不经任何公司之手；代价是你需要维护这台机器 |
+| 配对 | 把两台手机绑定成「一对」的过程：一方生成 6 位配对码，另一方输入，然后双方各自核对 6 个表情是否一致（防止有人冒充） |
+| 恢复密钥（助记词） | 换手机或误删 App 时找回身份的 24 个英文单词，**项目里最重要的东西**，请抄在纸上离线保存 |
+| 信封 | 一条加密后的消息。服务器只看到「信封」外壳和大小，看不到里面的内容 |
+| 应用锁 | 每次离开 App 再回来都要验证指纹/面容或 PIN，防止别人拿起你的手机直接翻聊天记录 |
+
+**常见疑问**：
+
+- **没有服务器能用吗？** 不能。栖安刻意不提供官方服务器——这正是「数据归你」的前提。最低配置的云主机（约 ¥30/月）或家里的旧电脑 + 内网穿透都可以。
+- **服务器坏了消息会丢吗？** 手机本地已收到的聊天记录和照片还在；服务器只影响「没收到的新消息」的转存。所以仍然建议定期打包服务器的 `data/` 目录。
+- **换手机怎么办？** 在旧手机上确认已备份恢复密钥，新手机登录时输入 24 词即可恢复身份和全部历史密文。
+- **想撤底删掉所有数据？** 设置 → 数据与关系：先「导出加密备份」留档，再「彻底清除」（需手工输入「清除」确认），服务器和手机上的数据都会清空。
+
+想了解更多细节？下面的目录每一节都从「是什么」讲到「怎么验证」。
 
 ---
 
@@ -49,7 +105,7 @@
 
 ## 核心特性
 
-### 已实现（1.2.0）
+### 已实现（1.3.0）
 
 | 模块 | 能力 |
 |---|---|
@@ -82,6 +138,8 @@
 | 暂不计划 | 群聊、陌生人社交、公开动态；iOS / Web 客户端；语音消息与音视频通话（PRD 曾列为延后项，尚未排期）；「一起听 / 一起看」 |
 
 ## 安全与加密模型
+
+> 🐣 **一句话版本**：你们的手机各有一对「钥匙」（公钥用来锁、私钥用来开），每条消息都用一次性钥匙加密；服务器只见过公钥和乱码；24 词助记词是私钥的「图纸」，换手机时凭它重造钥匙。以下小节是这套机制的精确描述。
 
 ### 信任边界
 
@@ -153,7 +211,7 @@ flowchart LR
 | 网络 | Retrofit 3.0.0 + OkHttp 5.5.1 + 手写 SSE 读取 |
 | 后端 | Python 3.12、FastAPI 0.169.1、Uvicorn 0.58.0、SQLite（WAL 模式） |
 | 部署 | Docker Compose（单 API 容器，非 root 运行）、Caddy 反向代理示例；可选 Tailscale / Headscale 组网 |
-| 构建与质量 | Gradle 9.8.2、AGP 9.5.3、Kotlin Compose 插件、Python 标准库 `unittest` + `coverage`、GitHub Actions（护栏、后端测试与覆盖率门槛、Android 构建单测与 Lint、Docker 镜像构建与健康检查） |
+| 构建与质量 | Gradle 9.8.2、AGP 9.5.3、Kotlin Compose 插件、Python 标准库 `unittest` + `coverage`、GitHub Actions（护栏、后端测试与覆盖率门槛、Android 构建单测与 Lint、Docker 镜像构建与健康检查、模拟器仪器冒烟） |
 
 依赖版本集中锁定在 `android/gradle/libs.versions.toml` 与 `server/requirements.lock`，不在源码中散落版本号。
 
@@ -277,7 +335,7 @@ cd android
 ## 正式签名与发布
 
 - 维护者的正式签名 keystore（别名 `qian.app`，RSA 4096，证书 SHA-256 `90:03:A3:29:2B:16:90:AC:00:A7:65:37:50:25:94:FB:A4:50:F7:08:37:72:9A:7D:B7:C9:5E:22:55:E2:B2:F8`）与口令**离线保管，不在仓库中**；
-- `v1.0.0` 的 `qian.app.apk` 由该证书签名（APK Signature Scheme v2），`v1.0.1`、`v1.1.0`、`v1.1.1`、`v1.2.0` 沿用同一证书（`versionCode` 依次为 1–5），附在 [Releases](https://github.com/xiaoyu-hue/qian-aerie/releases) 页面并提供 SHA-256 校验值；
+- `v1.0.0` 的 `qian.app.apk` 由该证书签名（APK Signature Scheme v2），`v1.0.1`、`v1.1.0`、`v1.1.1`、`v1.2.0`、`v1.3.0` 沿用同一证书（`versionCode` 依次为 1–6），附在 [Releases](https://github.com/xiaoyu-hue/qian-aerie/releases) 页面并提供 SHA-256 校验值；
 - 在本地 `~/.gradle/gradle.properties` 或环境变量配置 keystore 路径与口令后执行 `./gradlew assembleRelease`，产物为 `android/app/build/outputs/apk/release/qian.app.apk`；未配置时产出 `app-release-unsigned.apk` 并在日志中提示；配置不完整会直接报错；
 - fork 自建者不能使用维护者的证书，需要生成自己的 keystore。完整步骤、验证命令与注意事项见 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)。
 
@@ -297,6 +355,7 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 | 后端覆盖率 | `coverage` 统计，CI 门槛 ≥ 85%（当前约 90%） | `cd server && PYTHONPATH=. python3 -m coverage run --source=aerie -m unittest discover -s tests && python3 -m coverage report --fail-under=85` |
 | Android 单元测试 | 125 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合与复合键、明文 LRU 缓存、小组件信封元数据解析、抓包脱敏、恢复校验顺序、发件箱重试策略、完整性指纹校验、PoW 求解、JSON 错误解析、媒体 id 校验、SQLite 旧 JSON 迁移与损坏隔离/发件箱重试/相册标记 7 项、加密备份读写与篡改校验 5 项、应用锁 PIN 与冷却/关闭清理 7 项，以及 11 项 Robolectric Compose 界面测试 + 9 项 Roborazzi 视觉基线：消息气泡/撤回/重试、输入行、错误栏、日期分隔、纪念日区块、设计系统组件、登录页亮暗与 200% 字号、解锁页） | `cd android && ./gradlew testDebugUnitTest` |
 | Android Lint | 静态检查（CI 同步执行） | `cd android && ./gradlew lintDebug` |
+| 模拟器仪器冒烟 | 真实 Android 14 运行时（API 34 精简镜像 + KVM），启动登录页、切换注册页并导出截图产物 | 见 `.github/workflows/ci.yml` 的 `emulator` 作业 |
 | Docker 冒烟 | `docker compose config` 校验 + 镜像构建 + 容器健康检查（CI 同步执行） | 见 `.github/workflows/ci.yml` 的 `docker` 作业 |
 
 日常自动化检查由 GitHub Actions 五个作业执行：护栏、后端 87 项（覆盖率门槛 85%）、Android 125 项单元测试 + Roborazzi 视觉基线校验 + lintDebug、Docker 构建与健康检查冒烟，以及模拟器作业（Android 14 精简镜像 + KVM 加速，运行仪器冒烟测试并导出登录页截图产物）。1.0.0 发布前的 24 项端到端断言结果随 `v1.0.0` 标签与 Release 留档。真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
@@ -322,10 +381,10 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 qian-aerie/
 ├── android/                              Android 客户端（Kotlin + Compose）
 │   ├── app/src/main/java/app/aerie/qian/
-│   │   ├── core/                         设计系统、加密、网络、存储（SQLite）、媒体压缩、备份格式
+│   │   ├── core/                         设计系统、加密、网络、存储（SQLite）、媒体压缩、备份格式、安全（应用锁）
 │   │   ├── data/                         WorkManager 发件箱补传
 │   │   ├── domain/usecase/               配对、消息、相册、恢复、纪念日、导出等用例
-│   │   ├── feature/                      auth / pairing / home / chat / album / settings / widgets
+│   │   ├── feature/                      auth / pairing / home / chat / album / settings / security / widgets
 │   │   ├── ui/                           应用外壳与导航
 │   │   └── AppContainer.kt               手写依赖容器
 │   ├── app/src/test/                     125 项单元测试（含 Robolectric Compose 界面测试与 Roborazzi 视觉基线）
@@ -335,7 +394,7 @@ qian-aerie/
 ├── server/                               自托管后端（FastAPI + SQLite WAL）
 │   ├── aerie/
 │   │   ├── interfaces/                   路由、鉴权与错误响应
-│   │   ├── application/                  账号、配对、信封、媒体、恢复服务
+│   │   ├── application/                  账号、配对、信封、媒体、恢复、账号数据服务
 │   │   ├── domain/                       业务规则
 │   │   └── infrastructure/               SQLite、迁移、事件总线、安全工具
 │   ├── tests/                            87 项单元测试
@@ -346,7 +405,7 @@ qian-aerie/
 │   ├── check_guardrails.py               代码护栏检查
 │   └── generate_debug_cert.py            本地调试用临时证书生成
 ├── docs/                                 产品、架构、安全、设计、测试与发布文档
-├── .github/workflows/                    CI 流水线
+├── .github/workflows/                    CI 流水线（含模拟器冒烟作业）
 ├── LICENSE                               代码许可（Apache-2.0）
 ├── NOTICE                                第三方组件与致谢声明
 ├── SECURITY.md / CONTRIBUTING.md / CODE_OF_CONDUCT.md
@@ -423,11 +482,14 @@ Copyright 2027 xiaoyu-hue.
 | Navigation Compose | 2.10.2 | 导航 | Apache-2.0 |
 | WorkManager | 2.12.0 | 后台补传 | Apache-2.0 |
 | Glance AppWidget | 1.2.0 | 桌面小组件 | Apache-2.0 |
+| androidx.biometric | 1.1.0 | 生物识别解锁（应用锁） | Apache-2.0 |
 | ExifInterface | 1.4.2 | 图片方向校正 | Apache-2.0 |
 | Google Tink Android | 1.24.0 | HPKE / AEAD 加密 | Apache-2.0 |
 | Retrofit + converter-scalars | 3.0.0 | HTTP 客户端 | Apache-2.0 |
 | OkHttp | 5.5.1 | 网络与 SSE | Apache-2.0 |
 | Coil Compose | 2.7.0 | 图片加载 | Apache-2.0 |
+| Roborazzi（仅测试） | 1.85.0 | Compose 视觉基线截图与比对 | Apache-2.0 |
+| Robolectric（仅测试） | 4.19 | JVM 上的 Android 界面测试 | MIT |
 | JUnit（仅测试） | 4.13.2 | 单元测试 | EPL-1.0 |
 | org.json:json（仅测试） | 20261213 | 单测中的 JSON 解析 | Public Domain |
 
