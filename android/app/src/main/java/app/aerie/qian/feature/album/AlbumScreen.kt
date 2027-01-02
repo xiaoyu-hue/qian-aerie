@@ -44,10 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
-import app.aerie.qian.core.displayMessage
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.core.designsystem.TNUM
+import app.aerie.qian.core.displayMessage
 import app.aerie.qian.data.OutboxWorker
 import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
 import app.aerie.qian.domain.usecase.AlbumFilter
@@ -105,7 +108,7 @@ fun AlbumScreen(
                         val delivered = container.message.flushOutbox()
                         if (!delivered) OutboxWorker.schedule(context)
                     }
-                }.onFailure { sendError = it.displayMessage() }
+                }.onFailure { sendError = it.displayMessage(context) }
                 refresh++
             }
         } else {
@@ -125,17 +128,17 @@ fun AlbumScreen(
                 sendError,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = AerieSpacing.lg),
             )
         }
         val loaded = items
         if (loaded == null) {
             Box(
-                modifier = Modifier.fillMaxSize().padding(top = 48.dp),
+                modifier = Modifier.fillMaxSize().padding(top = AerieSpacing.xxl),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "加载中…",
+                    stringResource(R.string.common_loading),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -155,26 +158,26 @@ fun AlbumScreen(
 @Composable
 private fun AlbumHeader(filter: AlbumFilter, onSelect: (AlbumFilter) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = AerieSpacing.lg, vertical = AerieSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("时刻", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.album_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         FilterChip(
             selected = filter == AlbumFilter.ALL,
             onClick = { onSelect(AlbumFilter.ALL) },
-            label = { Text("全部") },
+            label = { Text(stringResource(R.string.album_filter_all)) },
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(AerieSpacing.sm))
         FilterChip(
             selected = filter == AlbumFilter.FAVORITE,
             onClick = { onSelect(AlbumFilter.FAVORITE) },
-            label = { Text("收藏") },
+            label = { Text(stringResource(R.string.album_filter_favorite)) },
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(AerieSpacing.sm))
         FilterChip(
             selected = filter == AlbumFilter.HIDDEN,
             onClick = { onSelect(AlbumFilter.HIDDEN) },
-            label = { Text("已隐藏") },
+            label = { Text(stringResource(R.string.album_filter_hidden)) },
         )
     }
 }
@@ -187,17 +190,19 @@ private fun AlbumEmptyState(filter: AlbumFilter, onTakePhoto: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            when (filter) {
-                AlbumFilter.FAVORITE -> "还没有收藏的照片"
-                AlbumFilter.HIDDEN -> "还没有隐藏的照片"
-                AlbumFilter.ALL -> "还没有共同照片"
-            },
+            stringResource(
+                when (filter) {
+                    AlbumFilter.FAVORITE -> R.string.album_empty_favorite
+                    AlbumFilter.HIDDEN -> R.string.album_empty_hidden
+                    AlbumFilter.ALL -> R.string.album_empty_all
+                },
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(AerieSpacing.lg))
         Button(onClick = onTakePhoto, shape = RoundedCornerShape(999.dp)) {
-            Text("拍第一张")
+            Text(stringResource(R.string.album_take_first))
         }
     }
 }
@@ -227,13 +232,14 @@ private fun AlbumGrid(
     }
     val visible = remember(items, shownCount) { albumPageSlice(items, shownCount) }
     val groups = remember(visible) { container.album.monthGroups(visible) }
+    val photoDescription = stringResource(R.string.album_photo_description)
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = AerieSpacing.md, vertical = AerieSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(AerieSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(AerieSpacing.sm),
     ) {
         groups.forEach { (month, monthItems) ->
             items(
@@ -245,7 +251,7 @@ private fun AlbumGrid(
                 Text(
                     label,
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM),
-                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                    modifier = Modifier.padding(vertical = AerieSpacing.md, horizontal = AerieSpacing.xs),
                 )
             }
             items(monthItems, key = { it.mediaId }) { photo ->
@@ -256,7 +262,7 @@ private fun AlbumGrid(
                     sharedScope = sharedScope,
                     animScope = animScope,
                     contentScale = ContentScale.Crop,
-                    contentDescription = "共同照片",
+                    contentDescription = photoDescription,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(150.dp)

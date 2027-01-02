@@ -18,10 +18,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.domain.usecase.ChatMessage
 import coil.compose.AsyncImage
 import java.io.File
@@ -34,19 +37,20 @@ fun MessageBubble(
     onRetry: (ChatMessage) -> Unit = {},
 ) {
     val align = if (msg.outgoing) Alignment.End else Alignment.Start
-    val senderLabel = if (msg.outgoing) "我" else "对方"
+    val timeText = DateFormat.format("HH:mm", msg.time).toString()
+    val senderLabel = stringResource(if (msg.outgoing) R.string.bubble_sender_me else R.string.bubble_sender_peer)
     val bodyLabel = when {
-        msg.recalled -> "撤回了一条消息"
-        msg.kind == "media" -> "图片"
+        msg.recalled -> stringResource(R.string.bubble_recalled_body)
+        msg.kind == "media" -> stringResource(R.string.bubble_kind_image)
         else -> msg.text
     }
     val statusLabel = when {
-        msg.status == "failed" -> "，发送失败，点击重试"
-        msg.status == "sending" -> "，发送中"
-        msg.outgoing && msg.read -> "，已读"
+        msg.status == "failed" -> stringResource(R.string.bubble_status_failed)
+        msg.status == "sending" -> stringResource(R.string.bubble_status_sending)
+        msg.outgoing && msg.read -> stringResource(R.string.bubble_status_read)
         else -> ""
     }
-    val description = "$senderLabel：$bodyLabel$statusLabel，${DateFormat.format("HH:mm", msg.time)}"
+    val description = stringResource(R.string.bubble_description, senderLabel, bodyLabel, statusLabel, timeText)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -59,14 +63,14 @@ fun MessageBubble(
         )
         when {
             msg.recalled -> Text(
-                if (msg.outgoing) "你撤回了一条消息" else "对方撤回了一条消息",
+                stringResource(if (msg.outgoing) R.string.bubble_recalled_me else R.string.bubble_recalled_peer),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = AerieSpacing.sm, vertical = AerieSpacing.xs),
             )
             msg.kind == "media" -> MediaBubble(mediaFile, msg.outgoing, clickable, msg.width, msg.height)
             else -> Text(
-                if (msg.status == "sending") "${msg.text}  ·  发送中" else msg.text,
+                if (msg.status == "sending") stringResource(R.string.bubble_text_sending, msg.text) else msg.text,
                 color = if (msg.outgoing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = clickable
@@ -75,21 +79,21 @@ fun MessageBubble(
                         if (msg.outgoing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                         RoundedCornerShape(16.dp, 16.dp, if (msg.outgoing) 4.dp else 16.dp, if (msg.outgoing) 16.dp else 4.dp),
                     )
-                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                    .padding(horizontal = AerieSpacing.md, vertical = AerieSpacing.sm),
             )
         }
         when {
             msg.status == "failed" -> Text(
-                "发送失败，点击重试", color = MaterialTheme.colorScheme.error,
+                stringResource(R.string.bubble_failed_retry), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End,
             )
             msg.outgoing && msg.read -> Text(
-                "已读", color = MaterialTheme.colorScheme.primary,
+                stringResource(R.string.bubble_read), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End,
             )
         }
         Text(
-            DateFormat.format("HH:mm", msg.time).toString(),
+            timeText,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall,
         )
@@ -112,7 +116,7 @@ private fun MediaBubble(file: File?, outgoing: Boolean, modifier: Modifier, widt
         // Coil 在后台线程解码并带内存/磁盘缓存，避免主线程 BitmapFactory.decodeFile 卡顿
         AsyncImage(
             model = file,
-            contentDescription = "共享照片",
+            contentDescription = stringResource(R.string.bubble_photo_description),
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .widthIn(max = 220.dp)
@@ -121,10 +125,10 @@ private fun MediaBubble(file: File?, outgoing: Boolean, modifier: Modifier, widt
         )
     } else {
         Text(
-            "图片加载中…",
+            stringResource(R.string.bubble_image_loading),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = modifier.padding(12.dp),
+            modifier = modifier.padding(AerieSpacing.md),
         )
     }
 }

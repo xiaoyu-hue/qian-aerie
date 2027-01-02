@@ -30,9 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import app.aerie.qian.AppContainer
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.core.media.MediaExporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,47 +51,50 @@ fun PhotoDetailScreen(
     animScope: AnimatedVisibilityScope? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var favorite by remember(mediaId) { mutableStateOf(container.album.isFavorite(mediaId)) }
     var hidden by remember(mediaId) { mutableStateOf(container.album.isHidden(mediaId)) }
     var message by remember { mutableStateOf("") }
     val file = container.album.file(mediaId)
     val scope = rememberCoroutineScope()
+    val exportFailed = stringResource(R.string.photo_export_failed)
+    val photoDescription = stringResource(R.string.album_photo_description)
 
     fun doExport() {
         val target = container.album.file(mediaId)
         if (target == null) {
-            message = "保存失败：请检查存储权限或剩余空间"
+            message = exportFailed
             return
         }
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 kotlin.runCatching { MediaExporter.export(context, target) }.getOrDefault(false)
             }
-            message = if (ok) "已保存到系统相册" else "保存失败：请检查存储权限或剩余空间"
+            message = if (ok) resources.getString(R.string.photo_export_saved) else exportFailed
         }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) doExport() else message = "需要存储权限才能导出到系统相册"
+        if (granted) doExport() else message = resources.getString(R.string.photo_export_need_permission)
     }
 
     Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AerieSpacing.sm, vertical = AerieSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) { Text("返回") }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
             Text(
-                "时刻详情",
+                stringResource(R.string.photo_detail_title),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = {
                 container.album.toggleFavorite(mediaId)
                 favorite = !favorite
-            }) { Text(if (favorite) "已收藏" else "收藏") }
+            }) { Text(stringResource(if (favorite) R.string.photo_favorited else R.string.photo_favorite)) }
         }
         if (file != null) {
             SharedPhotoImage(
@@ -97,7 +103,7 @@ fun PhotoDetailScreen(
                 sharedScope = sharedScope,
                 animScope = animScope,
                 contentScale = ContentScale.Fit,
-                contentDescription = "共同照片",
+                contentDescription = photoDescription,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
         } else {
@@ -106,11 +112,11 @@ fun PhotoDetailScreen(
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("图片暂不可用", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.photo_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AerieSpacing.md, vertical = AerieSpacing.sm),
         ) {
             TextButton(onClick = {
                 val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
@@ -122,23 +128,21 @@ fun PhotoDetailScreen(
                 } else {
                     doExport()
                 }
-            }) { Text("导出到相册") }
+            }) { Text(stringResource(R.string.photo_export)) }
             TextButton(onClick = {
                 container.album.toggleHidden(mediaId)
                 hidden = !hidden
-                message = if (hidden) {
-                    "已隐藏：仅本机不显示，对方仍可见；可在「时刻 → 已隐藏」中恢复"
-                } else {
-                    "已取消隐藏，照片恢复显示"
-                }
-            }) { Text(if (hidden) "取消隐藏" else "隐藏这张") }
+                message = resources.getString(
+                    if (hidden) R.string.photo_hidden_message else R.string.photo_unhidden_message
+                )
+            }) { Text(stringResource(if (hidden) R.string.photo_unhide else R.string.photo_hide)) }
         }
         if (message.isNotEmpty()) {
             Text(
                 message,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = AerieSpacing.lg, vertical = AerieSpacing.xs),
             )
         }
     }

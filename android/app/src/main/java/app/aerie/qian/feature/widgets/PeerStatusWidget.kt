@@ -4,8 +4,6 @@
 package app.aerie.qian.feature.widgets
 
 import android.content.Context
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -17,6 +15,9 @@ import androidx.glance.layout.height
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieFontSizes
+import app.aerie.qian.core.designsystem.AerieSpacing
 import org.json.JSONArray
 import java.io.File
 import java.time.ZoneId
@@ -32,23 +33,34 @@ class PeerStatusWidget : GlanceAppWidget() {
                 val zone = ZoneId.systemDefault()
                 val now = System.currentTimeMillis()
                 val status = summarizePeerStatus(metas, accountId, now, zone)
-                val whenText = relativeContactTime(status.lastContactAt, now, zone) ?: "还没有消息"
+                val whenText = contactAgoText(context, relativeContactTime(status.lastContactAt, now, zone))
                 WidgetCard {
                     Text(
-                        "对方状态",
-                        style = TextStyle(fontSize = 11.sp, color = GlanceTheme.colors.secondary),
+                        context.getString(R.string.widget_peer_status_title),
+                        style = TextStyle(fontSize = AerieFontSizes.Caption, color = GlanceTheme.colors.secondary),
                     )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    Spacer(modifier = GlanceModifier.height(AerieSpacing.xs))
                     Text(
                         whenText,
-                        style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
+                        style = TextStyle(fontSize = AerieFontSizes.Title, fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
                     )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
-                    Text("今天往来 ${status.todayCount} 条", style = widgetCaption())
+                    Spacer(modifier = GlanceModifier.height(AerieSpacing.xs))
+                    Text(context.getString(R.string.widget_today_count, status.todayCount), style = widgetCaption())
                 }
             }
         }
     }
+}
+
+/** 最近往来时间差 → 资源文案；无往来时显示空态提示。 */
+internal fun contactAgoText(context: Context, ago: ContactAgo?): String = when (ago) {
+    null -> context.getString(R.string.widget_no_messages)
+    ContactAgo.JustNow -> context.getString(R.string.widget_ago_just_now)
+    is ContactAgo.Minutes -> context.getString(R.string.widget_ago_minutes, ago.value)
+    is ContactAgo.Hours -> context.getString(R.string.widget_ago_hours, ago.value)
+    ContactAgo.Yesterday -> context.getString(R.string.widget_ago_yesterday)
+    is ContactAgo.Days -> context.getString(R.string.widget_ago_days, ago.value)
+    is ContactAgo.Weeks -> context.getString(R.string.widget_ago_weeks, ago.value)
 }
 
 class PeerStatusReceiver : GlanceAppWidgetReceiver() {

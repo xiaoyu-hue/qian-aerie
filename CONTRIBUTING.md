@@ -38,6 +38,8 @@ PYTHONPATH=server python3 -m unittest discover -s server/tests
 cd android && ./gradlew compileDebugKotlin testDebugUnitTest lintDebug
 ```
 
+Android 单元测试运行于 JVM：其中 Compose 界面测试使用 Robolectric 4.19（首次运行会下载对应 Android 版本的依赖，属正常现象），不需要模拟器。
+
 ## 代码护栏
 
 CI 自动执行 `scripts/check_guardrails.py`，以下情况直接失败：

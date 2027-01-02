@@ -22,45 +22,50 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieSizes
+import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.domain.usecase.ChatMessage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** 日期分隔文案：用 java.time 计算，避免共享 SimpleDateFormat 的线程安全问题。 */
-fun dayLabel(time: Long, zone: ZoneId = ZoneId.systemDefault()): String {
-    val date = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
-    val today = LocalDate.now(zone)
-    return when (date) {
-        today -> "今天"
-        today.minusDays(1) -> "昨天"
-        else -> "${date.monthValue}月${date.dayOfMonth}日"
-    }
+/** 消息所属的当地日期，作为日期分组的稳定键（与显示语言无关）。 */
+fun dayKey(time: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
+    Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+
+/** 日期分隔文案：今天 / 昨天 / M月d日，文案取自字符串资源。 */
+@Composable
+fun dayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
+    today -> stringResource(R.string.chat_day_today)
+    today.minusDays(1) -> stringResource(R.string.chat_day_yesterday)
+    else -> stringResource(R.string.chat_day_month_day, date.monthValue, date.dayOfMonth)
 }
 
 @Composable
 fun ChatHeader(onRefresh: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = AerieSpacing.lg, vertical = AerieSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("消息", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        Text("🔒 端到端加密", style = MaterialTheme.typography.labelMedium,
+        Text(stringResource(R.string.chat_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.chat_encrypted_badge), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(8.dp))
-        TextButton(onClick = onRefresh) { Text("刷新") }
+        Spacer(Modifier.width(AerieSpacing.sm))
+        TextButton(onClick = onRefresh) { Text(stringResource(R.string.action_refresh)) }
     }
 }
 
 @Composable
 fun ChatErrorBar(error: String, onRetry: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = AerieSpacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -71,14 +76,14 @@ fun ChatErrorBar(error: String, onRetry: () -> Unit) {
                 .weight(1f)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
-        TextButton(onClick = onRetry) { Text("重试") }
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
     }
 }
 
 @Composable
 fun DayDivider(label: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = AerieSpacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         HorizontalDivider()
@@ -86,7 +91,7 @@ fun DayDivider(label: String) {
             label,
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = app.aerie.qian.core.designsystem.TNUM),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = AerieSpacing.sm),
             textAlign = TextAlign.Center,
         )
     }
@@ -104,24 +109,24 @@ fun MessageActionsSheet(
 ) {
     if (msg == null) return
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = AerieSpacing.lg, vertical = AerieSpacing.sm)) {
             if (!msg.recalled && msg.text.isNotEmpty()) {
                 TextButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
-                    Text("复制", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    Text(stringResource(R.string.action_copy), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                 }
             }
             if (!msg.recalled && onFavorite != null) {
                 TextButton(onClick = onFavorite, modifier = Modifier.fillMaxWidth()) {
-                    Text("收藏到时刻", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    Text(stringResource(R.string.chat_action_favorite_to_album), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                 }
             }
             if (canRecall) {
                 TextButton(onClick = onRecall, modifier = Modifier.fillMaxWidth()) {
-                    Text("撤回", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    Text(stringResource(R.string.action_recall), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                 }
             }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text("取消", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                Text(stringResource(R.string.action_cancel), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
             }
         }
     }
@@ -138,30 +143,30 @@ fun ChatInputRow(
     onSend: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = AerieSpacing.md, vertical = AerieSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onPickImage) { Text("图片") }
-        TextButton(onClick = onTakePhoto) { Text("拍照") }
+        TextButton(onClick = onPickImage) { Text(stringResource(R.string.chat_action_image)) }
+        TextButton(onClick = onTakePhoto) { Text(stringResource(R.string.chat_action_photo)) }
         if (onDebugImage != null) {
-            TextButton(onClick = onDebugImage) { Text("测试图片") }
+            TextButton(onClick = onDebugImage) { Text(stringResource(R.string.chat_action_debug_image)) }
         }
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(AerieSpacing.xs))
         OutlinedTextField(
             value = input,
             onValueChange = onInput,
-            placeholder = { Text("说点什么…") },
+            placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(20.dp),
             singleLine = false,
             minLines = 1,
             maxLines = 4,
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(AerieSpacing.sm))
         Button(
             onClick = onSend,
-            modifier = Modifier.height(48.dp),
+            modifier = Modifier.height(AerieSizes.TouchTarget),
             shape = RoundedCornerShape(999.dp),
-        ) { Text("发送") }
+        ) { Text(stringResource(R.string.action_send)) }
     }
 }

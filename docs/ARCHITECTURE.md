@@ -53,13 +53,13 @@
 
 | 层 | 当前职责（1.1.1） | 允许依赖 | 与设计目标的差异 |
 |---|---|---|---|
-| `feature/*` | Compose 页面、导航、交互反馈；`feature/widgets` 为 Glance 小组件与刷新工具 | `domain`、`core` | 部分页面仍直接调用 `container.client` / `outbox` / `album`（分层回收列入 1.2） |
+| `feature/*` | Compose 页面、导航、交互反馈；`feature/widgets` 为 Glance 小组件与刷新工具；文案取 `strings.xml`，间距/字号用 `AerieSpacing` / `AerieSizes` / `AerieFontSizes` | `domain`、`core` | 部分页面仍直接调用 `container.client` / `outbox` / `album`（分层回收列入 1.2） |
 | `domain/usecase` | 用例与业务规则 | `core`、`kotlinx.coroutines` | 直接依赖 Android 存储与网络封装，不是纯 Kotlin |
 | `data` | WorkManager 发件箱补传 | `core`、`domain` | 目前仅 `OutboxWorker` |
 | `core` | 加密、网络、存储、媒体、设计系统 | 同层内部有限互引 | 无反向依赖 `feature` |
 | `ui` | 应用外壳、底部导航与返回键处理 | `feature`、`domain` | — |
 
-依赖注入使用手写 `AppContainer`，未引入 Hilt 与 Room（见 ADR-011）；界面文案目前为中文硬编码，资源化（`strings.xml`）列入 1.2。
+依赖注入使用手写 `AppContainer`，未引入 Hilt 与 Room（见 ADR-011）；界面文案集中在 `res/values/strings.xml`（Compose 用 `stringResource`，非 Composable 回调用 `LocalResources.current`，Glance 用 `context.getString`），领域层只返回结构化结果（如 `ContactAgo`），不拼接展示文案。
 
 ### 3.2 目录结构
 
@@ -92,7 +92,7 @@ android/
         │       └── ui/AerieShell.kt
         ├── debug/                   调试源集：DebugAerieApp / RealDebugTools / NetworkCapture /
         │                            DebugAlbumSeeder 与调试资源（不进入 Release）
-        └── test/                    单元测试（83 项）
+        └── test/                    单元测试（93 项，含 Robolectric Compose 界面测试）
 ```
 
 说明：1.0.1 起调试类全部位于 debug 源集，main 仅保留 `DebugTools` 接缝；Release 开启 R8 混淆 + 资源收缩（keep 规则见 `app/proguard-rules.pro`），`MainActivity` 启动时做签名指纹校验防重打包。1.1.0 起 `feature/widgets` 提供 3 个 Glance 小组件（`DaysTogetherWidget` / `PeerStatusWidget` / `QuickHeartWidget`）与 `WidgetRefresh.refreshWidgets`；`core/media/Capture` 统一拍照 URI 与临时文件清理。无通知模块、无独立 `domain/model` 与 `di/` 包。

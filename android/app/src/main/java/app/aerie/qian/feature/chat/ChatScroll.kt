@@ -21,7 +21,7 @@ fun LazyListState.isAtBottom(): Boolean {
 /** 滚到最后一项（消息数 + 日期分组数）。 */
 fun scrollToLatest(scope: CoroutineScope, listState: LazyListState, messages: List<ChatMessage>) {
     if (messages.isEmpty()) return
-    val days = messages.map { dayLabel(it.time) }.distinct().size
+    val days = messages.map { dayKey(it.time) }.distinct().size
     scope.launch { listState.scrollToItem(messages.size + days - 1) }
 }
 

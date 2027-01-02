@@ -29,9 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.core.displayMessage
 import app.aerie.qian.core.network.EventStream
 import app.aerie.qian.data.OutboxWorker
@@ -83,7 +85,7 @@ fun ChatScreen(container: AppContainer) {
                 replaceMessages(it)
             }.onFailure {
                 offline = true
-                error = it.displayMessage()
+                error = it.displayMessage(context)
             }
         }
     }
@@ -152,7 +154,7 @@ fun ChatScreen(container: AppContainer) {
             runCatching { app.aerie.qian.feature.widgets.refreshWidgets(context) }
         }.onFailure {
             offline = true
-            error = it.displayMessage()
+            error = it.displayMessage(context)
         }
     }
 
@@ -188,9 +190,9 @@ fun ChatScreen(container: AppContainer) {
         ChatHeader(onRefresh = { scope.launch { refreshMessages() } })
 
         if (offline) {
-            Text("离线，消息会在联网后自动发送", color = MaterialTheme.colorScheme.error,
+            Text(stringResource(R.string.chat_offline_banner), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = 16.dp))
+                modifier = Modifier.padding(horizontal = AerieSpacing.lg))
         }
 
         if (messages.isEmpty()) {
@@ -200,23 +202,23 @@ fun ChatScreen(container: AppContainer) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (loaded) {
-                    Text("还没有消息", style = MaterialTheme.typography.bodyMedium,
+                    Text(stringResource(R.string.chat_empty_title), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("发第一句，只有你们两个人能读懂", style = MaterialTheme.typography.labelMedium,
+                    Text(stringResource(R.string.chat_empty_subtitle), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Text("加载中…", style = MaterialTheme.typography.bodyMedium,
+                    Text(stringResource(R.string.common_loading), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = AerieSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(AerieSpacing.sm),
             ) {
-                messages.groupBy { dayLabel(it.time) }.forEach { (label, dayMessages) ->
-                    items(listOf(label), key = { "day-$it" }) { DayDivider(it) }
+                messages.groupBy { dayKey(it.time) }.forEach { (day, dayMessages) ->
+                    items(listOf(day), key = { "day-$it" }) { DayDivider(dayLabel(it)) }
                     items(dayMessages, key = { it.key }) { msg ->
                         val mediaFile = remember(msg.mediaId, mediaVersion) {
                             if (msg.mediaId.isEmpty()) null else container.media.cachedFile(msg.mediaId)

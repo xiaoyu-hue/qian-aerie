@@ -62,11 +62,11 @@ class AnniversaryLogicTest {
     }
 
     @Test
-    fun `展示文案区分今天与倒数`() {
+    fun `当天与倒数天数`() {
         val today = LocalDate.of(2027, 1, 1)
         val todayOcc = anniversaryOccurrence(AnniversaryItem(1, "在一起", 2026, 1, 1), today)
-        assertEquals("就是今天", countdownLabel(todayOcc, today))
+        assertEquals(0L, todayOcc.daysUntil)
         val laterOcc = anniversaryOccurrence(AnniversaryItem(1, "在一起", 2026, 1, 10), today)
-        assertEquals("还有 9 天", countdownLabel(laterOcc, today))
+        assertEquals(9L, laterOcc.daysUntil)
     }
 }

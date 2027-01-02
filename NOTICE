@@ -42,7 +42,11 @@ org.json:json（仅单元测试）               20261213      Public Domain
 （以上库的传递依赖，如 Okio、AndroidX Annotation 等，均为 Apache-2.0 或兼容许可）
 
 JUnit 4                                   4.13.2        Eclipse Public License 1.0
-  （仅用于单元测试，不随 APK 分发）
+Robolectric                               4.19          MIT
+AndroidX Compose ui-test-junit4 /
+  ui-test-manifest                        随 Compose BOM 2026.12.00  Apache-2.0
+  （以上仅用于单元测试，不随 APK 分发；Robolectric 首次运行会下载对应
+    Android 版本的 android-all 依赖，属于 AOSP 构建产物，Apache-2.0）
 
 构建工具（不随产品分发）：
   Android Gradle Plugin 9.5.3  Apache-2.0

@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import app.aerie.qian.R
 import app.aerie.qian.AppContainer
 import app.aerie.qian.domain.usecase.ALBUM_PAGE_SIZE
@@ -41,7 +42,12 @@ import app.aerie.qian.feature.pairing.PairingScreen
 import app.aerie.qian.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
-private val Tabs = listOf("我们", "消息", "时刻", "我的")
+private val Tabs = listOf(
+    R.string.tab_home,
+    R.string.chat_title,
+    R.string.album_title,
+    R.string.settings_title,
+)
 private val TabIcons = listOf(
     R.drawable.ic_tab_home,
     R.drawable.ic_tab_chat,
@@ -92,12 +98,12 @@ fun AerieShell(container: AppContainer) {
             } else {
                 Scaffold(bottomBar = {
                     NavigationBar {
-                        Tabs.forEachIndexed { index, label ->
+                        Tabs.forEachIndexed { index, labelRes ->
                             NavigationBarItem(
                                 selected = selected == index,
                                 onClick = { selected = index },
                                 icon = { Icon(painterResource(TabIcons[index]), contentDescription = null) },
-                                label = { Text(label) },
+                                label = { Text(stringResource(labelRes)) },
                             )
                         }
                     }

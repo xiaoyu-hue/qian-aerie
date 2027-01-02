@@ -63,8 +63,8 @@
 | 共享相册 | 按月分组网格、分页加载（每页 60 张，可连续增长）、图片详情与共享元素转场、收藏与收藏筛选、隐藏与「已隐藏」筛选恢复（仅本机隐藏，对方仍可见）、导出到系统相册（Android 8–9 与 10+ 分支）；长按图片消息可「收藏到时刻」；**拍照入口**（系统相机 + FileProvider，临时文件用完即清） |
 | 首页、纪念日与设置 | 「在一起的第 N 天」（按自然日口径）、快捷入口、**纪念日**添加/删除与首页最近 3 个倒数（按年循环，2 月 29 日平年回落 2 月 28）、配对与恢复密钥备份状态、重新备份恢复密钥、已读回执开关、跟随系统 / 浅色 / 深色主题（切换即时生效）、版本号、「加密边界」与已隐藏说明、退出登录（带二次确认） |
 | 桌面小组件 | 3 个 Glance 小组件：「在一起天数」「对方状态」（仅读信封元数据：最近往来时间与今日条数，不接触密文）「快捷心意」（点按预填草稿，确认后才发送）；收发消息、完成发送与退出登录后主动刷新 |
-| 设计系统 | Material 3 风格的色彩、字体、圆角与动效定义（间距令牌与实际使用未完全统一）、深色模式、共享组件库；对比度按 WCAG 校准，聊天输入框支持 1–4 行；200% 字号与 TalkBack 实机走查列为 1.2 项；详见 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
-| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、SPDX 与禁用命名检查、后端 83 项单元测试（覆盖率门槛 ≥ 85%）、Android 83 项单元测试、Android Lint、CI 含 Docker 镜像构建与健康检查冒烟（详见[测试与质量](#测试与质量)） |
+| 设计系统 | Material 3 风格的色彩、字体、圆角与动效定义，间距/触控目标/字号令牌（`AerieSpacing`、`AerieSizes`、`AerieFontSizes`）已在界面与小组件统一使用，界面文案集中在 `res/values/strings.xml`；深色模式、共享组件库；对比度按 WCAG 校准，聊天输入框支持 1–4 行；200% 字号与 TalkBack 实机走查列为 1.2 项；详见 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
+| 工程质量 | 源码体量与函数长度护栏、禁止明文流量与凭证入库、SPDX 与禁用命名检查、后端 83 项单元测试（覆盖率门槛 ≥ 85%）、Android 93 项单元测试（含 11 项 Robolectric Compose 界面测试）、Android Lint、CI 含 Docker 镜像构建与健康检查冒烟（详见[测试与质量](#测试与质量)） |
 
 > 相册「有定位」筛选依赖尚未交付的位置数据源，入口暂不可用；与下表路线图一致。
 
@@ -73,7 +73,7 @@
 | 版本 | 计划内容 |
 |---|---|
 | 1.1（已交付） | 3 个 Glance 桌面小组件（天数 / 对方状态 / 快捷心意）、纪念日配置、会话令牌自动刷新；1.1.1 增补注册门禁（邀请码 / 关闭注册）、PoW 人机验证与服务端/客户端安全加固 |
-| 1.2 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；应用锁（生物识别 + PIN）、最近任务隐私遮罩；数据导出与彻底清除、解除配对；崩溃日志脱敏、版本更新提示；架构分层回收（UI 不直连网络/存储）、界面文案资源化、发件箱与相册元数据迁移 SQLite；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
+| 1.2 | 位置共享（前台服务、暂停共享、免打扰时段）、地图详情、相册「有定位」筛选；无内容推送（极光 JPush + 厂商通道）与锁屏提醒；应用锁（生物识别 + PIN）、最近任务隐私遮罩；数据导出与彻底清除、解除配对；崩溃日志脱敏、版本更新提示；架构分层回收（UI 不直连网络/存储）、发件箱与相册元数据迁移 SQLite；真机无障碍走查、厂商 ROM 保活与后台实测、2000 张照片内存峰值采集 |
 | 暂不计划 | 群聊、陌生人社交、公开动态；iOS / Web 客户端；语音消息与音视频通话（PRD 曾列为延后项，尚未排期）；「一起听 / 一起看」 |
 
 ## 安全与加密模型
@@ -255,7 +255,7 @@ curl http://127.0.0.1:8000/v1/health
 cd android
 ./gradlew assembleDebug                       # Windows: gradlew.bat assembleDebug
 # 产物：app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest                   # 83 项单元测试
+./gradlew testDebugUnitTest                   # 93 项单元测试（含 Compose 界面测试）
 ```
 
 首次打开应用时在登录页填写服务器地址（`https://你的域名`），注册两个账号后按应用内引导完成配对。
@@ -287,11 +287,11 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 | 护栏 | 文件体量、函数长度、权限、明文流量、硬编码凭证、SPDX 头与禁用命名扫描 | `python3 scripts/check_guardrails.py` |
 | 后端单元测试 | 83 项（配对状态机与账号级锁定、加密隔离、越权访问、幂等、SSE 会话复查与连接上限、上传下载与全局配额、限流、请求体上限、统一错误格式、注册门禁与 PoW、refresh 轮换） | `PYTHONPATH=server python3 -m unittest discover -s server/tests` |
 | 后端覆盖率 | `coverage` 统计，CI 门槛 ≥ 85%（当前约 90%） | `cd server && PYTHONPATH=. python3 -m coverage run --source=aerie -m unittest discover -s tests && python3 -m coverage report --fail-under=85` |
-| Android 单元测试 | 83 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合与复合键、明文 LRU 缓存、小组件信封元数据解析、抓包脱敏、恢复校验顺序、发件箱重试策略、完整性指纹校验、PoW 求解、JSON 错误解析、媒体 id 校验） | `cd android && ./gradlew testDebugUnitTest` |
+| Android 单元测试 | 93 项（加解密、AAD 绑定、篡改与错误密钥、媒体加密、恢复时间线、相册分页、已读聚合与复合键、明文 LRU 缓存、小组件信封元数据解析、抓包脱敏、恢复校验顺序、发件箱重试策略、完整性指纹校验、PoW 求解、JSON 错误解析、媒体 id 校验，以及 11 项 Robolectric Compose 界面测试：消息气泡/撤回/重试、输入行、错误栏、日期分隔、纪念日区块、设计系统组件） | `cd android && ./gradlew testDebugUnitTest` |
 | Android Lint | 静态检查（CI 同步执行） | `cd android && ./gradlew lintDebug` |
 | Docker 冒烟 | `docker compose config` 校验 + 镜像构建 + 容器健康检查（CI 同步执行） | 见 `.github/workflows/ci.yml` 的 `docker` 作业 |
 
-端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 83 项（覆盖率门槛 85%）、Android 83 项单元测试、lintDebug 与 Docker 健康检查冒烟，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
+端到端模拟器验收已按维护者决定停止维护并从仓库移除：它依赖模拟器与驱动，和真机表现差异较大。v1.0.0 发布前曾用 24 项断言自动验证（结果随 `v1.0.0` 标签与 Release 留档）。日常自动化检查为护栏、后端 83 项（覆盖率门槛 85%）、Android 93 项单元测试、lintDebug 与 Docker 健康检查冒烟，由 GitHub Actions 在每次推送与 Pull Request 时执行；真机验收请按 [docs/TESTING_AND_ACCEPTANCE.md](docs/TESTING_AND_ACCEPTANCE.md) 与 [docs/STAGE1_MANUAL_ACCEPTANCE.md](docs/STAGE1_MANUAL_ACCEPTANCE.md) 手工完成，真机无障碍走查、保活与内存峰值仍在 1.2 计划中。
 
 ## 版本与路线图
 
@@ -301,8 +301,8 @@ sha256sum -c SHA256SUMS.txt   # Release 附件中包含
 - **1.0.1（2027-01-01）**：修复配对唯一性与确认幂等、退出登录清理、主题生效、恢复校验顺序、返回键、已读回执、隐藏恢复、导出兼容与抓包脱敏；服务端补请求体上限、限流、并发保护与部署加固；同步文档。
 - **1.0.1 加固（2027-01-01）**：Release 开启 R8 混淆与资源收缩，调试代码（抓包、相册种子、测试图片）移入 debug 源集不再进入正式包；启动时校验签名证书指纹防重打包篡改（指纹见 [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)）。
 - **1.1.0（2027-01-01）**：3 个桌面小组件、纪念日配置、会话令牌自动刷新；修复限流被伪造 `X-Forwarded-For` 绕过与请求体上限被 chunked 绕过，统一 422 校验错误格式。
-- **1.1.1（2027-01-01）**：注册门禁（邀请码 / 关闭注册）与 PoW 人机验证；SSE 会话复查、单账号连接上限；配对码错误按账号锁定；登录时序消除；写接口限流与全局媒体配额、磁盘水位保护；统一错误体 `{code,message}`；客户端小组件字段与刷新、已读/撤回方向与缓存键加固、存储损坏兜底、媒体 id 校验与索引缓存、共享网络栈、无障碍与 UI 细节、Lint 清理与 CI 覆盖率/Docker 冒烟。
-- **1.2（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒；应用锁与最近任务遮罩、数据导出与彻底清除、解除配对、版本更新提示、真机无障碍与厂商 ROM 实测、崩溃日志脱敏；架构分层回收、界面文案资源化、存储迁移 SQLite。
+- **1.1.1（2027-01-01）**：注册门禁（邀请码 / 关闭注册）与 PoW 人机验证；SSE 会话复查、单账号连接上限；配对码错误按账号锁定；登录时序消除；写接口限流与全局媒体配额、磁盘水位保护；统一错误体 `{code,message}`；客户端小组件字段与刷新、已读/撤回方向与缓存键加固、存储损坏兜底、媒体 id 校验与索引缓存、共享网络栈、无障碍与 UI 细节、Lint 清理与 CI 覆盖率/Docker 冒烟；界面文案资源化、间距/字号设计令牌与 Robolectric Compose 界面测试。
+- **1.2（计划中）**：位置共享与地图、相册「有定位」筛选、无内容推送与锁屏提醒；应用锁与最近任务遮罩、数据导出与彻底清除、解除配对、版本更新提示、真机无障碍与厂商 ROM 实测、崩溃日志脱敏；架构分层回收、存储迁移 SQLite。
 
 更细的任务拆分与验收标准见 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)。历史变更逐条记录在 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -318,7 +318,7 @@ qian-aerie/
 │   │   ├── feature/                      auth / pairing / home / chat / album / settings / widgets
 │   │   ├── ui/                           应用外壳与导航
 │   │   └── AppContainer.kt               手写依赖容器
-│   ├── app/src/test/                     83 项单元测试
+│   ├── app/src/test/                     93 项单元测试（含 Robolectric Compose 界面测试）
 │   └── gradle/libs.versions.toml         依赖版本目录
 ├── server/                               自托管后端（FastAPI + SQLite WAL）
 │   ├── aerie/

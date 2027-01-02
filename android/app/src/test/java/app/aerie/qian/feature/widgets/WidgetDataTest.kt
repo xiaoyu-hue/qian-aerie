@@ -63,30 +63,24 @@ class WidgetDataTest {
     @Test
     fun `相对时间分档`() {
         fun at(minAgo: Long) = now - minAgo * 60000
-        assertEquals("刚刚", relativeContactTime(at(0), now, zone))
-        assertEquals("5分钟前", relativeContactTime(at(5), now, zone))
-        assertEquals("3小时前", relativeContactTime(at(180), now, zone))
+        assertEquals(ContactAgo.JustNow, relativeContactTime(at(0), now, zone))
+        assertEquals(ContactAgo.Minutes(5), relativeContactTime(at(5), now, zone))
+        assertEquals(ContactAgo.Hours(3), relativeContactTime(at(180), now, zone))
     }
 
     @Test
     fun `昨天与更早的分档`() {
         val yesterday = java.time.ZonedDateTime.of(2026, 12, 31, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
-        assertEquals("昨天", relativeContactTime(yesterday, now, zone))
+        assertEquals(ContactAgo.Yesterday, relativeContactTime(yesterday, now, zone))
         val threeDaysAgo = java.time.ZonedDateTime.of(2026, 12, 29, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
-        assertEquals("3天前", relativeContactTime(threeDaysAgo, now, zone))
+        assertEquals(ContactAgo.Days(3), relativeContactTime(threeDaysAgo, now, zone))
         val twoWeeksAgo = java.time.ZonedDateTime.of(2026, 12, 15, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
-        assertEquals("2周前", relativeContactTime(twoWeeksAgo, now, zone))
+        assertEquals(ContactAgo.Weeks(2), relativeContactTime(twoWeeksAgo, now, zone))
     }
 
     @Test
     fun `无最近往来时返回null`() {
         assertEquals(null, relativeContactTime(null, now, zone))
         assertEquals(null, relativeContactTime(0L, now, zone))
-    }
-
-    @Test
-    fun `预设文案非空且数量为2`() {
-        assertEquals(2, QuickHeartPresets.size)
-        QuickHeartPresets.forEach { assert(it.isNotBlank()) }
     }
 }

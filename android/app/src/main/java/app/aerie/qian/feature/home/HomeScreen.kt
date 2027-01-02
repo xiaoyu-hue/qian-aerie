@@ -30,11 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
-import app.aerie.qian.core.displayMessage
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.core.designsystem.component.AeriePill
 import app.aerie.qian.core.designsystem.component.AerieSectionTitle
+import app.aerie.qian.core.displayMessage
 import app.aerie.qian.data.OutboxWorker
 import app.aerie.qian.feature.widgets.daysTogether
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +65,7 @@ fun HomeScreen(
                         val delivered = container.message.flushOutbox()
                         if (!delivered) OutboxWorker.schedule(context)
                     }
-                }.onSuccess { onOpenChat() }.onFailure { message = it.displayMessage() }
+                }.onSuccess { onOpenChat() }.onFailure { message = it.displayMessage(context) }
             }
         } else {
             app.aerie.qian.core.media.Capture.clearTemps(context)
@@ -78,54 +81,54 @@ fun HomeScreen(
     val days = daysTogether(container.prefs.pairedSince, System.currentTimeMillis(), ZoneId.systemDefault())
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = AerieSpacing.lg),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = AerieSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("栖安", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            AeriePill("🔒 仅我们可见")
+            Text(stringResource(R.string.brand_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            AeriePill(stringResource(R.string.home_privacy_pill))
         }
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(AerieSpacing.lg)) {
                 Text(
-                    "在一起的第 $days 天",
+                    stringResource(R.string.home_days_together, days),
                     style = MaterialTheme.typography.headlineMedium
                         .copy(fontFeatureSettings = app.aerie.qian.core.designsystem.TNUM),
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(AerieSpacing.sm))
                 Text(
-                    "只属于两个人的私密空间",
+                    stringResource(R.string.home_tagline),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(AerieSpacing.xl))
         Row(modifier = Modifier.fillMaxWidth()) {
             Button(onClick = onOpenChat, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
-                Text("发消息")
+                Text(stringResource(R.string.home_open_chat))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(AerieSpacing.sm))
             OutlinedButton(onClick = { launchCamera() }, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
-                Text("拍一张")
+                Text(stringResource(R.string.home_take_photo))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(AerieSpacing.sm))
             OutlinedButton(onClick = onOpenAlbum, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
-                Text("看时刻")
+                Text(stringResource(R.string.home_open_album))
             }
         }
         if (message.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(AerieSpacing.sm))
             Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
         }
-        AerieSectionTitle("即将到来的纪念日")
+        AerieSectionTitle(stringResource(R.string.home_anniversaries_title))
         AnniversarySection(container.anniversaryStore)
     }
 }

@@ -31,7 +31,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +43,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.aerie.qian.AppContainer
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieSizes
+import app.aerie.qian.core.designsystem.AerieSpacing
 import app.aerie.qian.core.displayMessage
 import kotlinx.coroutines.launch
 
@@ -55,6 +60,7 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
     var inviteCode by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val mismatch = isRegister && confirmPassword.isNotEmpty() && confirmPassword != password
@@ -68,7 +74,7 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
                 if (isRegister) container.auth.register(server, email, password, inviteCode)
                 else container.auth.login(server, email, password)
             }.onSuccess { onAuthenticated() }
-                .onFailure { error = it.displayMessage() }
+                .onFailure { error = it.displayMessage(context) }
             busy = false
         }
     }
@@ -76,58 +82,58 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = AerieSpacing.lg),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("栖安", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.brand_name), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
         Text(
-            "栖于彼此，安于日常",
+            stringResource(R.string.app_tagline),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(AerieSpacing.xl))
         OutlinedTextField(
             value = server,
             onValueChange = { server = it },
-            label = { Text("服务器地址（https://）") },
+            label = { Text(stringResource(R.string.auth_server_label)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(AerieSpacing.md))
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("邮箱") },
+            label = { Text(stringResource(R.string.auth_email_label)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(AerieSpacing.md))
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("密码（至少 8 位）") },
+            label = { Text(stringResource(R.string.auth_password_label)) },
             singleLine = true,
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (!busy && !mismatch) submit() }),
             trailingIcon = {
                 TextButton(onClick = { showPassword = !showPassword }) {
-                    Text(if (showPassword) "隐藏" else "显示")
+                    Text(stringResource(if (showPassword) R.string.auth_password_hide else R.string.auth_password_show))
                 }
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
         )
         if (isRegister) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(AerieSpacing.md))
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
-                label = { Text("再输入一次密码") },
+                label = { Text(stringResource(R.string.auth_confirm_password_label)) },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -137,11 +143,11 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
             )
         }
         if (isRegister) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(AerieSpacing.md))
             OutlinedTextField(
                 value = inviteCode,
                 onValueChange = { inviteCode = it },
-                label = { Text("邀请码（服务器开启邀请制时填写）") },
+                label = { Text(stringResource(R.string.auth_invite_code_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
@@ -149,16 +155,16 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
             )
         }
         if (mismatch) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(AerieSpacing.sm))
             Text(
-                "两次输入的密码不一致",
+                stringResource(R.string.auth_password_mismatch),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         if (error.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(AerieSpacing.sm))
             Text(
                 error,
                 color = MaterialTheme.colorScheme.error,
@@ -166,14 +172,14 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(AerieSpacing.xl))
         Button(
             onClick = { submit() },
             enabled = !busy && server.isNotBlank() && email.isNotBlank() && password.length >= 8 &&
                 (!isRegister || confirmPassword == password),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(AerieSizes.TouchTarget),
             shape = RoundedCornerShape(999.dp),
         ) {
             if (busy) {
@@ -186,18 +192,18 @@ fun AuthScreen(container: AppContainer, onAuthenticated: () -> Unit) {
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text("请稍候…")
+                    Spacer(Modifier.width(AerieSpacing.sm))
+                    Text(stringResource(R.string.auth_submitting))
                 }
             } else {
-                Text(if (isRegister) "注册并进入" else "登录")
+                Text(stringResource(if (isRegister) R.string.auth_register_submit else R.string.auth_login_submit))
             }
         }
         TextButton(
             onClick = { isRegister = !isRegister; error = ""; confirmPassword = "" },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
-            Text(if (isRegister) "已有账号？去登录" else "第一次使用？注册账号")
+            Text(stringResource(if (isRegister) R.string.auth_switch_to_login else R.string.auth_switch_to_register))
         }
     }
 }

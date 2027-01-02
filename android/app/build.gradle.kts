@@ -72,6 +72,12 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests {
+            // Robolectric 加载 Android 资源与 Manifest（Compose 界面测试在 JVM 运行，无需模拟器）
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 // 正式签名包的输出文件名固定为 qian.app.apk（应用 ID 仍为 app.aerie.qian）；未签名包保持默认名
@@ -103,4 +109,8 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     testImplementation(libs.json.jvm)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

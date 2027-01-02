@@ -47,10 +47,16 @@
 - 测试卫生：7 个测试文件的 `os.environ.update` 改为快照恢复（`tests/envpatch.py`），修复 SSE 测试未关闭 socket 与事件循环未关闭的 `ResourceWarning`；
 - 文档：README、ARCHITECTURE、SECURITY_AND_PRIVACY、TESTING_AND_ACCEPTANCE、PRD、IMPLEMENTATION_PLAN、DESIGN_SYSTEM、STAGE1_MANUAL_ACCEPTANCE、RELEASE_SIGNING 全部同步到 1.1.1，修正权限清单（未声明 `CAMERA`）、统一错误格式、ADR-018 旧值与表格渲染、测试数 83 / 83 与覆盖率 85% 门槛。
 
+### 工程债（1.1.1 收尾）
+
+- 界面文案资源化：`res/values/strings.xml` 从空文件扩充为约 150 条文案（首页、纪念日、认证、配对、聊天、相册、设置、小组件、底部导航与通用操作），Compose 用 `stringResource`、非 Composable 回调用 `LocalResources.current`、Glance 用 `context.getString`；领域层只返回结构化结果（`ContactAgo` 密封接口、`dayKey` 日期键），展示文案留在界面层；
+- 设计令牌：新增 `AerieSpacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 dp）、`AerieSizes.TouchTarget`（48 dp）与 `AerieFontSizes`（Caption 11 / Label 12 / Body 14 / Title 18 / Display 22 sp），页面、共用组件与三个 Glance 小组件的间距/字号统一改用令牌；
+- JVM 界面测试：引入 Robolectric 4.19、Compose `ui-test-junit4` 与 `ui-test-manifest`（仅测试依赖，不进入正式包），新增 `ChatUiTest`（消息气泡朗读、已读标记、失败重试、撤回提示、输入行、错误栏、日期分隔）、`AnniversarySectionUiTest`、`DesignSystemUiTest` 共 11 项，无需模拟器即可在 CI 运行。
+
 ### 测试
 
 - 后端单元测试 73 → 83 项（新增统一错误体/refresh 轮换/禁用账号/登录同形 6 项、SSE 连接上限 1 项、按账号限流 2 项、全局媒体配额 1 项，配对码用例改为账号级锁定；覆盖率约 90%）；
-- Android 单元测试 63 → 83 项（新增明文缓存 LRU 6 项、已读/撤回方向与复合键 4 项、小组件信封元数据解析 4 项、JSON 错误解析 4 项、媒体 id 校验 2 项）。
+- Android 单元测试 63 → 93 项：1.1.1 加固阶段 63 → 83（明文缓存 LRU 6、已读/撤回方向与复合键 4、小组件信封元数据解析 4、JSON 错误解析 4、媒体 id 校验 2）；1.1.1 收尾阶段 83 → 93（新增 Robolectric Compose 界面测试 11 项，移除 2 项因文案资源化与逻辑分层而失效的纯文案断言、新增 1 项结构化结果断言）。
 
 ### 部署注意
 

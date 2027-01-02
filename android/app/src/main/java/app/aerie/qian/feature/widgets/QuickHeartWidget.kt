@@ -5,10 +5,9 @@ package app.aerie.qian.feature.widgets
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.edit
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -33,25 +32,29 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import app.aerie.qian.MainActivity
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieFontSizes
+import app.aerie.qian.core.designsystem.AerieSpacing
 
 /** 「快捷心意」小组件：点击预设按钮跳进应用聊天页并预填文字，用户确认后才发送。 */
 class QuickHeartWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val presets = context.resources.getStringArray(R.array.quick_heart_presets)
         provideContent {
             GlanceTheme {
                 Column(
-                    modifier = GlanceModifier.padding(8.dp),
+                    modifier = GlanceModifier.padding(AerieSpacing.sm),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        "快捷心意",
-                        style = TextStyle(fontSize = 11.sp, color = GlanceTheme.colors.secondary),
+                        context.getString(R.string.widget_quick_heart_title),
+                        style = TextStyle(fontSize = AerieFontSizes.Caption, color = GlanceTheme.colors.secondary),
                     )
-                    Spacer(modifier = GlanceModifier.height(6.dp))
-                    QuickHeartPresets.forEachIndexed { index, preset ->
+                    Spacer(modifier = GlanceModifier.height(AerieSpacing.sm))
+                    presets.forEachIndexed { index, preset ->
                         PresetButton(index, preset)
-                        if (index < QuickHeartPresets.lastIndex) {
-                            Spacer(modifier = GlanceModifier.height(6.dp))
+                        if (index < presets.lastIndex) {
+                            Spacer(modifier = GlanceModifier.height(AerieSpacing.sm))
                         }
                     }
                 }
@@ -71,13 +74,13 @@ private fun PresetButton(index: Int, label: String) {
             .height(40.dp)
             .background(GlanceTheme.colors.secondaryContainer)
             .cornerRadius(20.dp)
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = AerieSpacing.md)
             .clickable(actionRunCallback<SendPresetAction>(params)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSecondaryContainer),
+            style = TextStyle(fontSize = AerieFontSizes.Body, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSecondaryContainer),
         )
     }
 }
@@ -85,8 +88,9 @@ private fun PresetButton(index: Int, label: String) {
 /** 点击预设：追加到聊天草稿末尾（不覆盖用户已输入内容），再打开应用进入聊天页。 */
 class SendPresetAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val presets = context.resources.getStringArray(R.array.quick_heart_presets)
         val index = parameters[PresetIndexKey] ?: 0
-        val preset = QuickHeartPresets.getOrElse(index) { QuickHeartPresets.first() }
+        val preset = presets.getOrElse(index) { presets.first() }
         val prefs = context.getSharedPreferences("aerie", Context.MODE_PRIVATE)
         val existing = prefs.getString("chat_draft", "").orEmpty()
         val next = when {

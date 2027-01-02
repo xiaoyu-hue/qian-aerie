@@ -28,9 +28,3 @@ fun anniversaryOccurrence(item: AnniversaryItem, today: LocalDate): AnniversaryO
 /** 全部纪念日按「距今最近」排序。 */
 fun sortedOccurrences(items: List<AnniversaryItem>, today: LocalDate): List<AnniversaryOccurrence> =
     items.map { anniversaryOccurrence(it, today) }.sortedBy { it.daysUntil }
-
-/** 首页展示文案：今天 → 「就是今天」；否则还有 N 天（N=0 不会出现，被上面覆盖）。 */
-fun countdownLabel(occ: AnniversaryOccurrence, today: LocalDate): String = when {
-    occ.nextDate == today -> "就是今天"
-    else -> "还有 ${occ.daysUntil} 天"
-}

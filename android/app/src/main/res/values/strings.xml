@@ -1,3 +1,198 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="brand_name">栖安</string>
+
+    <!-- 通用 -->
+    <string name="action_cancel">取消</string>
+    <string name="action_delete">删除</string>
+    <string name="action_save">保存</string>
+    <string name="error_generic">操作失败，请重试</string>
+
+    <!-- 首页 -->
+    <string name="home_privacy_pill">🔒 仅我们可见</string>
+    <string name="home_days_together">在一起的第 %1$d 天</string>
+    <string name="home_tagline">只属于两个人的私密空间</string>
+    <string name="home_open_chat">发消息</string>
+    <string name="home_take_photo">拍一张</string>
+    <string name="home_open_album">看时刻</string>
+    <string name="home_anniversaries_title">即将到来的纪念日</string>
+
+    <!-- 纪念日 -->
+    <string name="anniversary_empty_title">还没有纪念日</string>
+    <string name="anniversary_empty_subtitle">在一起的日子、生日都值得纪念</string>
+    <string name="anniversary_add">添加一个</string>
+    <string name="anniversary_add_another">再添加一个</string>
+    <string name="anniversary_date">%1$d 年 %2$d 月 %3$d 日</string>
+    <string name="anniversary_more_count">共 %1$d 个，显示最近 3 个</string>
+    <string name="anniversary_today">就是今天</string>
+    <string name="anniversary_days_left">还有 %1$d 天</string>
+    <string name="anniversary_delete_title">删除纪念日</string>
+    <string name="anniversary_delete_message">确定删除「%1$s」吗？只影响本机显示。</string>
+    <string name="anniversary_editor_title">添加纪念日</string>
+    <string name="anniversary_name_label">名称（如：在一起）</string>
+    <string name="anniversary_date_label" tools:ignore="TypographyDashes">日期（格式 2027-01-01）</string>
+    <string name="anniversary_error_name">请填写名称</string>
+    <string name="anniversary_error_date" tools:ignore="TypographyDashes">日期格式应为 2027-01-01</string>
+
+    <!-- 登录 / 注册 -->
+    <string name="app_tagline">栖于彼此，安于日常</string>
+    <string name="auth_server_label">服务器地址（https://）</string>
+    <string name="auth_email_label">邮箱</string>
+    <string name="auth_password_label">密码（至少 8 位）</string>
+    <string name="auth_password_show">显示</string>
+    <string name="auth_password_hide">隐藏</string>
+    <string name="auth_confirm_password_label">再输入一次密码</string>
+    <string name="auth_invite_code_label">邀请码（服务器开启邀请制时填写）</string>
+    <string name="auth_password_mismatch">两次输入的密码不一致</string>
+    <string name="auth_submitting">请稍候…</string>
+    <string name="auth_register_submit">注册并进入</string>
+    <string name="auth_login_submit">登录</string>
+    <string name="auth_switch_to_login">已有账号？去登录</string>
+    <string name="auth_switch_to_register">第一次使用？注册账号</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">我的</string>
+    <string name="settings_debug_tools">测试工具</string>
+    <string name="settings_debug_seed">生成 2000 张测试照片</string>
+    <string name="settings_debug_seeding">生成中…</string>
+    <string name="settings_debug_seed_done">已生成 %1$d 张测试照片</string>
+    <string name="settings_debug_seed_failed">生成失败</string>
+    <string name="settings_account_section">账号与配对</string>
+    <string name="settings_email">邮箱：%1$s</string>
+    <string name="settings_recovery_backed_up">恢复密钥：已备份</string>
+    <string name="settings_recovery_not_backed_up">恢复密钥：尚未备份，换机将无法找回历史</string>
+    <string name="settings_recovery_rebackup">重新备份恢复密钥</string>
+    <string name="settings_recovery_generating">生成中…</string>
+    <string name="settings_recovery_uploaded">新备份已上传。请离线抄写下面 24 个词，不要截图存云端。</string>
+    <string name="settings_recovery_saved">我已抄写并离线保存</string>
+    <string name="settings_preferences_section">偏好</string>
+    <string name="settings_read_receipts">已读回执</string>
+    <string name="settings_read_receipts_toggle">已读回执开关</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_encryption_section">加密边界</string>
+    <string name="settings_encryption_note">消息正文与照片在手机上加密后再上传，服务器只保存密文，无法读取内容。账号、配对关系、密文大小与连接时间仍需服务端处理；恢复密钥只由你们自己保管，丢失后无法找回历史。</string>
+    <string name="settings_hidden_note">已隐藏的照片可在「时刻 → 已隐藏」中恢复显示。仅本机隐藏，对方设备不受影响。</string>
+    <string name="settings_sign_out">退出登录</string>
+    <string name="settings_signing_out">正在退出…</string>
+    <string name="settings_version">版本 %1$s（%2$d）</string>
+    <string name="settings_sign_out_confirm_message">将撤销当前会话并清除本机消息缓存、相册、纪念日、待发消息与本机照片；身份密钥保留在本机。确定退出？</string>
+    <string name="settings_sign_out_confirm">退出</string>
+
+    <!-- 共用 -->
+    <string name="action_back">返回</string>
+    <string name="common_loading">加载中…</string>
+
+    <!-- 相册 -->
+    <string name="album_title">时刻</string>
+    <string name="album_filter_all">全部</string>
+    <string name="album_filter_favorite">收藏</string>
+    <string name="album_filter_hidden">已隐藏</string>
+    <string name="album_empty_all">还没有共同照片</string>
+    <string name="album_empty_favorite">还没有收藏的照片</string>
+    <string name="album_empty_hidden">还没有隐藏的照片</string>
+    <string name="album_take_first">拍第一张</string>
+    <string name="album_photo_description">共同照片</string>
+
+    <!-- 照片详情 -->
+    <string name="photo_detail_title">时刻详情</string>
+    <string name="photo_favorite">收藏</string>
+    <string name="photo_favorited">已收藏</string>
+    <string name="photo_unavailable">图片暂不可用</string>
+    <string name="photo_export">导出到相册</string>
+    <string name="photo_export_saved">已保存到系统相册</string>
+    <string name="photo_export_failed">保存失败：请检查存储权限或剩余空间</string>
+    <string name="photo_export_need_permission">需要存储权限才能导出到系统相册</string>
+    <string name="photo_hide">隐藏这张</string>
+    <string name="photo_unhide">取消隐藏</string>
+    <string name="photo_hidden_message">已隐藏：仅本机不显示，对方仍可见；可在「时刻 → 已隐藏」中恢复</string>
+    <string name="photo_unhidden_message">已取消隐藏，照片恢复显示</string>
+
+    <!-- 通用动作 -->
+    <string name="action_refresh">刷新</string>
+    <string name="action_retry">重试</string>
+    <string name="action_copy">复制</string>
+    <string name="action_recall">撤回</string>
+    <string name="action_send">发送</string>
+
+    <!-- 聊天 -->
+    <string name="chat_title">消息</string>
+    <string name="chat_encrypted_badge">🔒 端到端加密</string>
+    <string name="chat_offline_banner">离线，消息会在联网后自动发送</string>
+    <string name="chat_empty_title">还没有消息</string>
+    <string name="chat_empty_subtitle">发第一句，只有你们两个人能读懂</string>
+    <string name="chat_action_image">图片</string>
+    <string name="chat_action_photo">拍照</string>
+    <string name="chat_action_debug_image">测试图片</string>
+    <string name="chat_action_favorite_to_album">收藏到时刻</string>
+    <string name="chat_input_placeholder">说点什么…</string>
+    <string name="chat_day_today">今天</string>
+    <string name="chat_day_yesterday">昨天</string>
+    <string name="chat_day_month_day">%1$d月%2$d日</string>
+    <string name="bubble_sender_me">我</string>
+    <string name="bubble_sender_peer">对方</string>
+    <string name="bubble_recalled_body">撤回了一条消息</string>
+    <string name="bubble_kind_image">图片</string>
+    <string name="bubble_status_failed">，发送失败，点击重试</string>
+    <string name="bubble_status_sending">，发送中</string>
+    <string name="bubble_status_read">，已读</string>
+    <string name="bubble_description">%1$s：%2$s%3$s，%4$s</string>
+    <string name="bubble_recalled_me">你撤回了一条消息</string>
+    <string name="bubble_recalled_peer">对方撤回了一条消息</string>
+    <string name="bubble_text_sending">%1$s  ·  发送中</string>
+    <string name="bubble_failed_retry">发送失败，点击重试</string>
+    <string name="bubble_read">已读</string>
+    <string name="bubble_photo_description">共享照片</string>
+    <string name="bubble_image_loading">图片加载中…</string>
+
+    <!-- 底部导航 -->
+    <string name="tab_home">我们</string>
+
+    <!-- 桌面小组件 -->
+    <string name="widget_days_format">第 %1$d 天</string>
+    <string name="widget_quick_heart_title">快捷心意</string>
+    <string name="widget_peer_status_title">对方状态</string>
+    <string name="widget_today_count">今天往来 %1$d 条</string>
+    <string name="widget_no_messages">还没有消息</string>
+    <string name="widget_ago_just_now">刚刚</string>
+    <string name="widget_ago_minutes">%1$d分钟前</string>
+    <string name="widget_ago_hours">%1$d小时前</string>
+    <string name="widget_ago_yesterday">昨天</string>
+    <string name="widget_ago_days">%1$d天前</string>
+    <string name="widget_ago_weeks">%1$d周前</string>
+    <string-array name="quick_heart_presets">
+        <item>想你了</item>
+        <item>今天也辛苦啦</item>
+    </string-array>
+
+    <!-- 配对 -->
+    <string name="pairing_subtitle">只需要配对一次</string>
+    <string name="pairing_create_code">创建配对码</string>
+    <string name="pairing_join_input">输入对方的配对码</string>
+    <string name="pairing_restore_link">已有 24 词恢复密钥？恢复身份与历史</string>
+    <string name="pairing_share_code">把 6 位配对码告诉对方</string>
+    <string name="pairing_waiting_peer">等待对方输入…</string>
+    <string name="pairing_peer_entered">对方已输入，去核对</string>
+    <string name="pairing_regenerate">重新生成配对码</string>
+    <string name="pairing_cancel">取消配对</string>
+    <string name="pairing_code_label">6 位配对码</string>
+    <string name="pairing_join_confirm">加入并核对</string>
+    <string name="pairing_verify_title">核对这 %1$d 个表情</string>
+    <string name="pairing_verify_subtitle">两边看到的表情必须一模一样，用来防止有人中途替换密钥</string>
+    <string name="pairing_agree_checkbox">我看到的与对方一致</string>
+    <string name="pairing_confirm">确认配对</string>
+    <string name="pairing_continue">我已确认，继续</string>
+    <string name="pairing_timeout_error">等待对方确认超时，请点「我已确认，继续」</string>
+    <string name="pairing_recovery_title">保存你的恢复密钥</string>
+    <string name="pairing_recovery_note">换手机或重装时，只有这 24 个词能找回历史。请离线抄写，不要截图存云端。</string>
+    <string name="pairing_recovery_check_prompt">请输入第 3、9、17 个词，用空格隔开</string>
+    <string name="pairing_recovery_words_mismatch">三个词不匹配，请对照上面再核对一次</string>
+    <string name="pairing_recovery_done">我已保存并备份，进入应用</string>
+    <string name="pairing_restore_title">用恢复密钥找回身份</string>
+    <string name="pairing_restore_note">输入离线保存的 24 个词，用空格隔开。恢复会替换本设备当前的未配对身份，随后自动拉取历史密文。</string>
+    <string name="pairing_restore_label">24 词恢复密钥</string>
+    <string name="pairing_restore_submit">恢复并进入</string>
+    <string name="pairing_no_cloud_pair">云端没有可恢复的配对关系</string>
 </resources>

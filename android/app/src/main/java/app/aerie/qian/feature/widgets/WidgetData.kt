@@ -15,9 +15,6 @@ data class EnvelopeMeta(val senderId: String, val kind: String, val createdAt: L
 
 data class PeerStatus(val lastContactAt: Long?, val todayCount: Int)
 
-/** 快捷心意预设；v1 固定两条，后续版本提供设置页编辑。 */
-val QuickHeartPresets = listOf("想你了", "今天也辛苦啦")
-
 /** 配对当日记为「第 1 天」，之后按当地日期自然日递增。 */
 fun daysTogether(pairedSinceMs: Long, nowMs: Long, zone: ZoneId): Int {
     if (pairedSinceMs <= 0) return 0
@@ -35,23 +32,33 @@ fun summarizePeerStatus(items: List<EnvelopeMeta>, myAccountId: String, nowMs: L
     return PeerStatus(last, todayCount)
 }
 
-/** 最近往来时间的口语化描述；无往来返回 null。 */
-fun relativeContactTime(lastContactAtMs: Long?, nowMs: Long, zone: ZoneId): String? {
+/** 最近往来的时间差档位；界面层按 strings.xml 中的文案资源格式化（可本地化、可单测）。 */
+sealed interface ContactAgo {
+    data object JustNow : ContactAgo
+    data class Minutes(val value: Long) : ContactAgo
+    data class Hours(val value: Long) : ContactAgo
+    data object Yesterday : ContactAgo
+    data class Days(val value: Long) : ContactAgo
+    data class Weeks(val value: Long) : ContactAgo
+}
+
+/** 把最近往来时间归入时间差档位；无往来返回 null。 */
+fun relativeContactTime(lastContactAtMs: Long?, nowMs: Long, zone: ZoneId): ContactAgo? {
     if (lastContactAtMs == null || lastContactAtMs <= 0) return null
     val diffMin = (nowMs - lastContactAtMs) / 60000
     return when {
-        diffMin < 1 -> "刚刚"
-        diffMin < 60 -> "${diffMin}分钟前"
-        diffMin < 24 * 60 -> "${diffMin / 60}小时前"
+        diffMin < 1 -> ContactAgo.JustNow
+        diffMin < 60 -> ContactAgo.Minutes(diffMin)
+        diffMin < 24 * 60 -> ContactAgo.Hours(diffMin / 60)
         else -> {
             val day = ChronoUnit.DAYS.between(
                 Instant.ofEpochMilli(lastContactAtMs).atZone(zone).toLocalDate(),
                 Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(),
             )
             when (day) {
-                1L -> "昨天"
-                in 2..7 -> "${day}天前"
-                else -> "${day / 7}周前"
+                1L -> ContactAgo.Yesterday
+                in 2..7 -> ContactAgo.Days(day)
+                else -> ContactAgo.Weeks(day / 7)
             }
         }
     }

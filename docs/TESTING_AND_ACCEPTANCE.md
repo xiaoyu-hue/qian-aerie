@@ -2,7 +2,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文档版本 | 1.6 |
+| 文档版本 | 1.7 |
 | 日期 | 2027-01-01 |
 | 用途 | 版本发布前逐项核对与手工验收指引 |
 | 记号 | `[ ]` 未验 / `[x]` 通过（1.1.1 已复核或由可复现的自动化检查覆盖） |
@@ -17,7 +17,7 @@
 |---|---|---|
 | 护栏 | `python3 scripts/check_guardrails.py` | 通过 |
 | 后端单元测试 | `PYTHONPATH=server python3 -m unittest discover -s server/tests` | 83 项全部通过（覆盖率约 90%，CI 门槛 ≥ 85%） |
-| Android 单元测试 | `cd android && ./gradlew testDebugUnitTest` | 83 项全部通过 |
+| Android 单元测试（含 JVM 界面测试） | `cd android && ./gradlew testDebugUnitTest` | 93 项全部通过（其中 11 项 Robolectric Compose 界面测试） |
 | Android Lint | `cd android && ./gradlew lintDebug` | 0 error，4 warning（OldTargetApi / ObsoleteSdkInt / DataExtractionRules / AndroidGradlePluginVersion，均为工具链版本提示） |
 | Docker 冒烟 | `.github/workflows/ci.yml` 的 `docker` 作业（Compose 校验 + 镜像构建 + 健康检查） | CI 执行；本机未复跑 |
 
@@ -42,7 +42,7 @@
 |---|---|
 | 护栏 `python3 scripts/check_guardrails.py` | 通过 |
 | 后端单元测试 83 项（73 → 83：新增统一错误体/refresh 轮换/禁用账号/登录同形 6 项、SSE 连接上限 1 项、按账号限流 2 项、全局媒体配额 1 项） | 全部通过 |
-| Android 单元测试 83 项（63 → 83：新增明文缓存 LRU 6 项、已读/撤回方向与复合键 4 项、小组件信封元数据解析 4 项、JSON 错误解析 4 项、媒体 id 校验 2 项） | 全部通过 |
+| Android 单元测试 93 项（63 → 83 为 1.1.1 加固修复；83 → 93 为界面测试：`ChatUiTest` 7 项、`AnniversarySectionUiTest` 2 项、`DesignSystemUiTest` 2 项，Robolectric 4.19 + Compose ui-test-junit4，运行于 JVM 不依赖模拟器） | 全部通过 |
 | 后端覆盖率 | 约 90%（`coverage report --fail-under=85`） |
 
 ---

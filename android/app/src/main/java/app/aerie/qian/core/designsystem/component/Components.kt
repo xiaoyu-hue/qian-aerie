@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.aerie.qian.core.designsystem.AerieSpacing
 
 @Composable
 fun AeriePill(text: String, modifier: Modifier = Modifier) {
@@ -30,7 +31,7 @@ fun AeriePill(text: String, modifier: Modifier = Modifier) {
             text,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = AerieSpacing.md, vertical = AerieSpacing.xs),
         )
     }
 }
@@ -40,7 +41,7 @@ fun AerieSectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(vertical = 10.dp),
+        modifier = Modifier.padding(vertical = AerieSpacing.md),
     )
 }
 
@@ -52,7 +53,7 @@ fun AerieEmptyState(
     onAction: () -> Unit = {},
 ) {
     Column(
-        modifier = Modifier.padding(24.dp),
+        modifier = Modifier.padding(AerieSpacing.xl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -61,7 +62,7 @@ fun AerieEmptyState(
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(AerieSpacing.sm))
         Text(
             subtitle,
             style = MaterialTheme.typography.bodyMedium,
@@ -69,7 +70,7 @@ fun AerieEmptyState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(AerieSpacing.lg))
             Button(onClick = onAction, shape = RoundedCornerShape(999.dp)) {
                 Text(actionLabel)
             }

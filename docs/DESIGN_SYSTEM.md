@@ -7,7 +7,7 @@
 | 状态 | 已按 1.1.1 实现核对；未落地部分标注「计划」 |
 | 依据 | Material 3 Expressive、Apple HIG 人体工学数据、项目 PRD 第 7 节 |
 
-本文件是视觉与交互的规范真源。1.1.1 的实际实现：`Color.kt` 定义两套语义色并映射到 Material 3 `ColorScheme`，组件通过 `MaterialTheme.colorScheme` 取色；`Type.kt`、`Shape.kt`、`Motion.kt` 定义字号、圆角与动效常量；间距尚未令牌化（各页面直接写 `dp`），字号偶有直接写 `sp` 的情况。1.1.1 新增：认证按钮忙碌态进度指示、输入框 1–4 行自适应、错误文本 liveRegion 播报、消息气泡合并语义。
+本文件是视觉与交互的规范真源。1.1.1 的实际实现：`Color.kt` 定义两套语义色并映射到 Material 3 `ColorScheme`，组件通过 `MaterialTheme.colorScheme` 取色；`Type.kt`、`Shape.kt`、`Motion.kt` 定义字号、圆角与动效常量；`Spacing.kt` 的 `AerieSpacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 dp）与 `AerieSizes.TouchTarget`（48 dp）、`Type.kt` 的 `AerieFontSizes`（Caption 11 / Label 12 / Body 14 / Title 18 / Display 22 sp，供 Glance 等处无法读取 `MaterialTheme` 的代码使用）统一了界面与小组件的间距与字号，拟合几何值（圆角、组件宽高、最小宽度等）仍按规范直接写明；界面文案集中在 `res/values/strings.xml`。1.1.1 新增：认证按钮忙碌态进度指示、输入框 1–4 行自适应、错误文本 liveRegion 播报、消息气泡合并语义。
 
 ---
 
@@ -33,7 +33,7 @@ Palette.Surface            AerieColorScheme.surface     colorScheme.surface
 - **Semantic**：`LightAerieColors` 与 `DarkAerieColors` 两套 `AerieColorScheme`，经 `toMaterial3Scheme()` 映射为 `MaterialTheme.colorScheme`；
 - **Component**：未建立独立的组件令牌层；`surfaceElevated`、`accent`、`success` 等字段目前仅部分被界面使用。
 
-界面通过 `MaterialTheme.colorScheme.*` 取色，不存在 `AerieTheme.colors` 这一访问器（规范目标，未实现）；间距与字体令牌同样未完全落地，列入 1.2。
+界面通过 `MaterialTheme.colorScheme.*` 取色，不存在 `AerieTheme.colors` 这一访问器（规范目标，未实现）；间距与字号令牌已由 `AerieSpacing`、`AerieSizes`、`AerieFontSizes` 落地，组件内直接写 `dp`/`sp` 仅保留在圆角、组件几何尺寸与 `widthIn`/`height` 等固定值上。
 
 ## 3. 色彩规格
 

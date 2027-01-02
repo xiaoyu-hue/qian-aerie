@@ -289,7 +289,7 @@
 | 单函数行数 | ≤ 60 行（仅 Python 检查；Kotlin 函数与 Composable 长度尚未纳入） |
 | 禁止项 | 无 `usesCleartextTraffic`、无 `addJavascriptInterface`、无 `REQUEST_INSTALL_PACKAGES`、无硬编码密钥与固定域名、无来源项目禁用命名、源文件带 SPDX 头；compose 的 `--forwarded-allow-ips` 默认必须是 `127.0.0.1` |
 | 依赖 | 只能引用 `libs.versions.toml` / `requirements.lock` 中的锁定版本；Dockerfile 基础镜像固定到 digest |
-| 测试 | 后端与 Android 单元测试全部通过（各 83 项），后端覆盖率门槛 ≥ 85%，Android 执行 `lintDebug`，CI 另做 Docker 构建与健康检查冒烟 |
+| 测试 | 后端与 Android 单元测试全部通过（后端 83 项、Android 93 项），后端覆盖率门槛 ≥ 85%，Android 执行 `lintDebug`，CI 另做 Docker 构建与健康检查冒烟 |
 
 ## 10. 决策检查点（需你拍板的位置）
 

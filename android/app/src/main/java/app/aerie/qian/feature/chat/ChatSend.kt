@@ -36,7 +36,7 @@ fun launchOptimisticSend(
             messages.clear()
             messages.addAll(list)
         }.onFailure {
-            onError(it.displayMessage())
+            onError(it.displayMessage(context))
             onInputRestore(text)
             return@launch
         }
@@ -52,6 +52,6 @@ fun launchOptimisticSend(
             messages.addAll(list)
             onError("")
             runCatching { app.aerie.qian.feature.widgets.refreshWidgets(context) }
-        }.onFailure { onError(it.displayMessage()) }
+        }.onFailure { onError(it.displayMessage(context)) }
     }
 }

@@ -14,6 +14,15 @@ import androidx.compose.ui.unit.sp
 /** 等宽数字（tabular figures）：月份标题、天数等数字展示不随内容跳宽。 */
 const val TNUM = "tnum"
 
+/** Glance 小组件等无法读取 MaterialTheme.typography 的场景使用的字号令牌。 */
+object AerieFontSizes {
+    val Caption = 11.sp
+    val Label = 12.sp
+    val Body = 14.sp
+    val Title = 18.sp
+    val Display = 22.sp
+}
+
 val AerieTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.Default,

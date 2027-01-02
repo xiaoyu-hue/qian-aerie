@@ -6,8 +6,6 @@ package app.aerie.qian.feature.widgets
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -24,6 +22,9 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import app.aerie.qian.R
+import app.aerie.qian.core.designsystem.AerieFontSizes
+import app.aerie.qian.core.designsystem.AerieSpacing
 
 /** 「在一起天数」小组件：显示配对当日起的第 N 天，数据只读本机偏好。 */
 class DaysTogetherWidget : GlanceAppWidget() {
@@ -35,16 +36,16 @@ class DaysTogetherWidget : GlanceAppWidget() {
                 val days = daysTogether(pairedSince, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
                 WidgetCard {
                     Text(
-                        "第 $days 天",
+                        context.getString(R.string.widget_days_format, days),
                         style = TextStyle(
-                            fontSize = 22.sp,
+                            fontSize = AerieFontSizes.Display,
                             fontWeight = FontWeight.Bold,
                             color = GlanceTheme.colors.onSurface,
                         ),
                     )
                     Text(
-                        "栖于彼此，安于日常",
-                        style = TextStyle(fontSize = 11.sp, color = GlanceTheme.colors.secondary),
+                        context.getString(R.string.app_tagline),
+                        style = TextStyle(fontSize = AerieFontSizes.Caption, color = GlanceTheme.colors.secondary),
                     )
                 }
             }
@@ -60,7 +61,7 @@ class DaysTogetherReceiver : GlanceAppWidgetReceiver() {
 @Composable
 fun WidgetCard(content: @Composable () -> Unit) {
     Box(
-        modifier = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.surface).padding(12.dp),
+        modifier = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.surface).padding(AerieSpacing.md),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
@@ -69,7 +70,7 @@ fun WidgetCard(content: @Composable () -> Unit) {
 
 /** 统一的小字样式。 */
 @Composable
-fun widgetCaption() = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.secondary)
+fun widgetCaption() = TextStyle(fontSize = AerieFontSizes.Label, color = GlanceTheme.colors.secondary)
 
 /** 统一的强调色（用于状态点等小元素）。 */
 @Composable
